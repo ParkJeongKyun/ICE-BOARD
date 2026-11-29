@@ -1,15 +1,16 @@
 /*
- * 첫 화면: 게임 고르기 (오목·체스) → 컴퓨터와 / 한 화면 2인 / 방 만들기 / 초대받아 들어가기
+ * 첫 화면: 게임 고르기 (오목·체스·장기) → 컴퓨터와 / 한 화면 2인 / 방 만들기 / 초대받아 들어가기
  * 저장된 판이 있으면 맨 위에 이어하기 (컴퓨터와), 다시 연결 (온라인)
  */
 import styled from 'styled-components';
 import type { Level } from '../games/omokAi';
 import { RULES, type GameId } from '../games/rules';
 import { over, type Session } from '../net/session';
-import { loadAi, loadOnline, type AiSave } from './store';
+import { useState } from 'react';
+import { loadAi, loadBuzz, loadOnline, saveBuzz, type AiSave } from './store';
 import { Button, C, PHONE, panel, pixelBox } from './theme';
 
-const GAMES: GameId[] = ['omok', 'chess'];
+const GAMES: GameId[] = ['omok', 'chess', 'janggi'];
 
 export type Resume =
   { t: 'ai'; save: AiSave } | { t: 'online'; session: Session };
@@ -41,6 +42,8 @@ export default function Home({
   onPick: (p: Pick) => void;
   onResume: (r: Resume) => void;
 }) {
+  const [vibrate, setVibrate] = useState(loadBuzz);
+  const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
   // 끝나지 않은 저장된 판 (컴퓨터와·온라인)
   const ai = loadAi();
   const aiOpen =
@@ -127,6 +130,19 @@ export default function Home({
             onChange={(e) => onName(e.target.value)}
           />
         </label>
+        {canVibrate && (
+          <button
+            className="toggle"
+            role="switch"
+            aria-checked={vibrate}
+            onClick={() => {
+              saveBuzz(!vibrate);
+              setVibrate(!vibrate);
+            }}
+          >
+            진동 {vibrate ? '켜짐' : '꺼짐'}
+          </button>
+        )}
       </section>
 
       <footer>v{__APP_VERSION__}</footer>
@@ -181,7 +197,7 @@ const Wrap = styled.main`
   }
   .games {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 0.5em;
   }
   .game {
@@ -268,6 +284,20 @@ const Wrap = styled.main`
     }
   }
 
+  .toggle {
+    align-self: flex-start;
+    padding: 0.2em 0;
+    border: 0;
+    font: inherit;
+    font-size: 0.85em;
+    color: ${C.sub};
+    background: none;
+    cursor: pointer;
+    &[aria-checked='false'] {
+      color: ${C.faint};
+    }
+  }
+
   footer {
     margin-top: auto;
     font-size: 0.75em;
@@ -277,7 +307,7 @@ const Wrap = styled.main`
   ${PHONE} {
     padding-top: 8vh;
     .games {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(3, 1fr);
     }
   }
 `;

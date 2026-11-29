@@ -1,6 +1,6 @@
 /*
  * 이 브라우저에 저장해 두는 것 (새로 고침·창을 닫았다 열어도 남음)
- * - 설정: 이름·컴퓨터 난이도·고른 게임·시점 (기울임/위에서)
+ * - 설정: 이름·컴퓨터 난이도·고른 게임·시점 (기울임/위에서)·진동
  * - 하던 판: 컴퓨터와·한 화면 2인 (판 기록), 온라인 (판 기록 + 방장/상대·몇 번째 판 → 새 코드로 다시 연결해 이어 둠)
  * - 마지막 화면: 컴퓨터와·한 화면 2인 판 안에서 새로 고침하면 그 판으로 바로
  * 불러올 때는 기록을 규칙대로 다시 두어 보고 맞을 때만 씀 (망가진 저장으로 화면이 깨지지 않게)
@@ -21,6 +21,7 @@ const KEY = {
   level: 'ice-board/level',
   game: 'ice-board/game',
   flat: 'ice-board/flat',
+  buzz: 'ice-board/buzz',
   local: 'ice-board/save/local',
   ai: 'ice-board/save/ai',
   online: 'ice-board/save/online',
@@ -78,6 +79,9 @@ export const loadKind = (): GameId => {
 export const saveKind = (v: GameId) => write(KEY.game, v);
 export const loadFlat = () => read(KEY.flat) === true;
 export const saveFlat = (v: boolean) => write(KEY.flat, v);
+/** 진동 (처음에는 켜짐) */
+export const loadBuzz = () => read(KEY.buzz) !== false;
+export const saveBuzz = (v: boolean) => write(KEY.buzz, v);
 
 /* ---------- 하던 판 ---------- */
 

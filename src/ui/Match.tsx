@@ -48,34 +48,74 @@ import {
   saveOnline,
 } from './store';
 import Board from './Board';
+import JanggiBoard from './JanggiBoard';
+import { janggiIcon } from './janggiPixel';
+import {
+  VALUE as JVALUE,
+  captured as janggiCaptured,
+  inCheck as janggiCheck,
+  settingUp,
+  type Janggi,
+  type Kind as JKind,
+  type Piece as JPiece,
+} from '../games/janggi';
 import ChessBoard from './ChessBoard';
 import { kingIcon, pieceIcon } from './chessPixel';
 import { buzz, stoneIcon } from './pixel';
 import { useConfirm } from './Confirm';
 import { Button, C, PHONE, panel, pixelBox } from './theme';
 
-/** 쪽 그림 (오목: 흑·백 돌, 체스: 백·흑 킹) */
+/** 쪽 그림 (오목: 흑·백 돌, 체스: 백·흑 킹, 장기: 초·한 궁) */
 const sideIcon = (kind: GameId, side: Side) =>
   kind === 'omok'
     ? stoneIcon(side === 0 ? 'black' : 'white')
-    : kingIcon(side === 0 ? 'w' : 'b');
+    : kind === 'janggi'
+      ? janggiIcon(side === 0 ? 'K' : 'k')
+      : kingIcon(side === 0 ? 'w' : 'b');
 
-/** 판이 끝난 까닭 (체스: 체크메이트·스테일메이트 …) */
-const reasonOf = (kind: GameId, g: AnyGame) =>
-  kind === 'chess' ? ((g as Chess).reason ?? '') : '';
+/** 판이 끝난 까닭 (체스: 체크메이트·스테일메이트 …, 장기: 외통·빅장·점수) */
+function reasonOf(kind: GameId, g: AnyGame) {
+  if (kind === 'chess') return (g as Chess).reason ?? '';
+  if (kind !== 'janggi') return '';
+  const j = g as Janggi;
+  return j.score
+    ? `${j.reason} · 초 ${j.score[0]} : 한 ${j.score[1]}`
+    : (j.reason ?? '');
+}
 
-/** 지금 둘 쪽이 체크인지 (체스) */
-const checked = (kind: GameId, g: AnyGame) =>
-  kind === 'chess' && !(g as Chess).result && inCheck(g as Chess);
+/** 상태 글 뒤에 붙는 장군·체크 */
+function checkNote(kind: GameId, g: AnyGame) {
+  if (kind === 'chess')
+    return !(g as Chess).result && inCheck(g as Chess) ? ' · 체크!' : '';
+  if (kind === 'janggi') {
+    const j = g as Janggi;
+    if (settingUp(j)) return ' · 상차림';
+    return !j.result && janggiCheck(j) ? ' · 장군!' : '';
+  }
+  return '';
+}
 
 const WORTH: Record<Kind, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
-/** 체스: 이 쪽이 잡은 기물 그림 (비싼 것부터)과 기물 점수 차 (앞설 때만) */
+/** 체스·장기: 이 쪽이 잡은 기물 그림 (비싼 것부터)과 기물 점수 차 (앞설 때만) */
 function took(
   kind: GameId,
   g: AnyGame,
   side: Side
 ): { took?: string[]; lead?: number } {
+  if (kind === 'janggi') {
+    const lost = janggiCaptured(g as Janggi);
+    const mine = side === 0 ? lost.h : lost.c;
+    const theirs = side === 0 ? lost.c : lost.h;
+    const sum = (l: JKind[]) => l.reduce((a, k) => a + JVALUE[k], 0);
+    const lead = sum(mine) - sum(theirs);
+    return {
+      took: mine.map((k) =>
+        janggiIcon((side === 0 ? k : k.toUpperCase()) as JPiece)
+      ),
+      lead: lead > 0 ? lead : undefined,
+    };
+  }
   if (kind !== 'chess') return {};
   const lost = captured(g as Chess);
   const mine = side === 0 ? lost.b : lost.w;
@@ -108,6 +148,17 @@ function GameBoard({
   /** 한 화면 2인: 지금 차례인 쪽 기물을 고름 (판은 백이 아래로 고정) */
   anySide?: boolean;
 }) {
+  if (kind === 'janggi')
+    return (
+      <JanggiBoard
+        game={game as Janggi}
+        playable={playable}
+        me={anySide ? (game as Janggi).turn : me === 0 ? 'c' : 'h'}
+        onMove={onMove}
+        flat={flat}
+        flip={!anySide && me === 1}
+      />
+    );
   if (kind === 'omok')
     return (
       <Board
@@ -261,7 +312,7 @@ export function AiMatch({
           ? '판이 끝났어요'
           : cpuTurn
             ? '컴퓨터가 생각하는 중…'
-            : `내 차례 (${R.sides[me]})${checked(kind, game) ? ' · 체크!' : ''}`
+            : `내 차례 (${R.sides[me]})${checkNote(kind, game)}`
       }
       board={
         <GameBoard
@@ -345,7 +396,7 @@ export function LocalMatch({
       status={
         winner !== null
           ? '판이 끝났어요'
-          : `${R.sides[turn]} 차례${checked(kind, game) ? ' · 체크!' : ''}`
+          : `${R.sides[turn]} 차례${checkNote(kind, game)}`
       }
       board={
         <GameBoard
@@ -515,7 +566,7 @@ export function OnlineMatch({
           : done
             ? '판이 끝났어요'
             : myTurn(s)
-              ? `내 차례 (${R.sides[me]})${checked(k, g) ? ' · 체크!' : ''}`
+              ? `내 차례 (${R.sides[me]})${checkNote(k, g)}`
               : `${peer} 차례`;
 
   const asking = s.ask?.by === 'me';

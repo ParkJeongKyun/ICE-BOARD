@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import { candidateKinds } from '../net/code';
 import { Link, type LinkState } from '../net/link';
 import Qr from './Qr';
 import type { Role } from '../net/session';
@@ -172,11 +173,8 @@ export default function Connect({
     if (!mine) return;
     const data =
       role === 'host'
-        ? {
-            title: 'ICE BOARD 초대',
-            text: 'ICE BOARD에서 한 판 해요! 링크를 열고 나온 응답 코드를 보내 주세요',
-            url: inviteLink(mine),
-          }
+        ? // 링크만 (안내 글을 같이 넘기면 메신저가 링크 바로 뒤에 붙여 코드가 깨짐)
+          { title: 'ICE BOARD 초대', url: inviteLink(mine) }
         : { title: 'ICE BOARD 응답 코드', text: mine };
     if (
       typeof navigator.share === 'function' &&
@@ -195,6 +193,7 @@ export default function Connect({
   const [showQr, setShowQr] = useState(false);
 
   const failed = state === 'failed' || state === 'closed';
+  useWakeLock();
 
   return (
     <Wrap>
@@ -210,6 +209,20 @@ export default function Connect({
               : '초대받아 들어가기'}
         </Heading>
       </header>
+
+      {inKakao && (
+        <Notice>
+          <p>카카오톡 안에서 열면 대화방으로 돌아갈 때 연결이 끊겨요</p>
+          <Button
+            $tone="ice"
+            onClick={() =>
+              openOutside(initial ? inviteLink(initial) : location.href)
+            }
+          >
+            다른 브라우저로 열기
+          </Button>
+        </Notice>
+      )}
 
       {role === 'host' ? (
         <>
@@ -238,6 +251,7 @@ export default function Connect({
                   {copied === 'code' ? '복사됨' : '코드 복사'}
                 </Button>
               </div>
+              <p>보낸 뒤 이 화면으로 돌아와 응답 코드를 기다려 주세요</p>
               {showQr && mine && (
                 <div className="qr">
                   <Qr text={inviteLink(mine)} />
@@ -251,7 +265,7 @@ export default function Connect({
             <div>
               <h3>응답 코드 넣기</h3>
               <Code
-                placeholder="ICE1A…"
+                placeholder="ICE2A…"
                 value={theirs}
                 onChange={(e) => setTheirs(e.target.value)}
                 disabled={state === 'connecting'}
@@ -277,7 +291,7 @@ export default function Connect({
             <div>
               <h3>초대 코드 넣기</h3>
               <Code
-                placeholder="ICE1I…"
+                placeholder="ICE2I…"
                 value={theirs}
                 onChange={(e) => setTheirs(e.target.value)}
                 disabled={!!mine}
@@ -312,6 +326,9 @@ export default function Connect({
                   복사
                 </Button>
               </div>
+              <p>
+                보낸 뒤 이 화면으로 바로 돌아와 주세요 (닫으면 연결이 끊겨요)
+              </p>
             </div>
           </Step>
         </>
@@ -322,10 +339,84 @@ export default function Connect({
           {error ?? (failed ? '연결하지 못했어요' : '연결하는 중…')}
         </Status>
       )}
+      {failed && link && <Why link={link} />}
       {failed && <Button onClick={onBack}>처음으로</Button>}
     </Wrap>
   );
 }
+
+/** 카카오톡 안 브라우저 (대화방으로 돌아가면 닫히거나 멈춤) */
+const inKakao =
+  typeof navigator !== 'undefined' && /KAKAOTALK/i.test(navigator.userAgent);
+/** 카카오톡 밖 브라우저 (크롬·사파리)로 열기 (주소의 초대 코드는 이미 지웠으므로 초대 링크를 다시 만들어 넘김) */
+const openOutside = (url: string) =>
+  (location.href =
+    'kakaotalk://web/openExternal?url=' + encodeURIComponent(url));
+
+/** 연결 화면에서는 휴대폰 화면이 저절로 꺼지지 않게 (꺼지면 브라우저가 멈춰 연결이 끊김) */
+function useWakeLock() {
+  useEffect(() => {
+    let lock: { release(): Promise<void> } | null = null;
+    let alive = true;
+    const get = async () => {
+      try {
+        const l = await (
+          navigator as Navigator & {
+            wakeLock?: { request(t: 'screen'): Promise<typeof lock> };
+          }
+        ).wakeLock?.request('screen');
+        if (alive) lock = l ?? null;
+        else void l?.release();
+      } catch {
+        // 지원하지 않거나 막힌 브라우저
+      }
+    };
+    // 다른 앱에 다녀오면 풀려 있으므로 돌아올 때 다시
+    const back = () => document.visibilityState === 'visible' && void get();
+    void get();
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', back);
+      void lock?.release();
+    };
+  }, []);
+}
+
+/**
+ * 연결이 안 된 까닭 짐작: 두 쪽 코드에 든 주소 후보 종류
+ * 외부 주소가 없으면 STUN에 못 닿은 것, 둘 다 있는데 안 되면 네트워크 (휴대폰 데이터·회사 망)가 직접 연결을 막는 것
+ */
+function Why({ link }: { link: Link }) {
+  const mine = candidateKinds(link.pc.localDescription?.sdp ?? '');
+  const theirs = candidateKinds(link.pc.remoteDescription?.sdp ?? '');
+  const noPublic = !mine.public || !theirs.public;
+  return (
+    <p className="why">
+      {noPublic
+        ? '바깥 주소를 알아내지 못했어요. 와이파이·데이터가 켜져 있는지 확인하고 다시 해 주세요.'
+        : '두 네트워크가 서로 직접 닿지 않아요. 휴대폰 데이터·회사·학교 망에서 자주 생겨요. 한쪽을 와이파이로 바꿔 다시 해 보세요.'}
+      <small>
+        내 주소 내부 {mine.local} · 외부 {mine.public} / 상대 주소 내부{' '}
+        {theirs.local} · 외부 {theirs.public}
+      </small>
+    </p>
+  );
+}
+
+const Notice = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  padding: 0.8em 0.9em;
+  background: ${C.panel};
+  ${pixelBox(C.accent, '#040a16')}
+  p {
+    margin: 0;
+    font-size: 0.85em;
+    color: ${C.text};
+  }
+`;
 
 const Wrap = styled.main`
   display: flex;
@@ -334,6 +425,18 @@ const Wrap = styled.main`
   width: min(36rem, 100%);
   margin: 0 auto;
   padding: 1.6em 1em 3em;
+
+  .why {
+    margin: 0;
+    font-size: 0.85em;
+    line-height: 1.6;
+    color: ${C.sub};
+    small {
+      display: block;
+      margin-top: 0.3em;
+      color: ${C.faint};
+    }
+  }
 
   header {
     display: flex;

@@ -9,7 +9,6 @@
  * - 오목 완성: 다섯 돌을 잇는 얼음 선이 빛나며 지나가고 눈이 내림, "오목!"
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import styled from 'styled-components';
 import { SIZE, type Omok } from '../games/omok';
 import {
   PAL,
@@ -17,14 +16,12 @@ import {
   drawCursorAt,
   drawGlint,
   drawDiscAt,
-  boardHeight,
-  fitScale,
   hit,
   layout,
   pointOf,
 } from './pixel';
 import { line3d, makeView, renderBoard3d } from './view3d';
-import { C } from './theme';
+import { BoardWrap, clipTop, useFitScale } from './boardKit';
 import { useBanner } from './Banner';
 import { drawFx, line, ring, snow, type Fx } from './iceFx';
 
@@ -120,19 +117,7 @@ function projector(flat: boolean): Proj {
       return q ? hit(L, tx + q.u * tw - 0.5, ty + q.v * th - 0.5) : null;
     },
     reflect: true,
-    clip(g) {
-      const c = [
-        view.project(0, 0),
-        view.project(1, 0),
-        view.project(1, 1),
-        view.project(0, 1),
-      ];
-      g.beginPath();
-      g.moveTo(c[0].x, c[0].y);
-      for (const p of c.slice(1)) g.lineTo(p.x, p.y);
-      g.closePath();
-      g.clip();
-    },
+    clip: clipTop(view),
   };
 }
 
@@ -152,7 +137,7 @@ export default function Board({
   const P = useMemo(() => projector(flat), [flat]);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [scale, setScale] = useState(2);
+  const scale = useFitScale(P.w, P.h, wrap);
 
   const [hover, setHover] = useState<number | null>(null);
   const [pending, setPending] = useState<number | null>(null);
@@ -198,23 +183,6 @@ export default function Board({
     }
   }, [moves, say, hush]);
   useEffect(() => setPending(null), [playable]);
-
-  // 화면에 맞는 정수 배 (기기 픽셀 기준)
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const fit = () => {
-      setScale(fitScale(P.w, P.h, el.clientWidth, boardHeight()));
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    addEventListener('resize', fit);
-    return () => {
-      ro.disconnect();
-      removeEventListener('resize', fit);
-    };
-  }, [P]);
 
   // 그리기 고리 (초당 FPS번, 움직임이 도트답게 끊겨 보이도록)
   useEffect(() => {
@@ -395,7 +363,7 @@ export default function Board({
   const touchPress = useRef(false);
 
   return (
-    <Wrap ref={wrap}>
+    <BoardWrap ref={wrap}>
       <canvas
         ref={canvas}
         width={P.w}
@@ -417,24 +385,6 @@ export default function Board({
         onClick={(e) => press(pick(e), touchPress.current)}
       />
       {banner}
-    </Wrap>
+    </BoardWrap>
   );
 }
-
-const Wrap = styled.div`
-  position: relative;
-  display: flex;
-  justify-content: center;
-  width: min(100%, 60rem);
-
-  canvas {
-    display: block;
-    image-rendering: pixelated;
-    touch-action: manipulation;
-    outline: none;
-  }
-  canvas:focus-visible {
-    outline: 2px solid ${C.accent};
-    outline-offset: 4px;
-  }
-`;

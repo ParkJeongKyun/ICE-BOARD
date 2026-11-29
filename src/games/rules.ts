@@ -1,14 +1,15 @@
 /*
  * 게임 공통 틀: 온라인 대전·컴퓨터·화면이 게임마다 다르게 할 일은 이것만 앎
  * - 수는 숫자 하나, 판은 수 기록 (숫자 목록)으로 다시 만들 수 있음 → P2P로는 수만 주고받음
- * - 쪽: 0 = 먼저 두는 쪽 (오목 흑, 체스 백), 1 = 나중
+ * - 쪽: 0 = 먼저 두는 쪽 (오목 흑, 체스 백, 장기 초), 1 = 나중
  */
 import * as chess from './chess';
+import * as janggi from './janggi';
 import * as omok from './omok';
 
-export type GameId = 'omok' | 'chess';
+export type GameId = 'omok' | 'chess' | 'janggi';
 export type Side = 0 | 1;
-export type AnyGame = omok.Omok | chess.Chess;
+export type AnyGame = omok.Omok | chess.Chess | janggi.Janggi;
 
 export type Rules<G extends { moves: number[] } = AnyGame> = {
   id: GameId;
@@ -57,12 +58,25 @@ const CHESS: Rules<chess.Chess> = {
   replay: (moves) => chess.replay(moves),
 };
 
+const JANGGI: Rules<janggi.Janggi> = {
+  id: 'janggi',
+  name: '장기',
+  sides: ['초', '한'],
+  init: janggi.newJanggi,
+  play: janggi.play,
+  toMove: (g) => (g.turn === 'c' ? 0 : 1),
+  winner: (g) =>
+    g.result === 'draw' ? 'draw' : g.result ? (g.result === 'c' ? 0 : 1) : null,
+  replay: janggi.replay,
+};
+
 export const RULES: Record<GameId, Rules> = {
   omok: OMOK as Rules,
   chess: CHESS as Rules,
+  janggi: JANGGI as Rules,
 };
 export const isGameId = (x: unknown): x is GameId =>
-  x === 'omok' || x === 'chess';
+  x === 'omok' || x === 'chess' || x === 'janggi';
 
 /** 마지막 n수 무르기 */
 export const undoMoves = <G extends AnyGame>(R: Rules, g: G, n: number): G =>

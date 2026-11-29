@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { legal } from '../src/games/chess';
 import type { Chess } from '../src/games/chess';
 import type { Omok } from '../src/games/omok';
+import * as janggi from '../src/games/janggi';
 import { RULES, type GameId } from '../src/games/rules';
 import type { Msg } from '../src/net/protocol';
 import {
@@ -33,6 +34,12 @@ function rng(seed: number) {
 /** 지금 둘 수 있는 아무 수 */
 function randomMove(kind: GameId, s: Session, r: () => number): number | null {
   if (!s.game) return null;
+  if (kind === 'janggi') {
+    const g = s.game as janggi.Janggi;
+    if (janggi.settingUp(g)) return janggi.SETUP + Math.floor(r() * 4);
+    const ms = janggi.legal(g);
+    return ms.length ? ms[Math.floor(r() * ms.length)] : janggi.PASS;
+  }
   if (kind === 'chess') {
     const ms = legal(s.game as Chess);
     return ms.length ? ms[Math.floor(r() * ms.length)] : null;
@@ -113,7 +120,7 @@ function simulate(
 
 const SEEDS = 300;
 
-describe.each(['omok', 'chess'] as GameId[])(
+describe.each(['omok', 'chess', 'janggi'] as GameId[])(
   '무작위 시뮬레이션 (%s)',
   (kind) => {
     it(`${SEEDS}판: 메시지가 다 도착하면 두 쪽 상태가 같음`, () => {
@@ -123,7 +130,7 @@ describe.each(['omok', 'chess'] as GameId[])(
       for (let seed = 1; seed <= SEEDS; seed++) {
         // 메시지가 빨리·보통·느리게 도착하는 판을 고루, 판 길이도 고루
         const rate = [0.25, 0.45, 0.65][seed % 3];
-        const steps = (kind === 'chess' ? 150 : 200) * (1 + (seed % 3));
+        const steps = (kind === 'omok' ? 200 : 150) * (1 + (seed % 3));
         const { host, guest } = simulate(kind, seed * 7919, steps, rate);
         const where = `seed ${seed}`;
         expect(guest.kind, where).toBe(kind);

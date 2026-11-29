@@ -5,6 +5,7 @@
  * 같은 판은 늘 같은 무늬가 되도록 정해진 씨앗의 난수를 씀
  */
 import { SIZE, type Stone } from '../games/omok';
+import { loadBuzz } from './store';
 
 /** 판 배치 (캔버스 칸 단위) */
 export type Layout = {
@@ -453,8 +454,9 @@ export function boardHeight() {
   return Math.max(200, innerHeight - (landscapePhone ? 24 : 250));
 }
 
-/** 휴대폰 진동 (지원하는 기기만, 짧게): 상대가 둔 것을 알림 */
+/** 휴대폰 진동 (지원하는 기기만, 짧게, 첫 화면에서 끌 수 있음): 상대가 둔 것을 알림 */
 export function buzz(ms = 12) {
+  if (!loadBuzz()) return;
   try {
     navigator.vibrate?.(ms);
   } catch {

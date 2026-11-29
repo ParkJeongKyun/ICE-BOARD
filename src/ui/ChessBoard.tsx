@@ -32,9 +32,17 @@ import {
   pieceIcon,
   squareAt,
 } from './chessPixel';
-import { PAL, boardHeight, fitScale } from './pixel';
+import { PAL } from './pixel';
+import {
+  BoardWrap,
+  clipTop,
+  eventFx,
+  pickDrawn,
+  useFitScale,
+  type Drawn,
+} from './boardKit';
 import { useBanner } from './Banner';
-import { crystals, drawFx, iced, ring, shatter, snow, type Fx } from './iceFx';
+import { drawFx, iced, type Fx } from './iceFx';
 import { line3d, makeView, renderBoard3d } from './view3d';
 import { Button, C, pixelBox } from './theme';
 
@@ -139,19 +147,7 @@ function projector(flat: boolean, flip: boolean): Proj {
       return q ? hitSquare(L, tx + q.u * tw, ty + q.v * th, flip) : null;
     },
     reflect: true,
-    clip(g) {
-      const c = [
-        view.project(0, 0),
-        view.project(1, 0),
-        view.project(1, 1),
-        view.project(0, 1),
-      ];
-      g.beginPath();
-      g.moveTo(c[0].x, c[0].y);
-      for (const p of c.slice(1)) g.lineTo(p.x, p.y);
-      g.closePath();
-      g.clip();
-    },
+    clip: clipTop(view),
   };
 }
 
@@ -196,19 +192,10 @@ export default function ChessBoard({
 }) {
   const P = useMemo(() => projector(flat, flip), [flat, flip]);
   /** 마지막으로 그린 기물 자리 (누를 때 키 큰 기물의 머리를 눌러도 그 기물로) */
-  const drawn = useRef<
-    {
-      sq: number;
-      left: number;
-      top: number;
-      w: number;
-      h: number;
-      sprite: HTMLCanvasElement;
-    }[]
-  >([]);
+  const drawn = useRef<Drawn[]>([]);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [scale, setScale] = useState(2);
+  const scale = useFitScale(P.w, P.h, wrap);
   const [sel, setSel] = useState<number | null>(null);
   const [cursor, setCursor] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -278,23 +265,6 @@ export default function ChessBoard({
       setPromo(null);
     }
   }, [playable]);
-
-  // 화면에 맞는 정수 배
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const fit = () => {
-      setScale(fitScale(P.w, P.h, el.clientWidth, boardHeight()));
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    addEventListener('resize', fit);
-    return () => {
-      ro.disconnect();
-      removeEventListener('resize', fit);
-    };
-  }, [P]);
 
   // 그리기
   useEffect(() => {
@@ -454,7 +424,7 @@ export default function ChessBoard({
           p.q
         );
       g.restore();
-      const boxes: (typeof drawn.current)[number][] = [];
+      const boxes: Drawn[] = [];
       for (const p of list) {
         const d = drawPieceAt(
           g,
@@ -484,33 +454,19 @@ export default function ChessBoard({
         const p = P.at(c.u, c.v);
         const cell = boxOf(e.sq);
         const r = Math.abs(P.at(cell.u1, c.v).x - P.at(cell.u0, c.v).x);
-        if (e.t === 'capture' && e.piece) {
-          const sprite = drawPieceAt(
-            g,
-            colorOf(e.piece),
-            kindOf(e.piece),
-            -999,
-            -999,
-            p.k,
-            0,
-            'piece'
-          ).sprite;
-          fx.push(
-            shatter(now, p.x, p.y, sprite),
-            ring(now, p.x, p.y, r * 0.8, p.q)
-          );
-        } else if (e.t === 'check')
-          fx.push(
-            ring(now, p.x, p.y, r * 1.1, p.q),
-            ring(now + 160, p.x, p.y, r * 0.8, p.q)
-          );
-        else {
-          fx.push(
-            ring(now, p.x, p.y, r * 1.6, p.q),
-            crystals(now, p.x, p.y, p.k),
-            snow(now, P.w, P.h)
-          );
-        }
+        const sprite = e.piece
+          ? drawPieceAt(
+              g,
+              colorOf(e.piece),
+              kindOf(e.piece),
+              -999,
+              -999,
+              p.k,
+              0,
+              'piece'
+            ).sprite
+          : undefined;
+        fx.push(...eventFx(e.t, now, p, r, P, sprite));
       }
       // 체크메이트: 진 쪽 킹이 얼어붙음
       if (game.reason === '체크메이트') {
@@ -555,15 +511,8 @@ export default function ChessBoard({
     const r = canvas.current!.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * P.w;
     const y = ((e.clientY - r.top) / r.height) * P.h;
-    // 기물 그림을 눌렀으면 그 기물 (가까운 것부터, 그림의 빈 곳은 빼고): 키 큰 기물은 뒤 칸까지 덮으므로
-    for (let k = drawn.current.length - 1; k >= 0; k--) {
-      const d = drawn.current[k];
-      const ix = Math.floor(x - d.left);
-      const iy = Math.floor(y - d.top);
-      if (ix < 0 || iy < 0 || ix >= d.w || iy >= d.h) continue;
-      if (d.sprite.getContext('2d')!.getImageData(ix, iy, 1, 1).data[3] > 0)
-        return d.sq;
-    }
+    const d = pickDrawn(drawn.current, x, y);
+    if (d !== null) return d;
     return P.square(x, y);
   };
 
@@ -602,7 +551,7 @@ export default function ChessBoard({
 
   const turnName = game.turn === 'w' ? '백' : '흑';
   return (
-    <Wrap ref={wrap}>
+    <BoardWrap ref={wrap}>
       <canvas
         ref={canvas}
         width={P.w}
@@ -638,27 +587,9 @@ export default function ChessBoard({
           <Button onClick={() => setPromo(null)}>취소</Button>
         </Promo>
       )}
-    </Wrap>
+    </BoardWrap>
   );
 }
-
-const Wrap = styled.div`
-  position: relative;
-  display: flex;
-  justify-content: center;
-  width: min(100%, 60rem);
-
-  canvas {
-    display: block;
-    image-rendering: pixelated;
-    touch-action: manipulation;
-    outline: none;
-  }
-  canvas:focus-visible {
-    outline: 2px dashed ${C.accent};
-    outline-offset: 4px;
-  }
-`;
 
 const Promo = styled.div`
   position: absolute;

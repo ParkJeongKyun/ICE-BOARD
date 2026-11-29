@@ -21,14 +21,16 @@ function rng(seed: number) {
 
 describe('공통 규칙 틀', () => {
   it('오목·체스 모두: 처음 판, 둘 수 없는 수는 null, 차례·승패, 기록으로 같은 판, 무르기', () => {
-    for (const id of ['omok', 'chess'] as const) {
+    for (const id of ['omok', 'chess', 'janggi'] as const) {
       const R = RULES[id];
       const g = R.init();
       expect(R.toMove(g)).toBe(0);
       expect(R.winner(g)).toBeNull();
       expect(R.play(g, -1)).toBeNull();
       expect(R.play(g, 999999)).toBeNull();
-      const first = id === 'omok' ? 112 : 52 | (36 << 6);
+      // 장기는 첫 수가 상차림
+      const first =
+        id === 'omok' ? 112 : id === 'janggi' ? 1 << 14 : 52 | (36 << 6);
       const g1 = R.play(g, first)!;
       expect(R.toMove(g1)).toBe(1);
       expect(R.replay(g1.moves)).toEqual(g1);
@@ -37,6 +39,7 @@ describe('공통 규칙 틀', () => {
     }
     expect(isGameId('go')).toBe(false);
     expect(isGameId('chess')).toBe(true);
+    expect(isGameId('janggi')).toBe(true);
   });
   it('승패를 쪽 번호로 (오목 흑 = 0, 체스 백 = 0)', () => {
     const o = [112, 0, 113, 1, 114, 2, 115, 3, 116].reduce(
