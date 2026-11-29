@@ -1,0 +1,145 @@
+import styled, { createGlobalStyle, css } from 'styled-components';
+import uiFont from './ui-font.woff2';
+
+/** 휴대폰 (세로 화면) */
+export const PHONE = '@media (max-width: 640px)';
+
+/**
+ * 도트 얼음 테마: 겨울밤 남색 바탕, 얼음판은 옅은 하늘색, 포인트는 맑은 얼음색
+ * 단추·창은 도트 테두리 (모서리가 계단처럼 깎인 2칸 테두리) + 아래 두께 (2.5D)
+ */
+export const C = {
+  bg: '#081022',
+  panel: '#102040',
+  panelDeep: '#0b1730',
+  line: '#2c4f78',
+  lineStrong: '#5d8fbf',
+  text: '#eaf6ff',
+  sub: '#9fbbd8',
+  faint: '#61809f',
+  ice: '#c4ebff',
+  iceDeep: '#7cbfe8',
+  accent: '#8ee0ff',
+  ink: '#081022',
+  red: '#ff6b78',
+  gold: '#ffe27a',
+};
+
+export const Global = createGlobalStyle`
+  @font-face {
+    font-family: 'Galmuri11';
+    src: url(${uiFont}) format('woff2');
+    font-display: swap;
+  }
+  * { box-sizing: border-box; }
+  html, body, #root { height: 100%; }
+  html { background: ${C.bg}; }
+  body {
+    margin: 0;
+    background: transparent;
+    color: ${C.text};
+    font-family: 'Galmuri11', monospace;
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: none;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  button, textarea, input { font: inherit; color: inherit; }
+  /* 두 번 눌러 확대하지 않게 (단추·판), 입력칸은 글 고르기 가능 */
+  button, canvas { touch-action: manipulation; }
+  textarea, input { user-select: text; }
+  :focus-visible { outline: 2px dashed ${C.accent}; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+`;
+
+/** 도트 테두리: 네 변만 칠하고 모서리 한 칸은 비움 (계단 모서리), depth만큼 아래 두께 */
+export const pixelBox = (edge: string, depth?: string) => css`
+  box-shadow:
+    0 -2px 0 0 ${edge},
+    0 2px 0 0 ${edge},
+    -2px 0 0 0 ${edge},
+    2px 0 0 0 ${edge}
+      ${depth ? `, 0 6px 0 0 ${depth}, -2px 4px 0 0 ${depth}, 2px 4px 0 0 ${depth}` : ''};
+`;
+
+/** 창: 짙은 남색 판 + 도트 테두리 */
+export const panel = css`
+  background: ${C.panel};
+  ${pixelBox(C.line)}
+`;
+
+const TONE = {
+  plain: {
+    bg: C.panel,
+    fg: C.text,
+    edge: C.lineStrong,
+    depth: '#06101f',
+    hover: '#16294f',
+  },
+  ice: {
+    bg: C.ice,
+    fg: C.ink,
+    edge: '#ffffff',
+    depth: C.iceDeep,
+    hover: '#dbf4ff',
+  },
+  red: {
+    bg: C.panel,
+    fg: C.red,
+    edge: '#b04a5a',
+    depth: '#3a1220',
+    hover: '#2a1830',
+  },
+};
+
+/** 단추: 도트 테두리 + 아래 두께, 누르면 두께만큼 내려앉음 */
+export const Button = styled.button<{ $tone?: keyof typeof TONE }>`
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  min-height: 2.6em;
+  margin: 2px 2px 6px;
+  padding: 0 1em;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  color: ${({ $tone = 'plain' }) => TONE[$tone].fg};
+  background: ${({ $tone = 'plain' }) => TONE[$tone].bg};
+  ${({ $tone = 'plain' }) => pixelBox(TONE[$tone].edge, TONE[$tone].depth)}
+  transition: transform 0.05s;
+
+  &:hover:not(:disabled) {
+    background: ${({ $tone = 'plain' }) => TONE[$tone].hover};
+  }
+  &:active:not(:disabled) {
+    transform: translateY(4px);
+    ${({ $tone = 'plain' }) => pixelBox(TONE[$tone].edge)}
+  }
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+`;
+
+/** 작은 영문 머리말 + 한글 제목 */
+export const Heading = styled.h2<{ $over?: string }>`
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+  margin: 0;
+  font-size: 1.6em;
+  font-weight: 400;
+
+  &::before {
+    content: ${({ $over }) => ($over ? `'${$over}'` : 'none')};
+    font-size: 0.5em;
+    letter-spacing: 0.2em;
+    color: ${C.accent};
+  }
+`;

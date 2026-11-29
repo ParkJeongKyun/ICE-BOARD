@@ -1,0 +1,8 @@
+{
+  // 테스트는 Node에서 돌므로 Node 타입을 더함 (게임 소스는 브라우저 타입만)
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"]
+  },
+  "include": [".", "../src"]
+}

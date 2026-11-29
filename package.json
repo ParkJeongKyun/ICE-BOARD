@@ -1,0 +1,34 @@
+{
+  "name": "ice-board",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ICE BOARD: 얼음 테마 2.5D 보드게임 (오목부터). 한 화면 2인, 또는 접속 코드를 주고받아 브라우저끼리 P2P 대전",
+  "scripts": {
+    "dev": "node scripts/font.mjs && vite",
+    "build": "node scripts/font.mjs && npm run typecheck && vitest run && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" vite.config.ts",
+    "font": "node scripts/font.mjs",
+    "dev:lan": "node scripts/font.mjs && vite --host"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "styled-components": "^6.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "prettier": "^3.8.1",
+    "subset-font": "^2.9.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.1"
+  }
+}

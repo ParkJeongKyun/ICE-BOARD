@@ -1,0 +1,136 @@
+/* 저장: 새로 고침해도 남는 설정·하던 판, 망가진 저장은 버림 */
+import { beforeEach, describe, expect, it } from 'vitest';
+import { move, newChess, play } from '../src/games/chess';
+import { at, newOmok, place } from '../src/games/omok';
+import { newSession, receive, type Session } from '../src/net/session';
+import * as store from '../src/ui/store';
+
+/** Node에는 localStorage가 없어 흉내 */
+class Mem {
+  data = new Map<string, string>();
+  getItem(k: string) {
+    return this.data.has(k) ? this.data.get(k)! : null;
+  }
+  setItem(k: string, v: string) {
+    this.data.set(k, String(v));
+  }
+  removeItem(k: string) {
+    this.data.delete(k);
+  }
+}
+let mem: Mem;
+beforeEach(() => {
+  mem = new Mem();
+  (globalThis as { localStorage?: unknown }).localStorage = mem;
+});
+
+describe('저장', () => {
+  it('설정: 처음엔 기본값, 저장하면 그대로', () => {
+    expect(store.loadName()).toBe('');
+    expect(store.loadLevel()).toBe('normal');
+    expect(store.loadKind()).toBe('omok');
+    expect(store.loadFlat()).toBe(false);
+    store.saveName('얼음');
+    store.saveLevel('hard');
+    store.saveKind('chess');
+    store.saveFlat(true);
+    expect([
+      store.loadName(),
+      store.loadLevel(),
+      store.loadKind(),
+      store.loadFlat(),
+    ]).toEqual(['얼음', 'hard', 'chess', true]);
+  });
+
+  it('설정이 망가졌으면 기본값', () => {
+    mem.setItem('ice-board/level', '"impossible"');
+    mem.setItem('ice-board/game', '{broken');
+    mem.setItem('ice-board/name', '123');
+    expect(store.loadLevel()).toBe('normal');
+    expect(store.loadKind()).toBe('omok');
+    expect(store.loadName()).toBe('');
+  });
+
+  it('한 화면 2인: 게임마다 따로 이어 둠', () => {
+    const o = place(place(newOmok(), at(7, 7)), at(8, 8));
+    const c = play(newChess(), move(52, 36))!;
+    store.saveLocal('omok', o);
+    store.saveLocal('chess', c);
+    expect(store.loadLocal('omok')!.moves).toEqual(o.moves);
+    expect(store.loadLocal('chess')!.moves).toEqual(c.moves);
+    store.saveLocal('omok', newOmok());
+    expect(store.loadLocal('omok')).toBeNull();
+    expect(store.loadLocal('chess')!.moves).toEqual(c.moves);
+  });
+
+  it('규칙에 맞지 않는 기록은 버림 (같은 칸에 두 번, 엉뚱한 체스 수)', () => {
+    mem.setItem(
+      'ice-board/save/local',
+      JSON.stringify({ omok: [112, 112], chess: [1, 2, 3] })
+    );
+    expect(store.loadLocal('omok')).toBeNull();
+    expect(store.loadLocal('chess')).toBeNull();
+    mem.setItem('ice-board/save/local', 'not json');
+    expect(store.loadLocal('omok')).toBeNull();
+  });
+
+  it('컴퓨터와: 판·난이도·내 쪽을 이어 둠, 망가졌으면 버림', () => {
+    const g = play(newChess(), move(52, 36))!;
+    store.saveAi({ kind: 'chess', level: 'hard', me: 1, game: g });
+    const got = store.loadAi()!;
+    expect([got.kind, got.level, got.me, got.game.moves]).toEqual([
+      'chess',
+      'hard',
+      1,
+      g.moves,
+    ]);
+    mem.setItem(
+      'ice-board/save/ai',
+      JSON.stringify({ kind: 'chess', level: 'hard', me: 3, moves: [] })
+    );
+    expect(store.loadAi()).toBeNull();
+    store.saveAi(null);
+    expect(store.loadAi()).toBeNull();
+  });
+
+  it('온라인: 시작된 대국만 저장, 되살리면 같은 판·같은 쪽', () => {
+    let s: Session = newSession('host', 'omok');
+    store.saveOnline(s);
+    expect(store.loadOnline()).toBeNull();
+    s = receive(s, { t: 'hello', v: 5, name: '상대' }).s;
+    s = { ...s, game: place(s.game as ReturnType<typeof newOmok>, at(7, 7)) };
+    store.saveOnline(s);
+    const back = store.loadOnline()!;
+    expect(back.role).toBe('host');
+    expect(back.kind).toBe('omok');
+    expect(back.game!.moves).toEqual([at(7, 7)]);
+    expect(back.peerName).toBe('상대');
+  });
+
+  it('마지막 화면', () => {
+    expect(store.loadScreen()).toBeNull();
+    store.saveScreen({ t: 'local', kind: 'chess' });
+    expect(store.loadScreen()).toEqual({ t: 'local', kind: 'chess' });
+    store.saveScreen({ t: 'ai' });
+    expect(store.loadScreen()).toEqual({ t: 'ai' });
+    mem.setItem('ice-board/screen', JSON.stringify({ t: 'local', kind: 'go' }));
+    expect(store.loadScreen()).toBeNull();
+  });
+
+  it('저장이 막힌 브라우저에서도 예외 없이 (저장 안 됨)', () => {
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem() {
+        throw new Error('막힘');
+      },
+      setItem() {
+        throw new Error('막힘');
+      },
+      removeItem() {
+        throw new Error('막힘');
+      },
+    };
+    expect(() => store.saveName('x')).not.toThrow();
+    expect(store.loadName()).toBe('');
+    expect(store.loadAi()).toBeNull();
+  });
+});
