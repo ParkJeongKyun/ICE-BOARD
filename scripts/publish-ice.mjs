@@ -1,7 +1,7 @@
-// 빌드한 게임(dist)을 ICE 웹사이트 저장소의 public/<ICE_PATH>로 통째로 바꿔 넣음 (기본: public/board → 주소 /board/)
+// 빌드한 게임(dist)을 ICE 웹사이트 저장소의 public/<ICE_PATH>로 통째로 바꿔 넣음 (기본: public/0x1ce → 주소 /0x1ce/)
 // ICE 저장소 위치는 ICE_DIR 환경변수로 바꿀 수 있음 (기본: 이 저장소 옆의 ICE-frontend)
 //   npm run publish:ice
-//   ICE_DIR=~/Code/kyun/ICE-frontend ICE_PATH=board npm run publish:ice
+//   ICE_DIR=~/Code/kyun/ICE-frontend ICE_PATH=0x1ce npm run publish:ice
 import { cpSync, existsSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ice = resolve(process.env.ICE_DIR || join(root, '../../../ICE-frontend'));
 const dist = join(root, 'dist');
-const path = process.env.ICE_PATH || 'board';
+const path = process.env.ICE_PATH || '0x1ce';
 const target = join(ice, 'public', path);
 
 if (!/^[\w-]+$/.test(path)) {
