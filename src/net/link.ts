@@ -18,6 +18,12 @@ const CONFIG: RTCConfiguration = {
 };
 /** 주소 모으기를 이 이상 기다리지 않음 (모은 데까지로 코드를 만듦) */
 const GATHER_MS = 2500;
+/**
+ * 처음 연결을 기다리는 시간: 상대는 응답 코드를 만든 때부터, 방장은 응답 코드를 넣은 때부터
+ * 응답 코드를 메신저로 보내고 받는 동안 브라우저는 15초쯤에 '실패'로 바꾸지만,
+ * 그 뒤 방장이 코드를 넣어 두드려 오면 다시 이어지므로 이 시간까지는 실패로 보지 않음
+ */
+const WAIT_MS = 3 * 60_000;
 
 export class Link {
   pc = new RTCPeerConnection(CONFIG);
@@ -26,6 +32,9 @@ export class Link {
   onState: (s: LinkState) => void = () => {};
   /** 받은 메시지: 듣는 쪽 (대전 화면)이 붙기 전에 온 것은 모아 뒀다가 붙으면 넘김 */
   private inbox: Msg[] = [];
+  /** 한 번이라도 열렸는지 (그 전의 '실패'는 기다림) */
+  private opened = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
   private handler: ((m: Msg) => void) | null = null;
 
   listen(fn: ((m: Msg) => void) | null) {
@@ -44,8 +53,10 @@ export class Link {
       // '연결 중'은 코드를 넣었을 때만 (상대가 먼저 두드려 오는 것으로는 바꾸지 않음: 방장이 응답 코드를 넣기 전에 단추가 막히지 않게)
       // 잠깐 끊김 (disconnected)은 저절로 돌아오기도 하므로 끊김으로 보지 않음
       const s = this.pc.connectionState;
-      if (s === 'failed') this.set('failed');
-      else if (s === 'closed') this.set('closed');
+      if (s === 'failed') {
+        // 처음 열리기 전의 실패는 기다림 (WAIT_MS가 지나면 실패)
+        if (this.opened) this.set('failed');
+      } else if (s === 'closed') this.set('closed');
       else if (s === 'disconnected' && this.state === 'open')
         this.set('unstable');
       else if (s === 'connected' && this.state === 'unstable') this.set('open');
@@ -62,7 +73,11 @@ export class Link {
 
   private use(ch: RTCDataChannel) {
     this.ch = ch;
-    ch.onopen = () => this.set('open');
+    ch.onopen = () => {
+      this.opened = true;
+      clearTimeout(this.timer);
+      this.set('open');
+    };
     ch.onclose = () => this.set('closed');
     ch.onmessage = (e) => {
       const m = typeof e.data === 'string' ? parse(e.data) : null;
@@ -109,6 +124,7 @@ export class Link {
       await link.pc.setRemoteDescription({ type: 'offer', sdp });
       await link.pc.setLocalDescription(await link.pc.createAnswer());
       link.set('connecting');
+      link.waitOpen();
       return { link, code: await encode('answer', await link.gathered()) };
     } catch (e) {
       link.close();
@@ -123,13 +139,23 @@ export class Link {
       throw new Error('이미 응답 코드를 넣었어요');
     await this.pc.setRemoteDescription({ type: 'answer', sdp });
     this.set('connecting');
+    this.waitOpen();
   }
 
   send(m: Msg) {
     if (this.ch?.readyState === 'open') this.ch.send(JSON.stringify(m));
   }
 
+  /** WAIT_MS 안에 열리지 않으면 실패 */
+  private waitOpen() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      if (!this.opened) this.set('failed');
+    }, WAIT_MS);
+  }
+
   close() {
+    clearTimeout(this.timer);
     this.state = 'closed';
     this.ch?.close();
     this.pc.close();

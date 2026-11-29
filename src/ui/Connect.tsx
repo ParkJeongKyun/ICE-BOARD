@@ -336,7 +336,12 @@ export default function Connect({
 
       {(error || failed || state === 'connecting') && (
         <Status data-tone={error || failed ? 'bad' : 'wait'} role="status">
-          {error ?? (failed ? '연결하지 못했어요' : '연결하는 중…')}
+          {error ??
+            (failed
+              ? '연결하지 못했어요'
+              : role === 'guest'
+                ? '방장이 응답 코드를 넣으면 연결돼요 (3분까지 기다려요)'
+                : '연결하는 중…')}
         </Status>
       )}
       {failed && link && <Why link={link} />}
