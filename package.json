@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" vite.config.ts",
     "font": "node scripts/font.mjs",
-    "dev:lan": "node scripts/font.mjs && vite --host"
+    "dev:lan": "node scripts/font.mjs && vite --host",
+    "publish:ice": "npm run build && node scripts/publish-ice.mjs"
   },
   "dependencies": {
     "qrcode-generator": "^1.4.4",
