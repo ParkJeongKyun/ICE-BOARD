@@ -25,8 +25,10 @@ import {
   useAutoMove,
   useFlat,
   useLocalChat,
+  useLocalEmotes,
   useResultShow,
 } from './hooks';
+import Emotes from './Emotes';
 import MatchView from './MatchView';
 
 export default function AiMatch({
@@ -45,6 +47,7 @@ export default function AiMatch({
   onExit: () => void;
 }) {
   const chat = useLocalChat();
+  const emote = useLocalEmotes();
   const R = RULES[kind];
   const UI = GAMES[kind];
   const pickSide = () =>
@@ -122,6 +125,7 @@ export default function AiMatch({
           name: L(`나 (${sideName(kind, me)})`, `You (${sideName(kind, me)})`),
           active: myTurn,
           bubble: chat.bubble,
+          emote: emote.mine,
           ...UI.took?.(game, me),
         },
         {
@@ -131,6 +135,7 @@ export default function AiMatch({
             `Computer (${sideName(kind, cpu)})`
           ),
           active: cpuTurn,
+          emote: emote.cpu,
           ...UI.took?.(game, cpu),
         },
       ]}
@@ -151,6 +156,7 @@ export default function AiMatch({
           hotSeat={false}
           flat={flat}
           onMove={play}
+          peer={UI.cpuTell?.(game, cpu) ?? null}
         />
       }
       flat={{ on: flat, toggle: toggleFlat }}
@@ -187,6 +193,7 @@ export default function AiMatch({
           onSend={chat.send}
         />
       }
+      emotes={<Emotes onPick={emote.pick} />}
       result={
         winner !== null && showResult
           ? {

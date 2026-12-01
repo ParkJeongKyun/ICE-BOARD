@@ -5,7 +5,9 @@
  */
 import { isGameId, type GameId } from '../games/rules';
 
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
+/** 감정 표현 가짓수 (그림은 화면 쪽 ui/match/Emotes.tsx) */
+export const EMOTE_COUNT = 8;
 
 export type Msg =
   /** 연결되자마자 서로 인사 (같은 판본인지 확인) */
@@ -52,7 +54,11 @@ export type Msg =
     }
   | { t: 'resign'; r: number; e: number }
   /** 채팅 한 줄 (CHAT_MAX자까지) */
-  | { t: 'chat'; text: string };
+  | { t: 'chat'; text: string }
+  /** 판 그림이 상대에게 미리 알리는 작은 값 (r: 몇 번째 판, v: 게임마다 뜻이 다름, 야구: 내 타격 손 0 우타 · 1 좌타) */
+  | { t: 'tell'; r: number; v: number }
+  /** 감정 표현 (id: EMOTE_COUNT개 중 하나, 이름표 위에 잠깐) */
+  | { t: 'emote'; id: number };
 
 const isWhat = (x: unknown): x is 'undo' | 'rematch' =>
   x === 'undo' || x === 'rematch';
@@ -183,6 +189,12 @@ export function parse(text: string): Msg | null {
       const text = typeof o.text === 'string' ? cleanChat(o.text) : '';
       return text ? { t: 'chat', text } : null;
     }
+    case 'tell':
+      return isInt(o.r, 1, 1e6) && isInt(o.v, 0, 255)
+        ? { t: 'tell', r: o.r, v: o.v }
+        : null;
+    case 'emote':
+      return isInt(o.id, 0, EMOTE_COUNT - 1) ? { t: 'emote', id: o.id } : null;
   }
   return null;
 }

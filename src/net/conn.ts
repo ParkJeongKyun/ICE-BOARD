@@ -38,7 +38,10 @@ export const guardSdp = (sdp: string) =>
     .join('\r\n');
 
 /**
- * 브라우저 연결을 감싸 내보내는 후보를 거름 (방 번호 연결은 PeerJS가 onicecandidate로 받아 그대로 보내므로 여기서)
+ * 브라우저 연결을 감싸 내보내는 후보를 거름: 만드는 순간 가장 먼저 'icecandidate'를 들어
+ * 뺄 후보는 뒤 듣는 쪽 (PeerJS의 onicecandidate·addEventListener, 호환 코드가 덧씌운 것까지)에 아예 안 가게 막고,
+ * 고칠 후보 (내부 주소를 0.0.0.0으로)는 이벤트의 후보를 바꿔 넘김
+ * (onicecandidate 설정자를 덮어쓰는 방식은 PeerJS가 불러오는 webrtc-adapter가 다시 덮어써서 새어 나갈 수 있음)
  * 한 번만, 이 파일을 불러오는 순간 (연결을 만들기 전에)
  */
 const Base = globalThis.RTCPeerConnection as
@@ -46,30 +49,26 @@ const Base = globalThis.RTCPeerConnection as
 if (Base && !Base.guarded) {
   class Guarded extends Base {
     static guarded = true as const;
-    get onicecandidate() {
-      return super.onicecandidate;
-    }
-    set onicecandidate(fn: RTCPeerConnection['onicecandidate']) {
-      super.onicecandidate = fn
-        ? (e: RTCPeerConnectionIceEvent) => {
-            const c = e.candidate;
-            if (!c?.candidate) return fn.call(this, e);
-            const kept = guardCandidate(c.candidate);
-            if (kept === null) return;
-            if (kept === c.candidate) return fn.call(this, e);
-            fn.call(
-              this,
-              new RTCPeerConnectionIceEvent('icecandidate', {
-                candidate: new RTCIceCandidate({
-                  candidate: kept,
-                  sdpMid: c.sdpMid,
-                  sdpMLineIndex: c.sdpMLineIndex,
-                  usernameFragment: c.usernameFragment,
-                }),
-              })
-            );
-          }
-        : null;
+    constructor(...args: ConstructorParameters<typeof RTCPeerConnection>) {
+      super(...args);
+      this.addEventListener('icecandidate', (e) => {
+        const c = e.candidate;
+        if (!c?.candidate) return;
+        const kept = guardCandidate(c.candidate);
+        if (kept === c.candidate) return;
+        if (kept === null) {
+          e.stopImmediatePropagation();
+          return;
+        }
+        Object.defineProperty(e, 'candidate', {
+          value: new RTCIceCandidate({
+            candidate: kept,
+            sdpMid: c.sdpMid,
+            sdpMLineIndex: c.sdpMLineIndex,
+            usernameFragment: c.usernameFragment,
+          }),
+        });
+      });
     }
   }
   globalThis.RTCPeerConnection = Guarded;

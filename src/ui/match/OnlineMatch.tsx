@@ -20,6 +20,7 @@ import {
   myTurn,
   newSession,
   over,
+  peerTell,
   receive,
   type Action,
   type Out,
@@ -28,6 +29,7 @@ import {
 } from '../../net/session';
 import type { GameId } from '../../games/rules';
 import Chat from '../Chat';
+import Emotes, { EMOTE_MS } from './Emotes';
 import { useWakeLock } from '../links';
 import { GAMES, gameName, sideName } from '../games';
 import { L, josa, tr } from '../i18n';
@@ -36,6 +38,7 @@ import { saveOnline } from '../store';
 import { Button } from '../theme';
 import {
   bubbleOf,
+  emotePop,
   myTurnText,
   useAutoMove,
   useBubble,
@@ -134,6 +137,9 @@ export default function OnlineMatch({
   const chat = useBubble(s.chat.at(-1), 3200);
   const said = (by: 'me' | 'peer'): Bubble | undefined =>
     chat?.by === by ? bubbleOf(chat.text, chat.at) : undefined;
+  // 감정 표현도 이름표 위에 잠깐 (쪽마다 따로: 둘이 거의 같이 보내도 둘 다 보임)
+  const myEmote = useBubble(s.emote.me, EMOTE_MS);
+  const peerEmote = useBubble(s.emote.peer, EMOTE_MS);
 
   const me = mySide(s);
   const peerSide = (1 - me) as Side;
@@ -163,6 +169,12 @@ export default function OnlineMatch({
   const live = !lost && !shaky;
   const send = useCallback((a: Action) => run((s) => act(s, a)), [run]);
   const play = useCallback((i: number) => send({ t: 'place', i }), [send]);
+  // 판 번호·시작이 바뀌면 함수도 새로: 판 그림이 새 판에 (또는 판이 시작된 뒤) 다시 알리게
+  const tell = useCallback(
+    (v: number) => send({ t: 'tell', v }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [send, s.round, s.started]
+  );
   const g = s.game;
   const R = s.kind ? RULES[s.kind] : null;
   const k = s.kind ?? 'omok';
@@ -262,6 +274,7 @@ export default function OnlineMatch({
           name: L(`나 (${sideOf(me)})`, `You (${sideOf(me)})`),
           active: s.started && !done && turn === me,
           bubble: said('me'),
+          emote: emotePop(myEmote),
           ...(g ? UI.took?.(g, me) : {}),
         },
         {
@@ -269,6 +282,7 @@ export default function OnlineMatch({
           name: `${peer} (${sideOf(peerSide)})`,
           active: s.started && !done && turn !== me,
           bubble: said('peer'),
+          emote: emotePop(peerEmote),
           ...(g ? UI.took?.(g, peerSide) : {}),
         },
       ]}
@@ -309,6 +323,8 @@ export default function OnlineMatch({
             hotSeat={false}
             flat={flat}
             onMove={play}
+            peer={peerTell(s)}
+            onTell={tell}
           />
         ) : null
       }
@@ -369,6 +385,9 @@ export default function OnlineMatch({
           disabled={!live}
           onSend={(text) => send({ t: 'chat', text })}
         />
+      }
+      emotes={
+        <Emotes disabled={!live} onPick={(id) => send({ t: 'emote', id })} />
       }
       result={
         result && showResult && !lost

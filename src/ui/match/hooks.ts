@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AnyGame, GameId, Rules, Side } from '../../games/rules';
 import { cleanChat } from '../../net/protocol';
-import type { Session } from '../../net/session';
+import type { Emote, Session } from '../../net/session';
+import { EMOTE_MS, cpuReply } from './Emotes';
 import { sideName } from '../games';
 import { L } from '../i18n';
 import { loadFlat, saveFlat } from '../store';
@@ -107,6 +108,33 @@ export function useLocalChat() {
     send,
     bubble: shown ? bubbleOf(shown.text, shown.at) : undefined,
   };
+}
+
+/** 이름표 위 감정 표현 (MatchView Player.emote 꼴로) */
+export const emotePop = (e: Emote | null) =>
+  e ? { id: e.id, key: e.at } : undefined;
+
+/**
+ * 컴퓨터와의 감정 표현: 내 것은 내 이름표 위에, 컴퓨터는 절반쯤 잠깐 생각한 뒤 받아 줌
+ */
+export function useLocalEmotes() {
+  const [mine, setMine] = useState<Emote | null>(null);
+  const [theirs, setTheirs] = useState<Emote | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const shownMine = useBubble(mine, EMOTE_MS);
+  const shownTheirs = useBubble(theirs, EMOTE_MS);
+  const pick = (id: number) => {
+    setMine({ id, at: Date.now() });
+    clearTimeout(timer.current);
+    const r = cpuReply(id);
+    if (r !== null)
+      timer.current = setTimeout(
+        () => setTheirs({ id: r, at: Date.now() }),
+        900 + Math.random() * 700
+      );
+  };
+  return { mine: emotePop(shownMine), cpu: emotePop(shownTheirs), pick };
 }
 
 /** 상태 글의 내 차례: 쪽 이름이 선공·후공이면 붙이지 않음 (흑·백·초·한만) */

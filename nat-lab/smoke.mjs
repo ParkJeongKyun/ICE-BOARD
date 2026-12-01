@@ -776,6 +776,8 @@ try {
   await pick.getByRole('checkbox', { name: '체인지업', exact: true }).click();
   await pick.getByRole('button', { name: '이 선수로 시작' }).click();
   check(halfPick && (await pick.count()) === 0, '야구 판 시작: 내 선수 고르기 (구종 3개를 다 골라야 시작)');
+  // 투수인 나에게 컴퓨터 타자의 타석 (우타·좌타)이 던지기 전부터 보임
+  const cpuTag = await bb.getByText(/^타자 (우타|좌타)$/).textContent({ timeout: 5000 }).catch(() => '');
   // 투수: 키보드로 구종 (1·2·3)·코스 (방향키)·던지기 (Space)
   let thrown = 0;
   let maxBanners = 0;
@@ -828,6 +830,15 @@ try {
       .filter((m, i) => i % 2 === 0 && m >= 100 && m < 50100)
       .map((m) => { const q = Math.floor((m - 100) / 96); return [Math.floor(q / 130), Math.floor(q / 65) % 2, q % 13]; })
   );
+  // 컴퓨터가 친 손 = 처음에 보인 타석
+  const cpuSwings = await bb.evaluate(() =>
+    (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? [])
+      .filter((m, i) => i % 2 === 1 && m >= 50100)
+      .map((m) => Math.floor(Math.floor((m - 50100) / 20) / 243))
+  );
+  const tagHand = /좌타/.test(cpuTag ?? '') ? 1 : 0;
+  check(/타자 (우타|좌타)/.test(cpuTag ?? '') && cpuSwings.every((h) => h === tagHand),
+    `야구: 컴퓨터 타자의 타석이 던지기 전부터 보임 ('${cpuTag}'), 실제로 친 손도 같음 ${JSON.stringify(cpuSwings)}`);
   check(mine.length >= 3 && mine.every(([s, h]) => s === 2 && h === 1) && mine.some(([, , t]) => t === 3) && mine.every(([, , t]) => t !== 1),
     `야구 내 선수: 좌투 사이드암으로 던지고 고른 구종만 (폼·손·구종 ${JSON.stringify(mine)})`);
   const count = await bb.locator('[aria-label="점수판"]').textContent();
@@ -997,6 +1008,8 @@ try {
     let ok = await dlg(hp).waitFor({ timeout: 30000 }).then(() => true, () => false);
     ok = ok && (await dlg(gp).waitFor({ timeout: 30000 }).then(() => true, () => false));
     let waiting = [];
+    let tagOnline = '';
+    let tagBefore = -1;
     let pm = [];
     let bm = [];
     if (ok) {
@@ -1016,7 +1029,11 @@ try {
       await pp.keyboard.press('Space');
       await pp.waitForTimeout(4500);
       waiting = await movesOf(pp);
+      const beforeTag = await pp.getByText(/^타자 (우타|좌타)$/).count();
       await playBall(bp);
+      // 타자가 선수를 고르면 투수 화면에 그 타석 (좌타)이 바로 보임
+      tagOnline = await pp.getByText(/^타자 (우타|좌타)$/).textContent({ timeout: 5000 }).catch(() => '');
+      tagBefore = beforeTag;
       // 와인드업 뒤 공이 올 즈음 스윙 (못 맞혀도 됨: 지나가면 지켜봄)
       await bp.waitForTimeout(1500);
       await bp.keyboard.press('Space');
@@ -1031,6 +1048,19 @@ try {
       ok && waiting.length === 1 && Math.floor(q / 130) === 3 && Math.floor(q / 65) % 2 === 1 && (batHand === 1 || batHand === 'take') && JSON.stringify(pm.slice(0, 2)) === JSON.stringify(bm.slice(0, 2)),
       `야구 온라인: 둘 다 선수 고르기 창 (${ok}), 타자가 고르는 동안 기록 ${waiting.length}수, 좌투 언더핸드 투구 (폼 ${Math.floor(q / 130)}·손 ${Math.floor(q / 65) % 2}), 타격 손 ${batHand}, 두 화면 기록 ${JSON.stringify(pm)} · ${JSON.stringify(bm)}`
     );
+    // 감정 표현: 상대가 둥근 단추를 눌러 펼친 뒤 '좋아'를 고르면 내 화면 상대 이름표 위에 뜸
+    let emoteSeen = false;
+    let fanCount = 0;
+    if (ok) {
+      await gp.getByRole('button', { name: '감정 표현', exact: true }).click();
+      fanCount = await gp.getByRole('menuitem').count();
+      await gp.getByRole('menuitem', { name: '좋아' }).click();
+      emoteSeen = await hp.getByRole('img', { name: '좋아' }).waitFor({ timeout: 5000 }).then(() => true, () => false);
+      await shot(hp, 'emote-online');
+    }
+    check(fanCount === 8 && emoteSeen, `감정 표현: 펼치면 ${fanCount}가지, 고른 것이 상대 화면 이름표 위에 뜸 (${emoteSeen})`);
+    check(tagBefore === 0 && tagOnline === '타자 좌타',
+      `야구 온라인: 타자가 고르기 전엔 타석 모름 (${tagBefore}), 고르면 투수 화면에 바로 '${tagOnline}'`);
     await hc.close();
     await gc.close();
   }
@@ -1113,7 +1143,9 @@ try {
       const pc = new RTCPeerConnection();
       pc.createDataChannel('x');
       const out = [];
+      // onicecandidate (PeerJS 방식)과 addEventListener 두 길 모두 거르는지
       pc.onicecandidate = (e) => e.candidate && / typ host/.test(e.candidate.candidate) && out.push(e.candidate.address ?? '');
+      pc.addEventListener('icecandidate', (e) => e.candidate && / typ host/.test(e.candidate.candidate) && out.push(e.candidate.address ?? ''));
       await pc.setLocalDescription(await pc.createOffer());
       await new Promise((r) => setTimeout(r, 1200));
       pc.close();

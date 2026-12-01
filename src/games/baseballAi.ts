@@ -1,6 +1,7 @@
 /*
  * 야구 컴퓨터
- * - 선수: 판마다 (첫 수에서) 투구·타격 손, 투구 폼, 구종 3가지 (직구 + 다른 둘)를 정함, 대개 오른손·오버핸드
+ * - 선수: 판마다 (새 판을 처음 볼 때) 투구·타격 손, 투구 폼, 구종 3가지 (직구 + 다른 둘)를 정함, 대개 오른손·스리쿼터
+ *   타격 손·투구 손·폼은 사람에게 미리 알려 줌 (cpuInfo), 새로 고침한 판은 기록에서 선수를 되찾음
  * - 투수: 볼카운트를 봄 (유리하면 존 가장자리·바로 옆 볼로 유인, 불리하면 존 안), 구종을 섞음 (같은 공을 잇달아 덜 던짐)
  *   쉬움은 대부분 가운데 근처, 어려움은 모서리·유인구를 많이. 커브·체인지업·포크볼·투심·스플리터·너클 커브는 낮게,
  *   슬라이더·스위퍼·슬러브는 바깥쪽으로 흘러가는 자리에,
@@ -9,7 +10,7 @@
  * - 타자: 던진 공 (구종·코스)을 실제로 보고 판단, 다만 수준마다 눈과 손이 다름 (사람처럼 틀림)
  *   존 가장자리·바로 옆 공일수록, 휘는 공 (커브·슬라이더)일수록, 같은 손 투수의 사이드암·언더핸드일수록 존 안팎을 잘못 봄
  *   배트는 공이 오는 자리 (위아래·좌우)로 옮기되 휘는 공은 더 자주 빗나감, 타이밍은 휘는 공에 늦거나 빠르게 흔들림
- *   (느린 커브·체인지업·포크볼·슬러브·너클 커브엔 일찍 나가고 아리랑볼·너클볼엔 훨씬 일찍, 늦게 꺾이는 커터·스위퍼엔 조금 늦음,
+ *   (느린 커브·체인지업·포크볼·슬러브·너클 커브엔 일찍 나가고 아리랑볼·너클볼엔 더 일찍, 늦게 꺾이는 커터·스위퍼엔 조금 늦음,
  *   흔들리는 너클볼엔 배트 자리도 자주 놓침)
  *   몸쪽 공은 가끔 당겨치기, 바깥쪽 공은 밀어치기를 노림 (자기 타격 손 기준, 어려움일수록 코스에 맞춰 잘 고름)
  */
@@ -25,7 +26,13 @@ import {
   gridRow,
   gridZone,
   inZone,
+  batHandOf,
+  isPitch,
+  isSwing,
+  newBaseball,
   pitchMove,
+  play,
+  playerInfo,
   scatter,
   slotOf,
   speedFor,
@@ -34,7 +41,9 @@ import {
   throwHandOf,
   typeOf,
   zoneOf,
+  toMove,
   type Baseball,
+  type Side,
 } from './baseball';
 import type { Level } from './omokAi';
 
@@ -63,11 +72,45 @@ function newPlayer(): Player {
     pitches: [0, others[0], others[1]],
   };
 }
-/** 판 첫머리 (컴퓨터의 첫 투구·첫 타격)에서 새 선수 */
-function playerFor(g: Baseball) {
-  if (!player || g.moves.length <= 1) player = newPlayer();
+/** 기록에서 그 쪽이 던진 손·폼·구종과 친 손을 되찾아 선수에 덮음 (새로 고침한 뒤 이어 하는 판: 판 중간에 선수가 바뀌지 않게) */
+function fromRecord(p: Player, g: Baseball, side: Side): Player {
+  const used: number[] = [];
+  let s = newBaseball();
+  const out = { ...p };
+  for (const m of g.moves) {
+    if (toMove(s) === side) {
+      if (isPitch(m)) {
+        out.throws = throwHandOf(m);
+        out.slot = slotOf(m);
+        if (!used.includes(typeOf(m))) used.push(typeOf(m));
+      } else if (isSwing(m)) out.bats = batHandOf(m);
+    }
+    s = play(s, m) ?? s;
+  }
+  // 던진 구종을 먼저, 모자라면 원래 고른 것으로 채움
+  for (const t of p.pitches)
+    if (used.length < 3 && !used.includes(t)) used.push(t);
+  out.pitches = used.slice(0, 3);
+  return out;
+}
+/**
+ * 새 판 (기록 0수인 새 판)을 처음 볼 때 새 선수: 같은 판이면 끝까지 같은 선수
+ * 처음 보는데 이미 수가 있는 판 (새로 고침)이면 기록에서 되찾음 (side: 컴퓨터 쪽)
+ */
+let freshGame: Baseball | null = null;
+function playerFor(g: Baseball, side: Side) {
+  if (!player || (g.moves.length === 0 && g !== freshGame)) {
+    player = newPlayer();
+    if (g.moves.length === 0) freshGame = g;
+    else player = fromRecord(player, g, side);
+  }
   return player;
 }
+/** 컴퓨터 선수를 미리 알림 (타격 손·투구 손·폼: playerInfo): 사람이 판 시작부터 타석·글러브 쪽을 앎 */
+export const cpuInfo = (g: Baseball, side: Side) => {
+  const p = playerFor(g, side);
+  return playerInfo(p.bats, p.throws, p.slot);
+};
 
 /** 존 (9×9의 가운데 5×5, 줄·칸 2~6): 가운데 3×3 · 모서리 · 변 */
 const range = (a: number, b: number) =>
@@ -108,7 +151,7 @@ const CONTROL: Record<Level, [number, number]> = {
 };
 
 function pitchFor(g: Baseball, level: Level) {
-  const me = playerFor(g);
+  const me = playerFor(g, toMove(g));
   const lastType = g.last && g.last.pitch !== CLOCK ? typeOf(g.last.pitch) : -1;
   // 구종: 고른 셋 중에서, 같은 것을 잇달아 덜
   const ahead = g.strikes > g.balls;
@@ -170,7 +213,7 @@ function swingFor(g: Baseball, level: Level) {
   const zone = zoneOf(pitch);
   const type = typeOf(pitch);
   const eye = EYE[level];
-  const me = playerFor(g);
+  const me = playerFor(g, toMove(g));
   // 공을 봄: 경계 (존 가장자리·바로 옆)일수록, 휘는 공일수록 판단이 흐려짐, 멀리 빠진 볼은 쉽게 거름
   const breaking = type !== 0;
   const edge = inZone(zone)
@@ -195,9 +238,9 @@ function swingFor(g: Baseball, level: Level) {
   if (!swing || (g.balls === 3 && g.strikes < 2 && Math.random() < 0.35))
     return TAKE;
   // 배트 자리: 공이 오는 칸, 휘는 공은 빗나가기 쉬움 (위아래 한 칸·좌우 한두 칸)
-  // 너클볼은 흔들려서 배트 자리를 더 자주 놓침
+  // 너클볼은 흔들려서 배트 자리를 조금 더 놓침 (너무 못 치면 너클볼만 던지게 되니 조금만)
   const exact =
-    Math.random() < eye.aim - (breaking ? 0.12 : 0) - (type === 9 ? 0.15 : 0);
+    Math.random() < eye.aim - (breaking ? 0.12 : 0) - (type === 9 ? 0.05 : 0);
   const r = exact
     ? gridRow(zone)
     : clampG(gridRow(zone) + (Math.random() < 0.5 ? -1 : 1));
@@ -205,7 +248,7 @@ function swingFor(g: Baseball, level: Level) {
     ? gridCol(zone)
     : clampG(gridCol(zone) + Math.round(wobble(1)));
   // 타이밍: 느린 커브·체인지업엔 일찍 (앞으로 쏠림), 늦게 꺾이는 커터엔 조금 늦음, 슬라이더엔 흔들림이 큼
-  const bias = [0, -18, 0, -16, 8, 4, -45, -10, 0, -30, -6, -12, -10][type];
+  const bias = [0, -18, 0, -16, 8, 4, -26, -10, 0, -16, -6, -12, -10][type];
   // 빠른 공일수록 타이밍이 더 흔들림
   const sd = eye.sd * (breaking ? 1.3 : 1) * (1 + (speedOf(pitch) - 2) * 0.12);
   const time = Math.round(9 + (bias + wobble(sd)) / STEP_MS);

@@ -45,6 +45,8 @@ const SLOT_KMH = [0, -1, -4, -14];
 export const kmhOf = (type: number, speed: number, slot = 0) =>
   BASE_KMH[type] + (speed - 2) * 3 + SLOT_KMH[slot];
 export const TYPES = 13;
+/** 너클볼 구종 번호 (제구가 안 되는 공) */
+export const KNUCKLE = 9;
 /** 코스·배트 자리 칸: 9×9, 가운데 5×5 (줄·칸 2~6)가 스트라이크존 */
 export const GRID = 9;
 export const ZONES = GRID * GRID;
@@ -167,7 +169,7 @@ const clampG = (v: number) => Math.max(0, Math.min(GRID - 1, v));
 
 /**
  * 투구가 빗나감: 노린 칸에서 투구 타이밍 어긋남 (0 딱 맞음 ~ 1 크게 어긋남)만큼 무작위로 벗어난 칸
- * 휘는 공 (커브·슬라이더 등)은 조금 더, 너클볼은 가장 많이 벗어남. rnd는 0~1 (던지는 쪽 화면이 한 번 정해 수에 담음: 두 쪽이 같은 결과)
+ * 휘는 공 (커브·슬라이더 등)은 조금 더, 너클볼은 가장 많이 벗어남 (타이밍이 딱 맞아도 늘 조금은 빗나감). rnd는 0~1 (던지는 쪽 화면이 한 번 정해 수에 담음: 두 쪽이 같은 결과)
  */
 export function scatter(
   zone: number,
@@ -175,10 +177,14 @@ export function scatter(
   type: number,
   rnd: () => number = Math.random
 ) {
-  const m = Math.max(0, Math.min(1, miss));
+  // 너클볼은 회전이 없어 던진 사람도 어디로 갈지 모름: 타이밍이 딱 맞아도 늘 한 칸쯤은 제멋대로 빗나감
+  const m = Math.max(
+    0,
+    Math.min(1, type === KNUCKLE ? Math.max(miss, 0.4) : miss)
+  );
   if (m < 0.12) return zone;
   // 너클볼은 회전이 없어 던진 사람도 어디로 갈지 잘 모름: 가장 크게 빗나감
-  const reach = m * (type === 0 ? 2.6 : type === 9 ? 4.2 : 3.2);
+  const reach = m * (type === 0 ? 2.6 : type === KNUCKLE ? 4.2 : 3.2);
   const ang = rnd() * Math.PI * 2;
   const dist = reach * (0.5 + 0.5 * rnd());
   return gridZone(
@@ -508,6 +514,34 @@ function settle(
     last: { pitch, swing: m, outcome, scored },
   };
 }
+
+/**
+ * 쪽마다 이 판에서 본 것: 친 손 (그 쪽의 마지막 스윙)과 마지막으로 던진 공 (손·폼을 알 수 있음) [홈, 원정],
+ * 아직 없으면 null (공수가 바뀌어도 쪽끼리 섞이지 않게)
+ */
+export function seenBySide(g: Baseball) {
+  const bats: [number | null, number | null] = [null, null];
+  const pitch: [number | null, number | null] = [null, null];
+  let s = newBaseball();
+  for (const m of g.moves) {
+    if (isSwing(m)) bats[toMove(s)] = batHandOf(m);
+    else if (isPitch(m)) pitch[toMove(s)] = m;
+    s = play(s, m) ?? s;
+  }
+  return { bats, pitch };
+}
+/** 쪽마다 친 손만 */
+export const battingHands = (g: Baseball) => seenBySide(g).bats;
+
+/**
+ * 판 시작에 상대에게 미리 알리는 내 선수 (온라인 알림·컴퓨터): 타격 손 · 투구 손 · 투구 폼을 숫자 하나에
+ * (타격 손 + 투구 손 × 2 + 폼 × 4, 0~15)
+ */
+export const playerInfo = (bats: number, throws: number, slot: number) =>
+  bats + throws * 2 + slot * 4;
+export const infoBats = (v: number) => (v & 1) as Hand;
+export const infoThrows = (v: number) => ((v >> 1) & 1) as Hand;
+export const infoSlot = (v: number) => ((v >> 2) & 3) as Slot;
 
 export function replay(moves: number[]): Baseball {
   let g = newBaseball();

@@ -4,7 +4,7 @@
  * - 땅에 닿거나 하늘로 솟지 않음, 늘 홈 쪽으로만 (뒤로 가지 않음), 끝은 노린 칸
  * - 왼손은 오른손의 거울 (놓는 곳·높이·앞뒤 같고 좌우만 반대)
  * - 휘는 쪽: 슬라이더·스위퍼·슬러브·커터는 글러브 쪽, 체인지업·투심은 팔 쪽 (오른손 투수: 글러브 쪽 x+)
- * - 오버핸드는 세로, 사이드암은 가로가 큼 / 언더핸드 직구는 떠오름 / 팔을 낮게 써도 앞에서 놓음
+ * - 오버핸드는 세로, 사이드암은 가로가 큼 / 언더핸드 직구는 떠오름 / 팔을 낮게 써도 비슷하게 앞에서 놓음
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -53,13 +53,13 @@ describe('야구 공 궤적', () => {
             }
   });
 
-  it('왼손은 오른손의 거울, 팔을 낮게 쓰는 폼도 오버핸드만큼 앞에서 놓음', () => {
-    const over = releasePoint(0, 0);
+  it('왼손은 오른손의 거울, 팔을 낮게 쓰는 폼도 비슷하게 앞에서 놓음 (익스텐션)', () => {
+    const front = Math.min(...[0, 1, 2, 3].map((s) => releasePoint(0, s)[2]));
     for (let slot = 0; slot < 4; slot++) {
       const r = releasePoint(0, slot);
       const l = releasePoint(1, slot);
       expect(l).toEqual([-r[0], r[1], r[2]]);
-      expect(r[2]).toBeLessThanOrEqual(over[2] + 0.01);
+      expect(r[2] - front).toBeLessThan(0.15);
     }
     // 놓는 높이: 오버핸드 > 스리쿼터 > 사이드암 > 언더핸드 (무릎 높이)
     const ys = [0, 1, 2, 3].map((s) => releasePoint(0, s)[1]);

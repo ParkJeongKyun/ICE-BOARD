@@ -8,6 +8,8 @@
  * - 둘이 동시에 청하면: 둘 다 새 판이면 바로 새 판, 아니면 방장이 정함 (방장은 상대 요청을 거절, 상대는 판 맞추기로 방장의 요청 상태를 받음)
  * - 게임 바꾸기: 새 판 요청에 다른 게임을 실어 청함 (받으면 방장이 그 게임으로 start, 같은 방·연결 그대로)
  * - 다시 연결: 저장해 둔 판 (snapshot)으로 세션을 만들면, 연결되자마자 방장이 기록 전체를 보내 이어 둠
+ * - 알림 (tell): 판 그림이 상대에게 미리 알리는 작은 값 (야구: 내 타격 손). 판 번호를 붙여 지난 판 값은 안 씀,
+ *   상대가 (다시) 인사하면 내 값을 다시 보냄
  * - 판 맞추기 번호 (epoch): 방장이 start·sync를 보낼 때마다 올림. 상대의 수·요청·답에는 상대가 아는 번호를 붙이고,
  *   방장은 옛 번호가 붙은 것을 받지 않음 (판을 맞추는 기록이 오가는 사이에 상대가 둔 수가 한쪽에만 남지 않게)
  *   sync에는 요청 상태도 실어 두 쪽 요청까지 같게 함
@@ -50,9 +52,15 @@ export type Session = {
   mismatch: boolean;
   /** 판 맞추기 번호 (방장이 start·sync마다 올림) */
   epoch: number;
+  /** 내가·상대가 알린 값 (그 판 번호와 함께) */
+  myTell: { r: number; v: number } | null;
+  peerTell: { r: number; v: number } | null;
+  /** 쪽마다 마지막 감정 표현 (무엇·언제: 이름표 위에 잠깐) */
+  emote: { me: Emote | null; peer: Emote | null };
 };
 
 export type Out = { s: Session; send: Msg[] };
+export type Emote = { id: number; at: number };
 
 /** 방장은 게임을 정해서, 상대는 null로 (start를 받으면 정해짐) */
 export const newSession = (
@@ -72,7 +80,14 @@ export const newSession = (
   chat: [],
   mismatch: false,
   epoch: 0,
+  myTell: null,
+  peerTell: null,
+  emote: { me: null, peer: null },
 });
+
+/** 이 판에서 상대가 알린 값 (지난 판 값·아직 모르면 null) */
+export const peerTell = (s: Session) =>
+  s.peerTell && s.peerTell.r === s.round ? s.peerTell.v : null;
 
 /** 내 쪽 (0: 먼저 두는 쪽) */
 export const mySide = (s: Session): Side =>
@@ -174,12 +189,16 @@ export function receive(s: Session, m: Msg): Out {
       if (m.v !== PROTOCOL)
         return keep({ ...s, peerName: m.name, mismatch: true });
       const n = { ...s, peerName: m.name };
+      // 다시 이어진 상대에게 내가 알린 값을 다시 (새로 고침하면 상대는 잊었으니)
+      const tell: Msg[] = s.myTell ? [{ t: 'tell', ...s.myTell }] : [];
       // 방장: 인사를 받으면 첫 판 시작 (이미 진행 중이면 판을 맞춰 줌)
-      if (s.role === 'host')
-        return s.started
+      if (s.role === 'host') {
+        const o = s.started
           ? hostSync(n)
           : keep({ ...n, started: true }, [startMsg(n)]);
-      return keep(n);
+        return { s: o.s, send: [...o.send, ...tell] };
+      }
+      return keep(n, tell);
     }
     case 'start':
       if (s.role !== 'guest') return keep();
@@ -330,6 +349,15 @@ export function receive(s: Session, m: Msg): Out {
       });
     case 'chat':
       return keep({ ...s, chat: addChat(s.chat, m.text, 'peer') });
+    case 'tell':
+      return keep({ ...s, peerTell: { r: m.r, v: m.v } });
+    case 'emote':
+      // 너무 잦으면 (0.4초 안에 또) 무시: 상대가 마구 보내도 화면이 어지럽지 않게
+      if (s.emote.peer && Date.now() - s.emote.peer.at < 400) return keep();
+      return keep({
+        ...s,
+        emote: { ...s.emote, peer: { id: m.id, at: Date.now() } },
+      });
   }
 }
 
@@ -341,6 +369,8 @@ export type Action =
   | { t: 'reply'; ok: boolean }
   | { t: 'resign' }
   | { t: 'chat'; text: string }
+  | { t: 'tell'; v: number }
+  | { t: 'emote'; id: number }
   | { t: 'dismiss' };
 
 export function act(s: Session, a: Action): Out {
@@ -430,6 +460,18 @@ export function act(s: Session, a: Action): Out {
         send: [{ t: 'chat', text }],
       };
     }
+    case 'tell': {
+      // 같은 판에 같은 값이면 다시 보내지 않음 (판 그림이 다시 그려질 때마다 보내지 않게)
+      if (!s.started || (s.myTell?.r === s.round && s.myTell.v === a.v))
+        return none;
+      const myTell = { r: s.round, v: a.v };
+      return { s: { ...s, myTell }, send: [{ t: 'tell', ...myTell }] };
+    }
+    case 'emote':
+      return {
+        s: { ...s, emote: { ...s.emote, me: { id: a.id, at: Date.now() } } },
+        send: [{ t: 'emote', id: a.id }],
+      };
     case 'dismiss':
       return { s: { ...s, notice: null }, send: [] };
   }

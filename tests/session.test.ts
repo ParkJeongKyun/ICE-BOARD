@@ -4,10 +4,12 @@ import { at } from '../src/games/omok';
 import type { Msg } from '../src/net/protocol';
 import {
   act,
+  act as actOn,
   hello,
   mySide,
   myTurn,
   newSession,
+  peerTell,
   receive,
   restore,
   snapshot,
@@ -276,3 +278,41 @@ function deliverAll(
     }
   }
 }
+
+describe('온라인 알림 (야구: 상대 타격 손을 판 시작부터)', () => {
+  it('상대에게 전해지고, 같은 값은 다시 안 보내고, 새 판엔 지난 값을 안 쓰고, 다시 인사하면 다시 보냄', () => {
+    const { p, act, deliver } = pair();
+    act('guest', { t: 'tell', v: 1 });
+    expect(peerTell(p.host)).toBe(1);
+    expect(peerTell(p.guest)).toBeNull();
+    // 같은 판에 같은 값: 보낼 메시지가 없음
+    expect(actOn(p.guest, { t: 'tell', v: 1 }).send).toEqual([]);
+    // 새 판: 지난 판 값은 쓰지 않음
+    act('host', { t: 'ask', what: 'rematch' });
+    act('guest', { t: 'reply', ok: true });
+    expect(p.host.round).toBe(2);
+    expect(peerTell(p.host)).toBeNull();
+    act('guest', { t: 'tell', v: 0 });
+    expect(peerTell(p.host)).toBe(0);
+    // 방장이 새로 고침 (알린 값을 잊음) → 다시 인사하면 상대가 다시 보냄
+    p.host = { ...p.host, peerTell: null };
+    deliver('guest', [hello('방장')]);
+    expect(peerTell(p.host)).toBe(0);
+  });
+});
+
+describe('감정 표현', () => {
+  it('보내면 내 쪽·상대 쪽에 따로 남고, 상대가 아주 빨리 거듭 보내면 무시', () => {
+    const { p, act } = pair();
+    act('guest', { t: 'emote', id: 2 });
+    expect(p.guest.emote.me?.id).toBe(2);
+    expect(p.host.emote.peer?.id).toBe(2);
+    act('host', { t: 'emote', id: 0 });
+    // 둘 다 보임 (쪽마다 따로)
+    expect(p.host.emote.me?.id).toBe(0);
+    expect(p.host.emote.peer?.id).toBe(2);
+    // 0.4초 안에 또 오면 무시
+    act('guest', { t: 'emote', id: 5 });
+    expect(p.host.emote.peer?.id).toBe(2);
+  });
+});

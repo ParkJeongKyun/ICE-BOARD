@@ -40,6 +40,12 @@ import {
   SPEEDS,
   kmhOf,
   slotOf,
+  infoBats,
+  infoSlot,
+  infoThrows,
+  pitcher,
+  playerInfo,
+  seenBySide,
   sprayOf,
   swingMove,
   throwHandOf,
@@ -299,11 +305,17 @@ export default function BaseballBoard({
   playable,
   me,
   onMove,
+  peer = null,
+  onTell,
 }: {
   game: Baseball;
   playable: boolean;
   me: Side;
   onMove: (m: number) => void;
+  /** 상대가 미리 알린 타격 손 (컴퓨터·온라인 상대), 모르면 null */
+  peer?: number | null;
+  /** 내 타격 손을 상대에게 알림 (온라인) */
+  onTell?: (info: number) => void;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -327,6 +339,25 @@ export default function BaseballBoard({
     setHold(setup);
     return () => setHold(false);
   }, [setup]);
+  // 선수를 고르면 (이어 하는 판이면 바로) 내 타격 손을 상대에게 알림: 상대 투수가 타석 쪽을 미리 앎
+  useEffect(() => {
+    if (!setup) onTell?.(playerInfo(prefs.bats, prefs.throws, prefs.slot));
+  }, [setup, prefs.bats, prefs.throws, prefs.slot, onTell]);
+  /** 상대 타격 손: 상대가 알린 값, 없으면 이 판에서 상대가 친 손 (지난 공격의 내 손과 섞이지 않게 쪽마다 따로) */
+  const sides = useMemo(() => seenBySide(game), [game]);
+  const opp = (1 - me) as Side;
+  const oppBats: number | null =
+    peer !== null ? infoBats(peer) : sides.bats[opp];
+  /** 상대 투수의 손·폼: 상대가 알린 값, 없으면 이 판에서 상대가 마지막으로 던진 공 */
+  const oppPitch = sides.pitch[opp];
+  const oppThrows =
+    peer !== null
+      ? infoThrows(peer)
+      : oppPitch !== null
+        ? throwHandOf(oppPitch)
+        : 0;
+  const oppSlot =
+    peer !== null ? infoSlot(peer) : oppPitch !== null ? slotOf(oppPitch) : 0;
   const myTurn =
     playable && !setup && game.result === null && toMove(game) === me;
   /**
@@ -361,27 +392,24 @@ export default function BaseballBoard({
     aim: MIDDLE,
     bat: false,
     batHand: 0,
+    oppBat: null as number | null,
     pitcherHand: 0,
+    pitcherSlot: 0,
   });
-  // 기다리는 투수 그림의 손: 내가 던지면 내 손, 아니면 방금 던진 공의 손 (같은 투수가 이어 던지니)
-  const thrown =
-    game.pending ??
-    (game.last && game.last.pitch !== CLOCK ? game.last.pitch : null);
+  // 기다리는 투수 그림의 손·폼: 지금 던지는 쪽 (나면 내 선수, 상대면 상대가 알린 것·상대가 던진 공), 공수가 바뀌어도 쪽마다 따로
+  const myMound = pitcher(game) === me;
   view.current = {
     pickZone: pitching ? zone : -1,
     aim,
     bat: readyBat,
-    // 배트 손: 내가 치면 내 손, 아니면 상대가 방금 친 손
-    batHand: readyBat
-      ? prefs.bats
-      : game.last && isSwing(game.last.swing)
-        ? batHandOf(game.last.swing)
-        : 0,
-    pitcherHand: pitching
-      ? prefs.throws
-      : thrown !== null
-        ? throwHandOf(thrown)
-        : 0,
+    batHand: prefs.bats,
+    // 상대가 치는 중이면 상대 손 (모르면 그리지 않음): 공을 던지기 전부터 타석 쪽이 보이게
+    oppBat:
+      !setup && game.result === null && batter(game) !== me && rest !== 'turn'
+        ? oppBats
+        : null,
+    pitcherHand: myMound ? prefs.throws : oppThrows,
+    pitcherSlot: myMound ? prefs.slot : oppSlot,
   };
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
@@ -405,7 +433,17 @@ export default function BaseballBoard({
     setRest(turn ? 'turn' : 'play');
     restTimer.current = setTimeout(() => setRest(null), wait);
   };
-  useEffect(() => () => clearTimeout(restTimer.current), []);
+  /** '공수 교대' 글 예약 (무르기·나갈 때 지움) */
+  const turnTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
+  useEffect(
+    () => () => {
+      clearTimeout(restTimer.current);
+      clearTimeout(turnTimer.current);
+    },
+    []
+  );
   /** 결과 큰 글 예약 (다음 공을 던져도 지우지 않음: 무르기·나갈 때만) */
   const sayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** 방금 공의 구속 (판 오른쪽 위에 잠깐) */
@@ -438,6 +476,7 @@ export default function BaseballBoard({
         inning: latest.current.inning,
       };
       restFor(0, false);
+      clearTimeout(turnTimer.current);
       anim.current = null;
       clearTimeout(sayTimer.current);
       hush();
@@ -492,8 +531,9 @@ export default function BaseballBoard({
     const settled =
       release + flight + (HIT.includes(last.outcome) ? 1900 : 1100);
     restFor(settled + (turn ? TURN_REST : 0), turn);
+    clearTimeout(turnTimer.current);
     if (turn && g.result === null)
-      setTimeout(
+      turnTimer.current = setTimeout(
         () => {
           if (seen.current.len === len)
             say(L('공수 교대', 'Switch sides'), true);
@@ -634,7 +674,10 @@ export default function BaseballBoard({
         if (before < -1600) phase = 0;
       }
       // 던지는 동작은 그 공의 투구 폼으로 (기다리는 자세는 폼마다 같음)
-      const p = pitcherAt(phase, a ? slotOf(a.pitch) : 0);
+      const p = pitcherAt(
+        phase,
+        a ? slotOf(a.pitch) : view.current.pitcherSlot
+      );
       // 왼손 투수는 거울처럼 뒤집어 그림
       const ph = a ? throwHandOf(a.pitch) : view.current.pitcherHand;
       if (ph) {
@@ -656,9 +699,11 @@ export default function BaseballBoard({
       const [bAim, bk, bh] =
         sw && k >= 0 && k <= 1.8
           ? [sw.aim, Math.min(1, k), sw.hand]
-          : bat || (a && !a.outcome)
+          : bat
             ? [aim, -1, view.current.batHand]
-            : [-1, -1, 0];
+            : view.current.oppBat !== null
+              ? [MIDDLE, -1, view.current.oppBat]
+              : [-1, -1, 0];
       if (bAim >= 0) {
         // 좌타: 거울 자리의 오른손 배트를 뒤집어 그림
         const b = batAt(bh ? mirrorAim(bAim) : bAim, bk);
@@ -839,7 +884,12 @@ export default function BaseballBoard({
       // 입력 칸·단추·고르기에 초점이 있으면 그쪽 키 (Enter·Space로 단추 누르기 등)
       if (t?.closest?.('input, textarea, select, button, a, [contenteditable]'))
         return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]'))
+      // 창·감정 표현 고르기가 열려 있으면 그쪽 키 (방향키로 배트·코스가 움직이지 않게)
+      if (
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [role="menu"]'
+        )
+      )
         return;
       const k = e.key;
       // 누르고 있어서 되풀이되는 Space·Enter는 무시 (던지기 막대를 바로 멈추거나 스윙을 거듭하지 않게)
@@ -1053,6 +1103,15 @@ export default function BaseballBoard({
           )}
           {/* 큰 글·구속은 따로 자리 (조건부 칩·막대 사이에 바로 두면 지난 글이 남아 겹겹이 쌓임) */}
           <div className="overlay">
+            {/* 상대 타자가 선 쪽 (포수 쪽에서 보면 우타는 왼쪽 · 좌타는 오른쪽 타석) */}
+            {view.current.oppBat !== null && (
+              <BatterTag data-side={view.current.oppBat ? 'right' : 'left'}>
+                {L('타자', 'Batter')}{' '}
+                <b>
+                  {view.current.oppBat ? L('좌타', 'Left') : L('우타', 'Right')}
+                </b>
+              </BatterTag>
+            )}
             {banner}
             {speedTag && (
               <SpeedTag key={`speed-${speedTag.at}`} aria-live="polite">
@@ -1319,28 +1378,75 @@ function ArmIcon({ angle, left }: { angle: number; left: boolean }) {
   );
 }
 
-/** 고른 폼으로 공을 놓는 순간의 투수 (판과 같은 도트 그림, 왼손은 뒤집음) */
+/** 미리 보기 틀 (판 좌표): 네 폼의 동작 전부가 들어가고 투수판 가운데를 축으로 좌우 같게 (왼손으로 뒤집어도 제자리) */
+let previewFrame: { x0: number; y0: number; w: number; h: number } | null =
+  null;
+function previewBox() {
+  if (previewFrame) return previewFrame;
+  const ax = pitcherAxisX();
+  let [x1, y1, x2, y2] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let k = 0; k < SLOT_NAMES.length; k++)
+    // 네 단계마다 하나씩만 재 봄 (창을 열 때 멈칫하지 않게), 사이 동작이 조금 넘쳐도 되게 여백
+    for (let s = 0; s <= 32; s += 4) {
+      const a = pitcherAt(s / 32, k);
+      x1 = Math.min(x1, a.x);
+      y1 = Math.min(y1, a.y);
+      x2 = Math.max(x2, a.x + a.c.width);
+      y2 = Math.max(y2, a.y + a.c.height);
+    }
+  const half = Math.ceil(Math.max(ax - x1, x2 - ax)) + 4;
+  previewFrame = {
+    x0: Math.floor(ax) - half,
+    y0: Math.floor(y1) - 4,
+    w: half * 2,
+    h: Math.ceil(y2 - y1) + 5,
+  };
+  return previewFrame;
+}
+/** 미리 보기 한 바퀴: 와인드업~마무리 2초, 끝 자세 0.5초, 처음 자세 0.4초 */
+const PREVIEW_MS = [2000, 500, 400];
+
+/**
+ * 고른 폼의 투구 동작을 되풀이해 보여 줌 (판과 같은 도트 그림, 왼손은 뒤집음)
+ * 움직임 줄이기를 켠 기기에서는 공을 놓는 순간 한 장만
+ */
 function PitcherPreview({ slot, hand }: { slot: number; hand: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return;
-    // 네 폼을 모두 담는 같은 틀 (판 좌표 그대로): 폼마다 크기·땅 높이가 같게 보임
-    const all = SLOT_NAMES.map((_, k) => pitcherAt(RELEASE_PHASE, k));
-    const x0 = Math.min(...all.map((a) => a.x)) - 3;
-    const y0 = Math.min(...all.map((a) => a.y)) - 2;
-    cv.width = Math.max(...all.map((a) => a.x + a.c.width)) + 3 - x0;
-    cv.height = Math.max(...all.map((a) => a.y + a.c.height)) + 1 - y0;
-    const sp = all[slot];
+    const box = previewBox();
+    cv.width = box.w;
+    cv.height = box.h;
     const g = cv.getContext('2d')!;
-    g.clearRect(0, 0, cv.width, cv.height);
-    g.save();
-    if (hand) {
-      g.translate(cv.width, 0);
-      g.scale(-1, 1);
+    const draw = (phase: number) => {
+      const sp = pitcherAt(phase, slot);
+      g.clearRect(0, 0, cv.width, cv.height);
+      g.save();
+      if (hand) {
+        g.translate(cv.width, 0);
+        g.scale(-1, 1);
+      }
+      g.drawImage(sp.c, sp.x - box.x0, sp.y - box.y0);
+      g.restore();
+    };
+    const still =
+      typeof matchMedia !== 'undefined' &&
+      matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still) {
+      draw(RELEASE_PHASE);
+      return;
     }
-    g.drawImage(sp.c, sp.x - x0, sp.y - y0);
-    g.restore();
+    const [run, hold, rest] = PREVIEW_MS;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const t = (performance.now() - t0) % (run + hold + rest);
+      draw(t < run ? t / run : t < run + hold ? 1 : 0);
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
   }, [slot, hand]);
   return (
     <div className="preview" aria-hidden>
@@ -2201,6 +2307,28 @@ const BatPad = styled.div`
     &:disabled {
       opacity: 0.45;
     }
+  }
+`;
+
+/** 상대 타자 손 표시: 타자가 선 타석 쪽 아래에 작게 */
+const BatterTag = styled.div`
+  position: absolute;
+  bottom: 0.4em;
+  padding: 0.15em 0.5em;
+  font-size: 0.72em;
+  color: ${C.text};
+  background: rgba(8, 19, 41, 0.78);
+  ${pixelBox(C.lineStrong)}
+  pointer-events: none;
+  &[data-side='left'] {
+    left: 0.5em;
+  }
+  &[data-side='right'] {
+    right: 0.5em;
+  }
+  b {
+    color: #ffe27a;
+    font-weight: normal;
   }
 `;
 

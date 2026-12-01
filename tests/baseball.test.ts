@@ -396,4 +396,76 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       0.05
     );
   });
+
+  it('쪽마다 친 손을 따로 기억: 공수가 바뀐 뒤 상대 우타가 내 좌타로 보이지 않음 (버그 재발 막기)', async () => {
+    const { battingHands, batter } = await import('../src/games/baseball');
+    // 초: 원정 (1)이 좌타로 세 번 헛스윙 삼진 × 3 → 말: 홈 (0)이 우타로 침
+    let g = newBaseball();
+    for (let k = 0; k < 9; k++) {
+      g = play(g, pitchMove(0, 40))!;
+      g = play(g, swingMove(40, 0, 0, 1))!; // 아주 일러서 헛스윙
+    }
+    expect(g.half).toBe(1);
+    expect(batter(g)).toBe(0);
+    expect(battingHands(g)).toEqual([null, 1]);
+    g = play(g, pitchMove(0, 40))!;
+    g = play(g, swingMove(40, 0, 0, 0))!;
+    expect(battingHands(g)).toEqual([0, 1]);
+  });
+
+  it('너클볼은 제구가 안 됨: 타이밍이 딱 맞아도 노린 칸에서 빗나감 (다른 공은 그대로)', () => {
+    let off = 0;
+    for (let i = 0; i < 400; i++) {
+      if (scatter(40, 0, 9) !== 40) off++;
+      expect(scatter(40, 0, 0)).toBe(40);
+      expect(scatter(40, 0, 2)).toBe(40);
+    }
+    expect(off / 400).toBeGreaterThan(0.8);
+    // 그래도 9×9 판 안
+    for (let i = 0; i < 400; i++) {
+      const z = scatter(0, 1, 9);
+      expect(z).toBeGreaterThanOrEqual(0);
+      expect(z).toBeLessThan(81);
+    }
+  });
+
+  it('미리 알리는 선수 (타격 손·투구 손·폼) 숫자 하나로 오가고, 쪽마다 마지막 투구를 따로 기억', async () => {
+    const { playerInfo, infoBats, infoThrows, infoSlot, seenBySide } =
+      await import('../src/games/baseball');
+    for (const [b, t, sl] of [
+      [0, 0, 0],
+      [1, 0, 3],
+      [0, 1, 2],
+      [1, 1, 1],
+    ]) {
+      const v = playerInfo(b, t, sl);
+      expect(v).toBeLessThan(16);
+      expect([infoBats(v), infoThrows(v), infoSlot(v)]).toEqual([b, t, sl]);
+    }
+    // 홈 (0)이 좌투 언더핸드로 던짐 → 원정이 치고, 쪽마다 따로
+    let g = newBaseball();
+    g = play(g, pitchMove(0, 40, 2, 1, 3))!;
+    g = play(g, swingMove(40, 9, 0, 0))!;
+    const seen = seenBySide(g);
+    expect(seen.pitch[0]).toBe(pitchMove(0, 40, 2, 1, 3));
+    expect(seen.pitch[1]).toBeNull();
+    expect(seen.bats).toEqual([null, 0]);
+  });
+
+  it('컴퓨터 선수: 새로 고침한 판은 기록에서 되찾음 (판 중간에 손·폼이 바뀌지 않게)', async () => {
+    const { vi } = await import('vitest');
+    vi.resetModules();
+    const { cpuInfo } = await import('../src/games/baseballAi');
+    const { infoThrows, infoSlot, infoBats } =
+      await import('../src/games/baseball');
+    // 컴퓨터는 홈 (0): 좌투 사이드암으로 던졌고, 판을 처음 보는 (새로 고침한) 상태
+    let g = newBaseball();
+    g = play(g, pitchMove(2, 40, 2, 1, 2))!;
+    g = play(g, TAKE)!;
+    const v = cpuInfo(g, 0);
+    expect([infoThrows(v), infoSlot(v)]).toEqual([1, 2]);
+    // 같은 판이면 그대로
+    expect(cpuInfo(g, 0)).toBe(v);
+    expect(infoBats(v)).toBeLessThan(2);
+  });
 });

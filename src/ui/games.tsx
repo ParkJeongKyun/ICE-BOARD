@@ -42,6 +42,7 @@ export const preloadBoards = () =>
     BaseballBoard,
   ].forEach((b) => b.preload());
 import type { Baseball } from '../games/baseball';
+import { cpuInfo } from '../games/baseballAi';
 import { kingIcon, pieceIcon } from './chessPixel';
 import { janggiIcon } from './janggiPixel';
 import { stoneIcon } from './pixel';
@@ -120,6 +121,10 @@ export type BoardProps = {
   /** 위에서 보기 (평면) */
   flat: boolean;
   onMove: (m: number) => void;
+  /** 상대가 미리 알린 값 (야구: 상대 선수 playerInfo, 타격 손·투구 손·폼), 아직 모르면 null */
+  peer?: number | null;
+  /** 상대에게 미리 알림 (야구: 선수를 고르면 내 선수 playerInfo), 컴퓨터와는 없음 */
+  onTell?: (v: number) => void;
 };
 
 /** 체스·장기: 이 쪽이 잡은 기물 그림 (비싼 것부터)과 점수 차 (앞설 때만) */
@@ -142,6 +147,8 @@ export type GameUi = {
   cpuDelay: (g: AnyGame) => number;
   /** 판이 끝난 뒤 결과 창까지 기다림 (ms, 없으면 1600): 마지막 수를 다시 보여 주는 게임 (야구)은 길게 */
   resultDelay?: number;
+  /** 컴퓨터가 상대일 때 판 그림에 미리 알리는 값 (야구: 컴퓨터 선수 playerInfo), side: 컴퓨터 쪽 */
+  cpuTell?: (g: AnyGame, side: Side) => number;
   /** 상대가 둘 때 진동하지 않음 (야구: 공을 던질 때마다 울리면 거슬림, 판 그림이 공을 맞힌 순간에만 울림) */
   quietMoves?: boolean;
   /** 판 밖 단추로 두는 수 (장기 한수쉼): 둘 수 있을 때만 눌림 */
@@ -307,14 +314,17 @@ export const GAMES: Record<GameId, GameUi> = {
   },
   baseball: {
     icon: cardBackIcon,
-    Board: ({ game, playable, me, onMove }) => (
+    Board: ({ game, playable, me, onMove, peer, onTell }) => (
       <BaseballBoard
         game={game as Baseball}
         playable={playable}
         me={me}
         onMove={onMove}
+        peer={peer ?? null}
+        onTell={onTell}
       />
     ),
+    cpuTell: (g, side) => cpuInfo(g as Baseball, side),
     views3d: false,
     // 투수가 고른 공을 타자가 같은 화면에서 보게 되니 한 화면 둘이는 없음
     hotSeat: false,

@@ -8,7 +8,7 @@
  *   직구는 떠오르는 힘으로 거의 일직선, 커브는 아래로 강한 힘 (위로 던져 크게 떨어짐), 슬라이더는 바깥쪽으로 휨,
  *   체인지업은 느리게 팔 쪽으로 가라앉고, 커터는 끝에서 살짝 꺾임 (왼손 투수는 좌우 거울)
  */
-import { MIDDLE, kmhOf, pitchKmh, slotOf } from '../games/baseball';
+import { KNUCKLE, MIDDLE, kmhOf, pitchKmh, slotOf } from '../games/baseball';
 
 export const W = 240;
 export const H = 180;
@@ -124,8 +124,6 @@ export function zoneAt(sx: number, sy: number, clamp = false) {
  * - 언더핸드: 아래에서 떠오르듯 → 직구·커터·스위퍼가 떠오르고, 커브는 위로 휘어 오르는 듯, 옆으로 흐름
  * (오른손 투수 기준: 왼손 투수는 좌우가 반대 → x를 뒤집음)
  */
-/** 너클볼 구종 번호 */
-const KNUCKLE = 9;
 /** 폼 × 구종 가속 (직구 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 아리랑볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브) */
 const ACC: V[][] = [
   // 오버핸드
@@ -229,8 +227,9 @@ export function pitchAt(
   const p = add(add(from, mul(v0, t)), mul(a, 0.5 * t * t));
   if (type !== KNUCKLE) return p;
   // 너클볼: 가운데쯤에서 가장 크게 흔들리고 처음·끝 (손·목표)은 그대로, 흔들림의 결은 코스로 정함
+  // 손을 떠날 때·도착할 때는 흔들림이 부드럽게 0에서 시작·끝 (sin²): 손에서 곧게 나왔다가 날아오며 흔들림
   const u = Math.max(0, Math.min(1, t / T));
-  const env = 4 * u * (1 - u);
+  const env = Math.sin(Math.PI * u) ** 2;
   const ph = (zone * 0.618) % 1;
   return add(p, [
     0.2 * env * Math.sin(2 * Math.PI * (1.7 * u + ph)),
@@ -760,28 +759,45 @@ const SLOT_POSE: {
   sink: number;
   /** 몸을 낮추며 앞으로 더 내딛는 거리 (m): 팔을 낮게 쓰는 폼도 공을 앞에서 놓게 (익스텐션) */
   fwd?: number;
+  /** 사인을 볼 때부터 웅크린 자세 (낮추는 m, 숙이는 도): 다리를 들 즈음 본 동작으로 넘어감 */
+  set?: [number, number];
+  /** 팔을 뒤로 뺄 때 팔꿈치를 펴서 곧게 (창던지기처럼) */
+  javelin?: boolean;
+  /** 공을 놓으며 앞다리 무릎을 쭉 폄 (앞으로 온 힘을 받아 냄) */
+  brace?: boolean;
+  /** 내디디며 뒷다리를 깊게 굽혀 앉음 (m) */
+  squat?: number;
+  /** 마무리에 뒷발이 뒤로 높이 차올라감 (m) */
+  kickUp?: number;
+  /** 앞발을 몸 앞쪽으로 가로질러 내디딤 (크로스 스텝, m: 팔 쪽으로) */
+  cross?: number;
 }[] = [
-  // 오버핸드: 두 손을 머리 위로 크게, 다리를 높이, 팔은 높이 뒤로
+  // 오버핸드: 다리는 낮게 살짝 들고 길게 미끄러지듯 내디딤, 몸을 곧게 세워 높이서 내리꽂음
   {
     turn: -26,
-    lean: 0,
+    lean: -4,
     drop: 0,
-    hands: 1,
-    kick: 0.12,
-    back: [0.08, 0.16, 0],
-    sink: 0.56,
+    hands: 0.35,
+    kick: -0.3,
+    back: [0.08, 0.2, 0],
+    sink: 0.5,
+    fwd: 0.16,
+    javelin: true,
+    brace: true,
   },
-  // 스리쿼터: 손은 머리 높이까지
+  // 스리쿼터: 무릎을 허리 위까지 높이 들고 (정강이는 늘어뜨림), 손은 머리 높이까지
   {
     turn: 0,
     lean: 0,
     drop: 0,
     hands: 0.55,
-    kick: 0,
+    kick: 0.08,
     back: [0, 0, 0],
     sink: 0.56,
+    squat: 0.12,
+    kickUp: 0.38,
   },
-  // 사이드암: 손은 가슴에 둔 채 (세트), 다리는 낮게, 팔은 옆으로 낮고 넓게 뺌
+  // 사이드암: 손은 가슴에 둔 채 (세트), 다리는 낮게, 팔은 옆으로 낮고 넓게 뺌, 길게 내디딤
   {
     turn: 0,
     lean: 6,
@@ -792,8 +808,9 @@ const SLOT_POSE: {
     back: [-0.14, -0.42, 0.06],
     sink: 0.44,
     fwd: 0.3,
+    cross: 0.22,
   },
-  // 언더핸드 (잠수함): 손은 가슴, 다리는 살짝, 일찍 웅크리며 팔을 아래 뒤로 크게 돌림
+  // 언더핸드 (잠수함): 처음부터 무릎을 굽혀 웅크림, 다리는 살짝, 일찍 깊게 숙이며 팔을 아래 뒤로 크게 돌림
   {
     turn: 0,
     lean: 35,
@@ -804,6 +821,7 @@ const SLOT_POSE: {
     back: [0.04, -0.82, 0.12],
     sink: 0.36,
     fwd: 0.36,
+    set: [0.12, 14],
   },
 ];
 /** 어깨에서 손까지 (곧게 뻗었을 때, m) */
@@ -854,11 +872,38 @@ function poseAt(p: number, slot = 0): Pose {
   if (wBack > 0) {
     out.haR = add(out.haR, mul(S.back, wBack));
     out.elR = add(out.elR, mul(S.back, wBack * 0.5));
+    // 창던지기: 팔꿈치를 어깨~손 곧은 줄 위로 (팔을 쭉 펴서 뒤로)
+    if (S.javelin) out.elR = lerp(out.elR, lerp(out.shR, out.haR, 0.5), wBack);
+  }
+  // 내디딜 때 뒷다리를 깊게 굽혀 앉았다가 (0.62쯤 가장 낮게) 놓으며 일어섬
+  const wSquat = ramp(p, 0.5, 0.62) * (1 - ramp(p, 0.66, 0.8));
+  if (wSquat > 0 && S.squat) {
+    const d = S.squat * wSquat;
+    for (const n of [...UPPER, 'pelvis', 'hipR', 'hipL'] as (keyof Pose)[])
+      out[n] = add(out[n], [0, -d, 0]);
+    out.knR = add(out.knR, [0, -d * 0.5, -d * 1.2]);
+  }
+  // 크로스 스텝: 앞발이 몸 앞을 가로질러 팔 쪽 (x−)으로 떨어짐
+  const wStride = ramp(p, 0.5, 0.66);
+  if (wStride > 0 && S.cross) {
+    out.ftL = add(out.ftL, [-S.cross * wStride, 0, 0]);
+    out.knL = add(out.knL, [-S.cross * 0.6 * wStride, 0, 0]);
+  }
+  // 앞다리 버티기: 놓을 때 무릎을 쭉 펴 엉덩이~발이 곧게
+  const wBrace = ramp(p, 0.7, 0.8);
+  if (wBrace > 0 && S.brace)
+    out.knL = lerp(out.knL, lerp(out.hipL, out.ftL, 0.5), wBrace * 0.85);
+  // 마무리: 뒷발이 뒤로 높이 차올라감
+  const wKickUp = ramp(p, 0.8, 0.97);
+  if (wKickUp > 0 && S.kickUp) {
+    out.ftR = add(out.ftR, [0, S.kickUp * wKickUp, 0.22 * wKickUp]);
+    out.knR = add(out.knR, [0, S.kickUp * 0.45 * wKickUp, 0.08 * wKickUp]);
   }
   // 놓기 쪽 (팔 각도·곧게 뻗기)과 몸 낮추기 (낮은 폼은 더 일찍)
   const w = ramp(p, 0.56, 0.7) * (1 - ramp(p, 0.82, 0.97));
-  const wBody = ramp(p, S.sink, 0.7) * (1 - ramp(p, 0.82, 0.97));
-  if (wBody > 0 && S.drop) {
+  // 마무리에서도 몸은 반쯤 낮춘 채 (잠수함이 공을 놓자마자 벌떡 서지 않게)
+  const wBody = ramp(p, S.sink, 0.7) * (1 - 0.55 * ramp(p, 0.82, 0.97));
+  if (wBody > 0 && (S.drop || S.fwd)) {
     // 무릎을 굽혀 몸 전체 (골반·엉덩이부터 위)를 낮춤
     const drop = S.drop * wBody;
     const fwd = (S.fwd ?? 0) * wBody;
@@ -868,9 +913,20 @@ function poseAt(p: number, slot = 0): Pose {
     out.knL = add(out.knL, [0, 0, -fwd]);
     out.ftL = add(out.ftL, [0, 0, -fwd]);
   }
-  if (wBody > 0 && S.lean) {
-    // 골반을 축으로 상체를 앞 (포수 쪽, z−)으로 숙임
-    const an = (S.lean * wBody * Math.PI) / 180;
+  // 웅크린 세트 자세 (잠수함): 처음부터 무릎을 굽히고 조금 숙임, 다리를 들며 본 동작 (wBody)으로 넘어감
+  const wSet = S.set ? 1 - ramp(p, 0.36, 0.5) : 0;
+  if (wSet > 0 && S.set) {
+    const d = S.set[0] * wSet;
+    for (const n of [...UPPER, 'pelvis', 'hipR', 'hipL'] as (keyof Pose)[])
+      out[n] = add(out[n], [0, -d, 0]);
+    // 무릎은 앞으로 나와 굽힘
+    out.knR = add(out.knR, [0, -d * 0.4, -d * 0.8]);
+    out.knL = add(out.knL, [0, -d * 0.4, -d * 0.8]);
+  }
+  const leanDeg = S.lean * wBody + (S.set ? S.set[1] * wSet : 0);
+  if (leanDeg) {
+    // 골반을 축으로 상체를 앞 (포수 쪽, z−)으로 숙임 (−면 뒤로 세움)
+    const an = (leanDeg * Math.PI) / 180;
     const [c, sn] = [Math.cos(an), Math.sin(an)];
     const o = out.pelvis;
     for (const n of UPPER) {
@@ -909,8 +965,6 @@ function poseAt(p: number, slot = 0): Pose {
 /** 투수 (동작 단계 0~1, 32단계로 나눠 그려 둠, 투구 폼마다) */
 export function pitcherAt(phase: number, slot = 0) {
   const step = Math.round(Math.max(0, Math.min(1, phase)) * 32);
-  // 폼마다 다른 곳이 없는 때 (처음 선 자세·마무리 끝)는 한 그림을 같이 씀
-  if (step === 0 || step / 32 >= 0.97) slot = 0;
   const P = poseAt(step / 32, slot);
   const cap = (a: V, b: V, ra: number, rb: number, m: Mat): Prim => ({
     k: 'c',
@@ -927,64 +981,65 @@ export function pitcherAt(phase: number, slot = 0) {
   const front = norm(cross(up, across)); // 카메라 쪽 (z−)
   const chest = add(lerp(P.pelvis, P.neck, 0.72), mul(front, 0.02));
   const capTop = add(P.head, add(mul(up, 0.045), mul(front, -0.01)));
-  const brim = add(P.head, add(mul(up, 0.04), mul(front, 0.1)));
+  const brim = add(P.head, add(mul(up, 0.035), mul(front, 0.088)));
   const eye = (side: number) =>
     add(
       P.head,
-      add(add(mul(across, side * 0.046), mul(up, -0.01)), mul(front, 0.112))
+      add(add(mul(across, side * 0.04), mul(up, -0.01)), mul(front, 0.097))
     );
   const prims: Prim[] = [
     // 다리: 허벅지·무릎 (통 넓은 유니폼 바지) → 정강이 아래 (파란 양말) → 신발 (발끝이 앞으로)
-    cap(P.hipR, P.knR, 0.1, 0.085, 'uniD'),
-    cap(P.knR, lerp(P.knR, P.ftR, 0.45), 0.085, 0.07, 'uniD'),
-    cap(lerp(P.knR, P.ftR, 0.45), P.ftR, 0.062, 0.05, 'sock'),
+    cap(P.hipR, P.knR, 0.082, 0.062, 'uniD'),
+    cap(P.knR, lerp(P.knR, P.ftR, 0.45), 0.062, 0.052, 'uniD'),
+    cap(lerp(P.knR, P.ftR, 0.45), P.ftR, 0.048, 0.036, 'sock'),
     cap(
       add(P.ftR, [0, -0.03, 0.04]),
       add(P.ftR, [0, -0.03, -0.13]),
-      0.048,
-      0.054,
+      0.04,
+      0.046,
       'shoe'
     ),
-    cap(P.hipL, P.knL, 0.1, 0.085, 'uni'),
-    cap(P.knL, lerp(P.knL, P.ftL, 0.45), 0.085, 0.07, 'uni'),
-    cap(lerp(P.knL, P.ftL, 0.45), P.ftL, 0.062, 0.05, 'sock'),
+    cap(P.hipL, P.knL, 0.082, 0.062, 'uni'),
+    cap(P.knL, lerp(P.knL, P.ftL, 0.45), 0.062, 0.052, 'uni'),
+    cap(lerp(P.knL, P.ftL, 0.45), P.ftL, 0.048, 0.036, 'sock'),
     cap(
       add(P.ftL, [0, -0.03, 0.04]),
       add(P.ftL, [0, -0.03, -0.13]),
-      0.048,
-      0.054,
+      0.04,
+      0.046,
       'shoe'
     ),
     // 몸통: 골반 → 가슴 (어깨 쪽이 넓음), 허리띠, 가슴 로고
-    sph(P.pelvis, 0.16, 'uniD'),
-    cap(P.pelvis, chest, 0.17, 0.22, 'uni'),
-    cap(chest, P.neck, 0.22, 0.13, 'uni'),
+    // 허리는 가늘고 가슴·어깨 쪽이 넓은 운동선수 몸 (통통한 인형처럼 보이지 않게)
+    sph(P.pelvis, 0.12, 'uniD'),
+    cap(P.pelvis, chest, 0.12, 0.165, 'uni'),
+    cap(chest, P.neck, 0.165, 0.1, 'uni'),
     cap(
-      add(P.pelvis, mul(across, -0.13)),
-      add(P.pelvis, mul(across, 0.13)),
-      0.11,
-      0.11,
+      add(P.pelvis, mul(across, -0.1)),
+      add(P.pelvis, mul(across, 0.1)),
+      0.085,
+      0.085,
       'belt'
     ),
-    sph(add(chest, add(mul(front, 0.17), mul(across, 0.07))), 0.035, 'logo'),
+    sph(add(chest, add(mul(front, 0.13), mul(across, 0.06))), 0.03, 'logo'),
     // 어깨 (둥글게)
-    sph(P.shR, 0.09, 'uni'),
-    sph(P.shL, 0.09, 'uni'),
+    sph(P.shR, 0.068, 'uni'),
+    sph(P.shL, 0.068, 'uni'),
     // 팔: 윗팔 (유니폼 반소매) → 아랫팔 (긴소매 언더셔츠) → 손
-    cap(P.shR, P.elR, 0.07, 0.058, 'uni'),
-    cap(P.elR, P.haR, 0.048, 0.038, 'sleeve'),
-    sph(P.haR, 0.048, 'skin'),
-    cap(P.shL, P.elL, 0.07, 0.058, 'uni'),
-    cap(P.elL, P.haL, 0.048, 0.038, 'sleeve'),
+    cap(P.shR, P.elR, 0.054, 0.044, 'uni'),
+    cap(P.elR, P.haR, 0.037, 0.03, 'sleeve'),
+    sph(P.haR, 0.04, 'skin'),
+    cap(P.shL, P.elL, 0.054, 0.044, 'uni'),
+    cap(P.elL, P.haL, 0.037, 0.03, 'sleeve'),
     // 글러브: 크고 진한 갈색 (멀리서도 어느 손인지 보이게)
     sph(P.haL, 0.125, 'glove'),
     sph(add(P.haL, mul(front, 0.07)), 0.075, 'gloveIn'),
     // 목·머리·눈·모자 (챙은 앞으로)
-    cap(P.neck, P.head, 0.055, 0.055, 'skin'),
-    sph(P.head, 0.125, 'skin'),
+    cap(P.neck, P.head, 0.045, 0.045, 'skin'),
+    sph(P.head, 0.108, 'skin'),
     sph(eye(-1), 0.016, 'eye'),
     sph(eye(1), 0.016, 'eye'),
-    sph(capTop, 0.13, 'cap'),
+    sph(capTop, 0.112, 'cap'),
     cap(
       add(brim, mul(across, -0.075)),
       add(brim, mul(across, 0.075)),
@@ -1095,9 +1150,7 @@ function runJobs(jobs: (() => void)[], onDone?: () => void) {
 export function warm(onDone?: () => void) {
   const jobs: (() => void)[] = [];
   for (let a = 0; a < SLOT_POSE.length; a++)
-    for (let s = 0; s <= 32; s++)
-      if (a === 0 || (s > 0 && s / 32 < 0.97))
-        jobs.push(() => pitcherAt(s / 32, a));
+    for (let s = 0; s <= 32; s++) jobs.push(() => pitcherAt(s / 32, a));
   const mid = 4 * G + 4;
   for (let s = 0; s <= 20; s++) jobs.push(() => batAt(mid, s / 20));
   for (let r = 2; r <= 6; r++)

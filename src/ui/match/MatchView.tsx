@@ -17,6 +17,7 @@ import Rules from '../Rules';
 import Settings from '../Settings';
 import { GAMES, gameName, type Took } from '../games';
 import { Button, C, PHONE, panel, pixelBox } from '../theme';
+import { EmotePop } from './Emotes';
 import type { Bubble } from './hooks';
 
 export type Player = Took & {
@@ -25,6 +26,8 @@ export type Player = Took & {
   active: boolean;
   /** 이름 옆 말풍선 (채팅) */
   bubble?: Bubble;
+  /** 이름표 위에 잠깐 뜨는 감정 표현 (key: 같은 표현을 또 보내도 다시 튀어나오게) */
+  emote?: { id: number; key: number };
 };
 
 export type Result = {
@@ -57,6 +60,7 @@ export default function MatchView({
   resign,
   switchGame,
   chat,
+  emotes,
   result,
 }: {
   kind: GameId;
@@ -95,6 +99,8 @@ export default function MatchView({
   };
   /** 채팅 단추 (단추 줄 끝, 누르면 팝업) */
   chat: ReactNode;
+  /** 감정 표현 단추 (이름표 줄 끝, 누르면 펼쳐짐) */
+  emotes?: ReactNode;
   result: Result | null;
 }) {
   const [dialog, ask] = useConfirm();
@@ -193,8 +199,10 @@ export default function MatchView({
                 )}
               </div>
               {p.bubble && <em key={p.bubble.key}>{p.bubble.text}</em>}
+              {p.emote && <EmotePop key={p.emote.key} id={p.emote.id} />}
             </div>
           ))}
+          {emotes}
         </Players>
 
         <p className="status" role="status">
