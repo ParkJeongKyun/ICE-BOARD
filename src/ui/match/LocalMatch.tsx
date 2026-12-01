@@ -33,7 +33,11 @@ export default function LocalMatch({
   useEffect(() => saveLocal(kind, game), [kind, game]);
   const [flat, toggleFlat] = useFlat();
   const winner = R.winner(game);
-  const [showResult, setShowResult] = useResultShow(`${winner}`);
+  const [showResult, setShowResult] = useResultShow(
+    `${winner}`,
+    false,
+    GAMES[kind].resultDelay
+  );
   const turn = R.toMove(game);
   const live = winner === null;
 

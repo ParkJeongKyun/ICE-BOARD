@@ -2,15 +2,17 @@
  * 투수 대 타자 야구 (1회 초·말, 화면과 상관없는 순수 로직): 수비·주루 없이 공 하나하나의 승부만
  * - 쪽: 0 홈 (초에 먼저 던지고 말에 침), 1 원정 (초에 먼저 침). 3아웃이면 공수 교대
  * - 수는 숫자 하나, 투수와 타자가 번갈아:
- *   투구 = PITCH + (구속 × 3 + 구종) × 96 + 코스 (구종 0 직구 · 1 커브 · 2 슬라이더, 구속 0~4 (느림~빠름: 구종마다 ±6km/h),
+ *   투구 = PITCH + ((투구 손 × 5 + 구속) × 5 + 구종) × 96 + 코스 (투구 손 0 우투 · 1 좌투,
+ *          구종 0 직구 · 1 커브 · 2 슬라이더 · 3 체인지업 · 4 커터, 구속 0~4 (느림~빠름: 구종마다 ±6km/h),
  *          코스 0~80: 9×9 칸 (줄 × 9 + 칸, 0이 위 왼쪽), 가운데 5×5 (줄·칸 2~6)가 스트라이크존, 둘레 두 겹은 볼)
  *          → 투수가 노린 곳에서 투구 타이밍이 어긋난 만큼 빗나간 '실제로 간 곳' (빗나감은 던진 쪽 화면이 정해 수에 담음)
- *   타격 = TAKE (안 침) 또는 SWING + (노림 × 81 + 배트 자리) × 20 + 타이밍 칸
+ *   타격 = TAKE (안 침) 또는 SWING + ((타격 손 × 3 + 노림) × 81 + 배트 자리) × 20 + 타이밍 칸 (타격 손 0 우타 · 1 좌타)
  *          (노림 0 보통 · 1 당겨치기 · 2 밀어치기, 배트 자리: 같은 9×9 칸, 존 밖까지 위아래·좌우로 옮김,
  *          타이밍 칸 0~18: (칸 − 9) × 20ms만큼 늦음, 9가 딱 맞음)
  *   → 타이밍은 타자 화면에서 재서 수로 보내니 통신이 느려도 공정함, 결과는 수에서 정해져 두 쪽이 같음
  * - 결과: 안 치면 존 안은 스트라이크·밖은 볼. 치면 타이밍·높이·좌우가 얼마나 맞았나 (볼을 치면 한 단계 손해):
  *   못 맞힘 → 헛스윙 스트라이크, 조금 → 파울 (빗맞음) 또는 땅볼 아웃, 잘 → 안타·2루타 또는 아웃, 아주 잘 → 장타·홈런 많음
+ *   (아래 왼쪽·오른쪽, 몸쪽·바깥쪽 칸은 우타 기준: 좌타는 좌우가 거울처럼 반대)
  *   타구 방향: 일찍 치거나 몸쪽 공은 당겨침 (왼쪽, 힘이 실려 장타·홈런 ↑), 늦게 치거나 바깥쪽 공은 밀어침 (오른쪽, 단타 ↑),
  *   너무 당기거나 밀리면 파울 라인 밖. 타자가 노림을 고르면: 당겨치기는 왼쪽으로 쏠리고 조금 일찍 쳐도 정타,
  *   몸쪽·가운데엔 좋지만 바깥쪽 (칸 6 이상: 존 오른쪽 끝 칸부터)은 한 단계 손해 / 밀어치기는 오른쪽으로, 조금 늦어도 정타,
@@ -27,16 +29,16 @@ export type Side = 0 | 1;
 
 export const PITCH = 100;
 export const TAKE = 0;
-/** 타격 수의 시작 (투구 수 100~1524 뒤) */
-export const SWING = 2000;
+/** 타격 수의 시작 (투구 수 100~4884 뒤) */
+export const SWING = 5000;
 /** 구속 단계 (0 느림 ~ 4 빠름) */
 export const SPEEDS = 5;
-/** 구종마다 가운데 구속 (km/h): 직구 · 커브 · 슬라이더 */
-const BASE_KMH = [148, 118, 134];
+/** 구종마다 가운데 구속 (km/h): 직구 · 커브 · 슬라이더 · 체인지업 · 커터 */
+const BASE_KMH = [148, 118, 134, 130, 142];
 /** 구속 (km/h): 한 단계 3km/h */
 export const kmhOf = (type: number, speed: number) =>
   BASE_KMH[type] + (speed - 2) * 3;
-export const TYPES = 3;
+export const TYPES = 5;
 /** 코스·배트 자리 칸: 9×9, 가운데 5×5 (줄·칸 2~6)가 스트라이크존 */
 export const GRID = 9;
 export const ZONES = GRID * GRID;
@@ -54,15 +56,26 @@ export const CLOCK = 99;
 /** 피치 클락 (ms) */
 export const CLOCK_MS = 120_000;
 
-export type PitchType = 0 | 1 | 2;
-export const PITCH_NAMES = ['직구', '커브', '슬라이더'] as const;
+export type PitchType = 0 | 1 | 2 | 3 | 4;
+export const PITCH_NAMES = [
+  '직구',
+  '커브',
+  '슬라이더',
+  '체인지업',
+  '커터',
+] as const;
+/** 손: 0 오른손 · 1 왼손 */
+export type Hand = 0 | 1;
 
-export const pitchMove = (type: number, zone: number, speed = 2) =>
-  PITCH + (speed * TYPES + type) * 96 + zone;
+export const pitchMove = (type: number, zone: number, speed = 2, hand = 0) =>
+  PITCH + ((hand * SPEEDS + speed) * TYPES + type) * 96 + zone;
 export const typeOf = (m: number) =>
   (Math.floor((m - PITCH) / 96) % TYPES) as PitchType;
 export const speedOf = (m: number) =>
-  Math.floor(Math.floor((m - PITCH) / 96) / TYPES);
+  Math.floor(Math.floor((m - PITCH) / 96) / TYPES) % SPEEDS;
+/** 던진 손 (0 우투 · 1 좌투) */
+export const throwHandOf = (m: number) =>
+  Math.floor(Math.floor((m - PITCH) / 96) / (TYPES * SPEEDS)) as Hand;
 /** 투구 → 구속 (km/h) */
 export const pitchKmh = (m: number) => kmhOf(typeOf(m), speedOf(m));
 export const zoneOf = (m: number) => (m - PITCH) % 96;
@@ -73,7 +86,7 @@ export const gridCol = (zone: number) => zone % GRID;
 /** 한가운데 칸 */
 export const MIDDLE = gridZone(4, 4);
 export const isPitch = (m: number) =>
-  m >= PITCH && m < SWING && speedOf(m) < SPEEDS && zoneOf(m) < ZONES;
+  m >= PITCH && m < SWING && throwHandOf(m) < 2 && zoneOf(m) < ZONES;
 
 /** 투구 타이밍 어긋남 (0 딱 맞음 ~ 1) → 구속 단계: 잘 맞을수록 빠르게 (조금씩 들쭉날쭉) */
 export function speedFor(miss: number, rnd: () => number = Math.random) {
@@ -83,15 +96,27 @@ export function speedFor(miss: number, rnd: () => number = Math.random) {
 /** 타자의 노림: 0 보통 · 1 당겨치기 · 2 밀어치기 */
 export type Intent = 0 | 1 | 2;
 export const INTENT_NAMES = ['보통', '당겨치기', '밀어치기'] as const;
-export const swingMove = (aim: number, time: number, intent: number = 0) =>
-  SWING + (intent * ZONES + aim) * 20 + time;
+export const swingMove = (
+  aim: number,
+  time: number,
+  intent: number = 0,
+  hand = 0
+) => SWING + ((hand * 3 + intent) * ZONES + aim) * 20 + time;
 /** 배트 자리 (9×9 칸) */
 export const aimOf = (m: number) => Math.floor((m - SWING) / 20) % ZONES;
 export const intentOf = (m: number) =>
-  Math.floor(Math.floor((m - SWING) / 20) / ZONES) as Intent;
+  (Math.floor(Math.floor((m - SWING) / 20) / ZONES) % 3) as Intent;
+/** 친 손 (0 우타 · 1 좌타) */
+export const batHandOf = (m: number) =>
+  Math.floor(Math.floor((m - SWING) / 20) / (ZONES * 3)) as Hand;
 export const timeOf = (m: number) => (m - SWING) % 20;
 export const isSwing = (m: number) =>
-  m >= SWING && intentOf(m) < 3 && timeOf(m) < TIMES;
+  m >= SWING && batHandOf(m) < 2 && timeOf(m) < TIMES;
+/** 그 타자의 몸쪽이 몇 칸 (가운데 기준, +면 몸쪽): 우타는 왼쪽 칸, 좌타는 오른쪽 칸 */
+const insideness = (zone: number, swing: number) => {
+  const d = (Z0 + Z1) / 2 - gridCol(zone);
+  return batHandOf(swing) === 1 ? -d : d;
+};
 /** 타이밍 칸 → 늦은 ms (빠르면 음수) */
 export const offsetMs = (time: number) => (time - 9) * STEP_MS;
 /** 노림이 봐주는 타이밍 (ms): 당겨치기는 이른 쪽 20ms, 밀어치기는 늦은 쪽 20ms까지 딱 맞은 셈 */
@@ -131,12 +156,12 @@ export function scatter(
 }
 
 /**
- * 타구 방향 (−1 밀어침 · 0 가운데 · +1 당겨침, 오른손 타자): 일찍 칠수록·몸쪽 (왼쪽 칸) 공일수록 당김
- * 1을 넘으면 파울 라인 밖
+ * 타구 방향 (−1 밀어침 · 0 가운데 · +1 당겨침): 일찍 칠수록·몸쪽 공일수록 당김
+ * (우타는 왼쪽 칸이 몸쪽·당기면 3루 쪽, 좌타는 반대) 1을 넘으면 파울 라인 밖
  */
 export function sprayOf(pitch: number, swing: number) {
   const early = -offsetMs(timeOf(swing)) / 90;
-  const inside = (Z0 + Z1) / 2 - gridCol(zoneOf(pitch));
+  const inside = insideness(zoneOf(pitch), swing);
   const it = intentOf(swing);
   // 노림: 당겨치기 왼쪽으로, 밀어치기 오른쪽으로 쏠림
   const bias = it === 1 ? 0.45 : it === 2 ? -0.45 : 0;
@@ -213,15 +238,17 @@ export function legal(g: Baseball): number[] {
   if (g.result !== null) return [];
   const out: number[] = [];
   if (g.pending === null) {
-    for (let v = 0; v < SPEEDS; v++)
-      for (let t = 0; t < TYPES; t++)
-        for (let z = 0; z < ZONES; z++) out.push(pitchMove(t, z, v));
+    for (let h = 0; h < 2; h++)
+      for (let v = 0; v < SPEEDS; v++)
+        for (let t = 0; t < TYPES; t++)
+          for (let z = 0; z < ZONES; z++) out.push(pitchMove(t, z, v, h));
     out.push(CLOCK);
   } else {
     out.push(TAKE);
-    for (let i = 0; i < 3; i++)
-      for (let a = 0; a < ZONES; a++)
-        for (let t = 0; t < TIMES; t++) out.push(swingMove(a, t, i));
+    for (let h = 0; h < 2; h++)
+      for (let i = 0; i < 3; i++)
+        for (let a = 0; a < ZONES; a++)
+          for (let t = 0; t < TIMES; t++) out.push(swingMove(a, t, i, h));
   }
   return out;
 }
@@ -250,10 +277,10 @@ export function contact(pitch: number, swing: number) {
   const dy = Math.abs(gridRow(zone) - gridRow(aim));
   const dx = Math.abs(gridCol(zone) - gridCol(aim));
   if (dy >= 4 || dx >= 4) return 0;
-  // 노림과 반대 코스: 당겨치기로 바깥쪽 (칸 6 넘음)·밀어치기로 몸쪽 (칸 2 안쪽) 공은 한 단계 손해
-  const col = gridCol(zone);
+  // 노림과 반대 코스는 한 단계 손해: 당겨치기로 바깥쪽·밀어치기로 몸쪽 (그 타자 기준, 존 끝 칸부터)
   const it = intentOf(swing);
-  const against = (it === 1 && col > Z1 - 1) || (it === 2 && col < Z0 + 1);
+  const ins = insideness(zone, swing);
+  const against = (it === 1 && ins <= -2) || (it === 2 && ins >= 2);
   const q =
     t +
     [1, 0, -1, -2][dy] +

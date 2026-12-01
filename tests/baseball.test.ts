@@ -288,4 +288,67 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     expect(p.pending).toBe(pitchMove(1, 50, 4));
     expect(replay(play(p, TAKE)!.moves)).toEqual(play(p, TAKE));
   });
+
+  it('좌·우 투타와 새 구종: 수에 손·구종이 담기고, 좌타는 몸쪽·당김이 거울처럼 반대', async () => {
+    const {
+      PITCH_NAMES,
+      batHandOf,
+      intentOf,
+      aimOf,
+      timeOf,
+      isPitch,
+      isSwing,
+      pitchKmh,
+      speedOf,
+      throwHandOf,
+      typeOf,
+      zoneOf,
+      legal,
+    } = await import('../src/games/baseball');
+    expect(PITCH_NAMES).toHaveLength(5);
+    expect(pitchKmh(pitchMove(3, 40, 2))).toBe(130); // 체인지업
+    expect(pitchKmh(pitchMove(4, 40, 2))).toBe(142); // 커터
+    // 손·구종·구속·코스 되읽기 (가장 큰 수까지)
+    for (const [type, zone, speed, hand] of [
+      [4, 80, 4, 1],
+      [3, 0, 0, 1],
+      [0, 40, 2, 0],
+    ]) {
+      const m = pitchMove(type, zone, speed, hand);
+      expect(isPitch(m)).toBe(true);
+      expect([typeOf(m), zoneOf(m), speedOf(m), throwHandOf(m)]).toEqual([
+        type,
+        zone,
+        speed,
+        hand,
+      ]);
+    }
+    const s = swingMove(80, 18, 2, 1);
+    expect(isSwing(s)).toBe(true);
+    expect([aimOf(s), timeOf(s), intentOf(s), batHandOf(s)]).toEqual([
+      80, 18, 2, 1,
+    ]);
+    // 통신 한도 안 (가장 큰 수 < 32768), 둘 수 있는 수엔 두 손 모두
+    expect(Math.max(...legal(newBaseball()))).toBeLessThan(32768);
+    expect(legal(newBaseball())).toContain(pitchMove(4, 80, 4, 1));
+    // 좌타: 오른쪽 칸 (42)이 몸쪽이라 당겨침, 왼쪽 칸 (38)은 바깥쪽이라 밀어침
+    expect(sprayOf(pitchMove(0, 42), swingMove(42, 9, 0, 1))).toBeGreaterThan(
+      0.33
+    );
+    expect(sprayOf(pitchMove(0, 38), swingMove(38, 9, 0, 1))).toBeLessThan(
+      -0.33
+    );
+    // 좌타 반대 코스 손해: 왼쪽 칸 (바깥쪽) 당겨치기
+    const away = pitchMove(0, 38);
+    expect(contact(away, swingMove(38, 9, 1, 1))).toBe(
+      contact(away, swingMove(38, 9, 0, 1)) - 1
+    );
+    // 기록 → 같은 판 (좌투 체인지업·좌타 커터)
+    let g = newBaseball();
+    g = play(g, pitchMove(3, 49, 1, 1))!;
+    g = play(g, swingMove(49, 9, 0, 1))!;
+    g = play(g, pitchMove(4, 31, 3, 1))!;
+    g = play(g, swingMove(31, 10, 2, 0))!;
+    expect(replay(g.moves)).toEqual(g);
+  });
 });

@@ -52,7 +52,11 @@ export default function AiMatch({
   const [me, setMe] = useState<Side>(() => resume?.me ?? pickSide());
   const [flat, toggleFlat] = useFlat();
   const winner = R.winner(game);
-  const [showResult, setShowResult] = useResultShow(`${winner}`);
+  const [showResult, setShowResult] = useResultShow(
+    `${winner}`,
+    false,
+    GAMES[kind].resultDelay
+  );
   const myTurn = winner === null && R.toMove(game) === me;
   const cpuTurn = winner === null && !myTurn;
   const cpu = (1 - me) as Side;

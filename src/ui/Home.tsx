@@ -5,6 +5,7 @@
  */
 import styled from 'styled-components';
 import type { Level } from '../games/omokAi';
+import { PITCH_NAMES } from '../games/baseball';
 import { RULES, type GameId } from '../games/rules';
 import { over, type Session } from '../net/session';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -26,7 +27,10 @@ import Settings from './Settings';
 import {
   loadAi,
   loadOnline,
+  loadBallPrefs,
   loadTetrisBest,
+  saveBallPrefs,
+  type BallPrefs,
   type AiSave,
   type SidePick,
 } from './store';
@@ -283,6 +287,7 @@ export default function Home({
               </Button>
             </div>
           </section>
+          {game === 'baseball' && <BallSetup />}
         </>
       ) : (
         <>
@@ -315,6 +320,79 @@ export default function Home({
     </Wrap>
   );
 }
+
+/** 야구 내 선수: 투구 손·타격 손, 이 판에 쓸 구종 3개 (모든 방식에 쓰임: 컴퓨터와·온라인) */
+function BallSetup() {
+  const [p, setP] = useState(loadBallPrefs);
+  const set = (v: BallPrefs) => {
+    setP(v);
+    saveBallPrefs(v);
+  };
+  const toggle = (t: number) => {
+    const on = p.pitches.includes(t);
+    // 꼭 3개: 고른 것을 빼면 2개가 되니 다른 것을 눌러 채움, 3개일 때 새로 누르면 가장 먼저 고른 것과 바꿈
+    const next = on
+      ? p.pitches.filter((x) => x !== t)
+      : [...(p.pitches.length >= 3 ? p.pitches.slice(1) : p.pitches), t];
+    if (next.length === 0) return;
+    // 덜 고른 채로 두면 저장된 것을 읽을 때 기본 (직구·커브·슬라이더)이 됨
+    set({ ...p, pitches: next });
+  };
+  return (
+    <>
+      <h2 className="label">{L('내 선수', 'My player')}</h2>
+      <section className="cpu ball" aria-label={L('내 선수', 'My player')}>
+        <Chips
+          label={L('투구', 'Throws')}
+          value={p.throws}
+          options={[
+            [0, L('우투', 'Right')],
+            [1, L('좌투', 'Left')],
+          ]}
+          onPick={(v) => set({ ...p, throws: v })}
+        />
+        <Chips
+          label={L('타격', 'Bats')}
+          value={p.bats}
+          options={[
+            [0, L('우타', 'Right')],
+            [1, L('좌타', 'Left')],
+          ]}
+          onPick={(v) => set({ ...p, bats: v })}
+        />
+        <div
+          className="chips"
+          role="group"
+          aria-label={L('구종 3개', '3 pitches')}
+        >
+          <span>
+            {L('구종', 'Pitches')} {p.pitches.length}/3
+          </span>
+          {PITCH_NAMES.map((name, t) => (
+            <button
+              key={t}
+              role="checkbox"
+              aria-checked={p.pitches.includes(t)}
+              data-on={p.pitches.includes(t)}
+              onClick={() => toggle(t)}
+            >
+              {L(name, PITCH_EN[t])}
+            </button>
+          ))}
+        </div>
+        {p.pitches.length < 3 && (
+          <p className="warn">
+            {L(
+              '구종을 3개 골라 주세요 (덜 고르면 직구·커브·슬라이더)',
+              'Pick 3 pitches (otherwise Fastball, Curve, Slider)'
+            )}
+          </p>
+        )}
+      </section>
+    </>
+  );
+}
+const PITCH_EN = ['Fastball', 'Curve', 'Slider', 'Changeup', 'Cutter'];
 
 /** 고르는 칩 한 줄 (고른 것은 테두리로: 시작 단추처럼 칠해 보이지 않게) */
 function Chips<T extends string | number>({
@@ -505,6 +583,11 @@ const Wrap = styled.main`
     > button {
       min-height: 3em;
     }
+  }
+  .ball .warn {
+    margin: 0;
+    font-size: 0.78em;
+    color: #ffd36b;
   }
   .chips {
     display: flex;

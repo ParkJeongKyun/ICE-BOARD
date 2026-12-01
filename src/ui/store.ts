@@ -30,6 +30,7 @@ const KEY = {
   online: 'ice-board/save/online',
   screen: 'ice-board/screen',
   tetrisBest: 'ice-board/tetris-best',
+  ball: 'ice-board/baseball',
 };
 
 function read(key: string): unknown {
@@ -102,6 +103,26 @@ export const loadSide = (): SidePick => {
   return v === 0 || v === 1 || v === 'random' ? v : 0;
 };
 export const saveSide = (v: SidePick) => write(KEY.side, v);
+/** 야구 내 선수: 투구 손·타격 손 (0 오른손 · 1 왼손), 이 판에 쓸 구종 3개 (0 직구 · 1 커브 · 2 슬라이더 · 3 체인지업 · 4 커터, 늘 작은 번호 순: 1·2·3 키 순서) */
+export type BallPrefs = { throws: 0 | 1; bats: 0 | 1; pitches: number[] };
+export const DEFAULT_PITCHES = [0, 1, 2];
+export const loadBallPrefs = (): BallPrefs => {
+  const v = read(KEY.ball) as Partial<BallPrefs> | null;
+  const hand = (x: unknown): 0 | 1 => (x === 1 ? 1 : 0);
+  const ps = Array.isArray(v?.pitches)
+    ? [
+        ...new Set(
+          v.pitches.filter((p) => Number.isInteger(p) && p >= 0 && p < 5)
+        ),
+      ].sort((a, b) => a - b)
+    : [];
+  return {
+    throws: hand(v?.throws),
+    bats: hand(v?.bats),
+    pitches: ps.length === 3 ? ps : DEFAULT_PITCHES,
+  };
+};
+export const saveBallPrefs = (v: BallPrefs) => write(KEY.ball, v);
 /** 테트리스 최고 점수 */
 export const loadTetrisBest = () => {
   const v = read(KEY.tetrisBest);

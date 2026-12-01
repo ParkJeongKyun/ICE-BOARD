@@ -760,6 +760,10 @@ try {
   await bb.goto(URL);
   await bb.getByRole('radio', { name: '야구' }).click();
   check(await bb.getByRole('button', { name: /한 화면에서 둘이/ }).isDisabled(), '야구엔 한 화면 둘이 없음');
+  // 내 선수: 좌투, 구종 커브 → 체인지업 (직구·슬라이더·체인지업: 3번 키가 체인지업)
+  await bb.getByRole('radio', { name: '좌투', exact: true }).click();
+  await bb.getByRole('checkbox', { name: '커브', exact: true }).click();
+  await bb.getByRole('checkbox', { name: '체인지업', exact: true }).click();
   await bb.getByRole('radio', { name: '홈 (먼저 던짐)' }).click();
   await bb.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
   // 투수: 키보드로 구종 (1·2·3)·코스 (방향키)·던지기 (Space)
@@ -783,6 +787,14 @@ try {
       maxBanners = Math.max(maxBanners, await bb.locator('.frame [role=status]').count());
     }
   }
+  // 투구 수 = 100 + ((손 × 5 + 구속) × 5 + 구종) × 96 + 코스
+  const mine = await bb.evaluate(() =>
+    (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? [])
+      .filter((m, i) => i % 2 === 0 && m >= 100 && m < 5000)
+      .map((m) => { const q = Math.floor((m - 100) / 96); return [Math.floor(q / 25), q % 5]; })
+  );
+  check(mine.length >= 3 && mine.every(([h]) => h === 1) && mine.some(([, t]) => t === 3) && mine.every(([, t]) => t !== 1),
+    `야구 내 선수: 좌투로 던지고 고른 구종만 (손·구종 ${JSON.stringify(mine)})`);
   const count = await bb.locator('[aria-label="점수판"]').textContent();
   check(thrown === 3 && maxBanners <= 1, `야구: 투수로 키보드로 공 ${thrown}개 던짐 (점수판: ${count}), 결과 글은 한 번에 ${maxBanners}개`);
   await shot(bb, 'baseball-pitch');
@@ -885,9 +897,9 @@ try {
     await mp.waitForTimeout(400);
     const n = await mp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
     await shot(mp, 'baseball-phone-bat');
-    // 스윙 수 = 2000 + (노림 × 81 + 배트 칸) × 20 + 타이밍: 배트 줄 = 칸 ÷ 9 (한가운데 4에서 두 칸 아래 → 6)
-    const row = n.length === 2 ? Math.floor((Math.floor((n[1] - 2000) / 20) % 81) / 9) : -1;
-    check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] >= 2000 && row === 6, `야구 휴대폰 타자: 던지기 전 화살표로 배트 두 칸 아래 (줄 ${row}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
+    // 스윙 수 = 5000 + ((타격 손 × 3 + 노림) × 81 + 배트 칸) × 20 + 타이밍: 배트 줄 = 칸 ÷ 9 (한가운데 4에서 두 칸 아래 → 6)
+    const row = n.length === 2 ? Math.floor((Math.floor((n[1] - 5000) / 20) % 81) / 9) : -1;
+    check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] >= 5000 && row === 6, `야구 휴대폰 타자: 던지기 전 화살표로 배트 두 칸 아래 (줄 ${row}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
     await mc.close();
   }
 

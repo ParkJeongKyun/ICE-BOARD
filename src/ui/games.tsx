@@ -140,6 +140,8 @@ export type GameUi = {
   took?: (g: AnyGame, side: Side) => Took;
   /** 컴퓨터가 두기 전 기다림 (ms, 생각하는 듯) */
   cpuDelay: (g: AnyGame) => number;
+  /** 판이 끝난 뒤 결과 창까지 기다림 (ms, 없으면 1600): 마지막 수를 다시 보여 주는 게임 (야구)은 길게 */
+  resultDelay?: number;
   /** 판 밖 단추로 두는 수 (장기 한수쉼): 둘 수 있을 때만 눌림 */
   extra?: { label: string; move: number };
 };
@@ -314,14 +316,10 @@ export const GAMES: Record<GameId, GameUi> = {
     views3d: false,
     // 투수가 고른 공을 타자가 같은 화면에서 보게 되니 한 화면 둘이는 없음
     hotSeat: false,
-    note: (g) => {
-      const b = g as Baseball;
-      if (b.result !== null) return '';
-      return L(
-        ` · ${b.inning + 1}회 ${b.half === 0 ? '초' : '말'} · ${b.outs}아웃`,
-        ` · ${b.half === 0 ? 'Top' : 'Bot'} ${b.inning + 1} · ${b.outs} out`
-      );
-    },
+    // 회·아웃은 판 위 점수판에 (점수판은 공이 홈에 닿을 때 바뀜: 여기 적으면 다시 보기 전에 결과가 먼저 새어 나감)
+    note: () => '',
+    // 마지막 승부를 다시 보여 주는 동안 (와인드업 + 날아옴 + 결과 글) 결과 창을 미룸
+    resultDelay: 4200,
     reason: (g) => {
       const b = g as Baseball;
       return L(

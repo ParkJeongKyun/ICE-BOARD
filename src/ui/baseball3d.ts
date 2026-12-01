@@ -5,7 +5,8 @@
  * - 투수·배트: 구·캡슐 (거리장, SDF)로 만든 입체를 광선으로 비춰 빛 방향대로 4단계 명암 + 테두리 → 입체 도트
  *   투수는 동작 단계 (0 서 있음 → 와인드업 → 던짐 → 마무리)마다, 배트는 높이·휘두른 정도마다 한 번 그려 둠
  * - 공: 실제 물리 (중력 + 회전으로 생기는 힘)로 날아옴, 목표 지점·도착 시간에서 처음 속도를 거꾸로 구함
- *   직구는 떠오르는 힘으로 거의 일직선, 커브는 아래로 강한 힘 (위로 던져 크게 떨어짐), 슬라이더는 바깥쪽으로 휨
+ *   직구는 떠오르는 힘으로 거의 일직선, 커브는 아래로 강한 힘 (위로 던져 크게 떨어짐), 슬라이더는 바깥쪽으로 휨,
+ *   체인지업은 느리게 팔 쪽으로 가라앉고, 커터는 끝에서 살짝 꺾임 (왼손 투수는 좌우 거울)
  */
 import { kmhOf, pitchKmh, typeOf } from '../games/baseball';
 
@@ -106,16 +107,24 @@ export function zoneAt(sx: number, sy: number, clamp = false) {
  * - 직구 (0.41초): 역회전이 띄우는 힘으로 중력이 덜 먹어 거의 일직선, 가장 빠름
  * - 커브 (0.6초): 앞으로 도는 회전이 누름 → 처음엔 높이 떠오르다 끝에서 뚝 떨어짐 (곧은 길보다 가운데에서 약 0.6m 위, 관중석까지 솟지 않게)
  * - 슬라이더 (0.5초): 옆으로 도는 회전 → 처음엔 몸쪽으로 오다가 끝에서 바깥쪽 (1루 쪽, x+)으로 크게 휨 + 조금 떨어짐
+ * - 체인지업 (0.47초): 직구처럼 던지지만 느리고, 팔 쪽 (3루 쪽, x−)으로 흐르며 떨어짐 (타자 타이밍을 뺏음)
+ * - 커터 (0.43초): 직구처럼 빠르다가 끝에서 살짝 글러브 쪽 (x+)으로 꺾임
+ * (오른손 투수 기준: 왼손 투수는 좌우가 반대 → x를 뒤집음)
  */
-export const FLIGHT_S = [0.41, 0.6, 0.5];
+export const FLIGHT_S = [0.41, 0.6, 0.5, 0.47, 0.43];
 const ACC: V[] = [
   [0, -3.2, 0],
   [1.2, -14, 0],
   [16, -12, 0],
+  [-7, -12, 0],
+  [7, -4.5, 0],
 ];
-/** 공을 놓는 곳: 던지는 순간 투수 손 (투수판 앞 약 1.5m, 높이 약 1.85m: 스리쿼터) */
+/** 공을 놓는 곳: 던지는 순간 투수 손 (투수판 앞 약 1.5m, 높이 약 1.85m: 스리쿼터), 왼손 투수는 좌우 반대 */
 let released: V | null = null;
-export const releasePoint = () => (released ??= poseAt(RELEASE_PHASE).haR);
+export const releasePoint = (hand = 0): V => {
+  const r = (released ??= poseAt(RELEASE_PHASE).haR);
+  return hand ? [-r[0], r[1], r[2]] : r;
+};
 /**
  * 투구 하나가 날아오는 시간 (초): 구종의 가운데 구속일 때 FLIGHT_S, 빠를수록 짧게 (거리 같으니 구속에 반비례)
  * 휘는 정도 (가속)는 같아서, 빠르면 덜 휘고 느리면 더 휨
@@ -129,11 +138,12 @@ export function pitchAt(
   type: number,
   zone: number,
   t: number,
-  T: number = FLIGHT_S[type]
+  T: number = FLIGHT_S[type],
+  hand = 0
 ): V {
-  const a = ACC[type];
+  const a: V = hand ? [-ACC[type][0], ACC[type][1], ACC[type][2]] : ACC[type];
   const to = targetOf(zone);
-  const from = releasePoint();
+  const from = releasePoint(hand);
   const v0 = mul(sub(sub(to, from), mul(a, 0.5 * T * T)), 1 / T);
   return add(add(from, mul(v0, t)), mul(a, 0.5 * t * t));
 }
@@ -743,6 +753,13 @@ export function pitcherAt(phase: number) {
 /* ---------- 배트 (앞쪽 타자의 손과 배트) ---------- */
 /** 배트가 존을 가로지를 때 가장 잘 맞는 자리 (배럴, 손에서 0.62m)가 오는 x (손이 x = −0.49쯤일 때) */
 const SWEET_X = 0.13;
+/** 왼손 그림은 오른손 그림을 이 화면 x 줄을 축으로 뒤집어 그림: 투수 (투수판 가운데)·타자 (홈 플레이트 가운데) */
+export const pitcherAxisX = () => project([0, 1.2, RUBBER_Z]).x;
+export const plateAxisX = () => project([0, 0.8, ZONE.z]).x;
+/** 좌타의 배트 자리 ↔ 뒤집어 그릴 오른손 배트 자리 (좌우 칸을 거울처럼) */
+export const mirrorAim = (aim: number) =>
+  Math.floor(aim / G) * G + (G - 1 - (aim % G));
+
 /** 배트: 자리 (9×9 칸: 높이·좌우), 휘두름 k (−1 기다림, 0~1 휘두름), 20단계 */
 export function batAt(aim: number, k: number) {
   const step = k < 0 ? -1 : Math.round(Math.min(1, k) * 20);
@@ -848,7 +865,7 @@ export function warmBat(aim: number) {
 
 /* ---------- 공 ---------- */
 /**
- * 공 (화면 반지름 r): 빛 받은 명암 + 회전하는 실밥 (spin: 0 직구 역회전 · 1 커브 앞회전 · 2 슬라이더 옆회전, a: 돈 각)
+ * 공 (화면 반지름 r): 빛 받은 명암 + 회전하는 실밥 (spin: 0 역회전 (직구·체인지업) · 1 앞회전 (커브) · 2 옆회전 (슬라이더·커터), a: 돈 각)
  */
 export function drawBall(
   g: CanvasRenderingContext2D,

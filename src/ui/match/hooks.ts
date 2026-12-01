@@ -24,7 +24,7 @@ export function useFlat() {
  * 결과 창 보이기: 판이 끝나는 순간에는 1.6초 늦게 (얼음 연출·체크메이트 글을 먼저 보게)
  * 새로 고침으로 끝난 판을 불러왔을 때는 바로
  */
-export function useResultShow(sig: string, instant = false) {
+export function useResultShow(sig: string, instant = false, delay = 1600) {
   // 판이 바뀐 것은 그리는 중에 바로 반영 (효과에서 하면 끝난 판의 결과 창이 한 장면 번쩍였다가 사라짐)
   const [st, setSt] = useState({ sig, show: true, wait: false });
   if (st.sig !== sig) setSt({ sig, show: instant, wait: !instant });
@@ -35,10 +35,10 @@ export function useResultShow(sig: string, instant = false) {
         setSt((v) =>
           v.sig === st.sig ? { ...v, show: true, wait: false } : v
         ),
-      1600
+      delay
     );
     return () => clearTimeout(t);
-  }, [st.wait, st.sig]);
+  }, [st.wait, st.sig, delay]);
   const setShow = useCallback(
     (show: boolean) => setSt((v) => ({ ...v, show, wait: false })),
     []

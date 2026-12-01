@@ -120,7 +120,8 @@ export default function OnlineMatch({
   const done = over(s);
   const [showResult, setShowResult] = useResultShow(
     `${done}|${s.round}`,
-    !!s.resigned
+    !!s.resigned,
+    s.kind ? GAMES[s.kind].resultDelay : undefined
   );
   // 알림은 잠깐 보였다 사라짐
   useEffect(() => {
@@ -138,6 +139,14 @@ export default function OnlineMatch({
   const peer = s.peerName || L('상대', 'Opponent');
   const lost = state === 'closed' || state === 'failed';
   const shaky = state === 'unstable';
+  // 잠깐 끊김이 20초 넘게 이어지면 (상대 브라우저가 갑자기 꺼진 경우 등) 기다리지 않고 새 방으로 다시 이을 수 있게
+  const [longShaky, setLongShaky] = useState(false);
+  useEffect(() => {
+    setLongShaky(false);
+    if (!shaky) return;
+    const t = setTimeout(() => setLongShaky(true), 20_000);
+    return () => clearTimeout(t);
+  }, [shaky]);
   // 실제로 이어진 길 (같은 와이파이 직접 · 인터넷 직접 · 중계)과 왕복 시간
   const route = useRoute(link, state === 'open');
   const routeText = route
@@ -265,15 +274,20 @@ export default function OnlineMatch({
       status={status}
       notice={s.notice && tr(s.notice)}
       prompt={
-        lost ? (
+        lost || (longShaky && s.started) ? (
           <Prompt role="alert">
             <span>
-              {s.started
-                ? L(
-                    '판은 저장돼 있어요. 새 코드로 다시 연결하면 이어서 둬요',
-                    'The game is saved. Reconnect with a new code to continue'
-                  )
-                : L('연결이 끊겼어요', 'Disconnected')}
+              {lost && !s.started
+                ? L('연결이 끊겼어요', 'Disconnected')
+                : lost
+                  ? L(
+                      '판은 저장돼 있어요. 새 코드로 다시 연결하면 이어서 둬요',
+                      'The game is saved. Reconnect with a new code to continue'
+                    )
+                  : L(
+                      '연결이 오래 끊겨 있어요. 기다리거나, 새 방으로 다시 연결해 이어서 둘 수 있어요 (판은 저장돼 있어요)',
+                      'Still disconnected. Keep waiting, or reconnect in a new room to continue (the game is saved)'
+                    )}
             </span>
             {s.started && (
               <Button $tone="ice" onClick={() => onReconnect(s)}>
