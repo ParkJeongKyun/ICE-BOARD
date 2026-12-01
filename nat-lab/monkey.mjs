@@ -33,6 +33,9 @@ const server = http
 const URL = 'http://localhost:8090/0x1ce/';
 await mkdir('/work/nat-lab/shots', { recursive: true });
 
+// 빠른 모드 (QUICK=1): 컴퓨터와만, 판마다 60번, 테트리스 150번 (몇 분 안에)
+const QUICK = process.env.QUICK === '1';
+const STEPS = QUICK ? 60 : 150;
 const browser = await chromium.launch();
 const GAMES = [['omok', '오목'], ['othello', '오셀로'], ['chess', '체스'], ['janggi', '장기'], ['onecard', '원카드'], ['battle', '배틀십'], ['baseball', '야구']];
 const VIEWS = {
@@ -48,7 +51,7 @@ let runs = 0;
 for (const [vname, opts] of Object.entries(VIEWS)) {
   for (const [id, name] of GAMES) {
     for (const mode of ['컴퓨터와 하기', '한 화면에서 둘이']) {
-      if (mode === '한 화면에서 둘이' && ['onecard', 'battle', 'baseball'].includes(id)) continue;
+      if (mode === '한 화면에서 둘이' && (QUICK || ['onecard', 'battle', 'baseball'].includes(id))) continue;
       const ctx = await browser.newContext(opts);
       const page = await ctx.newPage();
       const tag = `${vname}/${id}/${mode === '컴퓨터와 하기' ? 'ai' : 'local'}`;
@@ -61,7 +64,7 @@ for (const [vname, opts] of Object.entries(VIEWS)) {
       await sleep(500);
       runs++;
       let done = false;
-      for (let step = 0; step < 150 && !done; step++) {
+      for (let step = 0; step < STEPS && !done; step++) {
         if (await page.getByRole('dialog').filter({ has: page.getByRole('heading') }).count()) {
           // 결과 창 (또는 다른 창): 결과면 끝
           const h = await page.locator('[role=dialog] h2').first().textContent().catch(() => '');
@@ -113,7 +116,7 @@ for (const [vname, opts] of Object.entries(VIEWS)) {
   await page.getByRole('button', { name: '테트리스 시작', exact: true }).click();
   await sleep(400);
   const keys = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'x', 'z', 'c', ' ', 'p'];
-  for (let k = 0; k < 400; k++) {
+  for (let k = 0; k < (QUICK ? 150 : 400); k++) {
     const key = keys[Math.floor(rnd() * keys.length)];
     if (key === 'p' && rnd() < 0.7) continue;
     await page.keyboard.press(key);

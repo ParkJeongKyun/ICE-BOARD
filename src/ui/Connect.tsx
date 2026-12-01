@@ -593,10 +593,6 @@ export const openOutside = (url: string) =>
   (location.href =
     'kakaotalk://web/openExternal?url=' + encodeURIComponent(url));
 
-/**
- * 연결이 안 된 까닭 짐작: 두 쪽 코드에 든 주소 후보 종류
- * 외부 주소가 없으면 STUN에 못 닿은 것, 둘 다 있는데 안 되면 네트워크 (휴대폰 데이터·회사 망)가 직접 연결을 막는 것
- */
 /** 진단용: 연결 정보 속 내부 주소 (진짜 IP는 그대로, 숨긴 이름은 '숨김') */
 function hostsOf(sdp = '') {
   const all = [...sdp.matchAll(/ (\S+) \d+ typ host/g)].map((m) => m[1]);
@@ -608,6 +604,10 @@ function hostsOf(sdp = '') {
   );
 }
 
+/**
+ * 연결이 안 된 까닭 짐작: 두 쪽 코드에 든 주소 후보 종류
+ * 외부 주소가 없으면 STUN에 못 닿은 것, 둘 다 있는데 안 되면 네트워크 (휴대폰 데이터·회사 망)가 직접 연결을 막는 것
+ */
 export function Why({
   pc,
   lan,

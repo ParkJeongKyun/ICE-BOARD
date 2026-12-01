@@ -236,6 +236,14 @@ export default function BaseballBoard({
     return () => clearTimeout(t);
   }, [speedTag]);
   useEffect(() => () => clearTimeout(sayTimer.current), []);
+  /**
+   * 점수판에 보이는 판: 결과가 난 승부는 공이 홈에 닿아 결과 글이 뜰 때 함께 바뀜
+   * (컴퓨터·상대가 일찍 답해도 다시 보기 전에 볼카운트·아웃·점수로 결과가 새지 않게)
+   */
+  const [shown, setShown] = useState(game);
+  const latest = useRef(game);
+  latest.current = game;
+  const holding = useRef(false);
   useEffect(() => {
     const was = seen.current;
     seen.current = { last, len };
@@ -243,6 +251,9 @@ export default function BaseballBoard({
       anim.current = null;
       clearTimeout(sayTimer.current);
       hush();
+      setSpeedTag(null);
+      holding.current = false;
+      setShown(latest.current);
       return;
     }
     // 같은 수 수인데 기록만 새로 맞춘 것 (판 맞추기로 다시 만든 판)은 다시 보여 주지 않음
@@ -251,6 +262,9 @@ export default function BaseballBoard({
     if (last.pitch === CLOCK) {
       anim.current = null;
       clearTimeout(sayTimer.current);
+      setSpeedTag(null);
+      holding.current = false;
+      setShown(latest.current);
       say(
         last.outcome === 'walk'
           ? L('시간 초과 · 볼넷', 'Pitch clock · Walk')
@@ -284,8 +298,11 @@ export default function BaseballBoard({
       ? sprayText(sprayOf(last.pitch, last.swing)) + base
       : base;
     clearTimeout(sayTimer.current);
+    holding.current = true;
     sayTimer.current = setTimeout(
       () => {
+        holding.current = false;
+        setShown(latest.current);
         say(
           last.scored > 0
             ? `${text} ${L(`+${last.scored}점`, `+${last.scored}`)}`
@@ -302,6 +319,10 @@ export default function BaseballBoard({
       Math.max(0, release + flight + 120 - now)
     );
   }, [last, len, say, hush]);
+  // 결과를 기다리는 중이 아니면 점수판은 지금 판 그대로 (투구·다시 맞춤 등)
+  useEffect(() => {
+    if (!holding.current) setShown(game);
+  }, [game]);
 
   // 피치 클락: 투수 차례가 될 때마다 2분, 다 되면 던질 차례인 쪽 화면이 위반 (볼 하나)을 둠
   //  (차례가 바뀐 것은 그리는 중에 바로: 효과에서 하면 한 장면 동안 옛 시작 시각으로 0초가 될 수 있음)
@@ -510,9 +531,12 @@ export default function BaseballBoard({
     // 마우스는 누른 자리로, 손가락 (오른쪽)은 지금 배트 자리로 스윙
     swing(e.pointerType === 'mouse' ? zoneAt(p.x, p.y, true)! : aim);
   };
+  /** 마지막으로 키보드로 배트를 옮긴 때: 바로 뒤의 마우스 흔들림이 그 자리를 덮지 않게 */
+  const keyAt = useRef(0);
   const onMoveP = (e: React.PointerEvent) => {
     if (!readyBat) return;
     if (e.pointerType === 'mouse') {
+      if (performance.now() - keyAt.current < 1000) return;
       const p = at(e);
       setAim(zoneAt(p.x, p.y, true)!);
       return;
@@ -558,6 +582,12 @@ export default function BaseballBoard({
       if (document.querySelector('[role="dialog"], [role="alertdialog"]'))
         return;
       const k = e.key;
+      // 누르고 있어서 되풀이되는 Space·Enter는 무시 (던지기 막대를 바로 멈추거나 스윙을 거듭하지 않게)
+      if (e.repeat && (k === ' ' || k === 'Enter')) {
+        e.preventDefault();
+        return;
+      }
+      if (DIR[k]) keyAt.current = performance.now();
       const d = DIR[k];
       if (pitching) {
         if (k === '1' || k === '2' || k === '3') setType(Number(k) - 1);
@@ -628,8 +658,8 @@ export default function BaseballBoard({
       <Board aria-label={L('점수판', 'Scoreboard')}>
         <div className="inn">
           {L(
-            `${game.inning + 1}회 ${game.half === 0 ? '초' : '말'}`,
-            `${game.half === 0 ? 'Top' : 'Bot'} ${game.inning + 1}`
+            `${shown.inning + 1}회 ${shown.half === 0 ? '초' : '말'}`,
+            `${shown.half === 0 ? 'Top' : 'Bot'} ${shown.inning + 1}`
           )}
           <small>
             {game.result !== null
@@ -641,21 +671,21 @@ export default function BaseballBoard({
         </div>
         <div className="score">
           <span data-me={me === 1}>
-            {side(1)} <b>{game.runs[1]}</b>
+            {side(1)} <b>{shown.runs[1]}</b>
           </span>
           <span data-me={me === 0}>
-            {side(0)} <b>{game.runs[0]}</b>
+            {side(0)} <b>{shown.runs[0]}</b>
           </span>
         </div>
         <div className="count">
-          <Dots label="B" n={game.balls} of={3} tone="ball" />
-          <Dots label="S" n={game.strikes} of={2} tone="strike" />
-          <Dots label="O" n={game.outs} of={2} tone="out" />
+          <Dots label="B" n={shown.balls} of={3} tone="ball" />
+          <Dots label="S" n={shown.strikes} of={2} tone="strike" />
+          <Dots label="O" n={shown.outs} of={2} tone="out" />
         </div>
         <div className="bases" aria-label={L('주자', 'Runners')}>
-          <i data-on={game.bases[1]} className="b2" />
-          <i data-on={game.bases[2]} className="b3" />
-          <i data-on={game.bases[0]} className="b1" />
+          <i data-on={shown.bases[1]} className="b2" />
+          <i data-on={shown.bases[2]} className="b3" />
+          <i data-on={shown.bases[0]} className="b1" />
         </div>
       </Board>
       <Clock aria-live="off">
@@ -676,13 +706,13 @@ export default function BaseballBoard({
         )}
         {/* 직전 공의 구종·구속 (중계 화면처럼, 던진 뒤에만) */}
         <span className="last">
-          {game.last && game.last.pitch !== CLOCK
-            ? `${L(PITCH_NAMES[typeOf(game.last.pitch)], TYPE_EN[typeOf(game.last.pitch)])} ${pitchKmh(game.last.pitch)}km/h`
+          {shown.last && shown.last.pitch !== CLOCK
+            ? `${L(PITCH_NAMES[typeOf(shown.last.pitch)], TYPE_EN[typeOf(shown.last.pitch)])} ${pitchKmh(shown.last.pitch)}km/h`
             : ''}
         </span>
         <span className="pc">
-          {L('투구 수', 'Pitches')} · {side(0)} <b>{game.pitches[0]}</b> ·{' '}
-          {side(1)} <b>{game.pitches[1]}</b>
+          {L('투구 수', 'Pitches')} · {side(0)} <b>{shown.pitches[0]}</b> ·{' '}
+          {side(1)} <b>{shown.pitches[1]}</b>
         </span>
       </Clock>
       <BoardWrap ref={wrap}>
@@ -735,7 +765,11 @@ export default function BaseballBoard({
           )}
           {pitching && meter !== null && <PitchMeter t0={meter} />}
           {readyBat && (
-            <Types role="radiogroup" aria-label={L('노림', 'Approach')}>
+            <Types
+              role="radiogroup"
+              aria-label={L('노림', 'Approach')}
+              data-kind="intent"
+            >
               {[1, 0, 2].map((k) => (
                 <button
                   key={k}
@@ -1173,6 +1207,10 @@ const Types = styled.div`
     right: 0.3em;
     top: 0.3em;
     flex-direction: row;
+    /* 타자 노림 칩은 왼쪽만 (오른쪽 위를 눌러도 스윙이 되게) */
+    &[data-kind='intent'] {
+      right: 36%;
+    }
     gap: 3px;
     button {
       flex: 1;
