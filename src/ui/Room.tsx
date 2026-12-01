@@ -359,10 +359,15 @@ export default function Room({
         ) : (
           <>
             <p>
-              {L(
-                '같은 와이파이에서 연결이 안 되나요?',
-                "Same Wi-Fi and can't connect?"
-              )}
+              {role === 'host'
+                ? L(
+                    '상대가 같은 와이파이인가요? 방 번호·QR을 보내기 전에 켜 두면 바로 이어져요',
+                    'Same Wi-Fi as your opponent? Turn this on before sending the code or QR'
+                  )
+                : L(
+                    '같은 와이파이에서 연결이 안 되나요?',
+                    "Same Wi-Fi and can't connect?"
+                  )}
             </p>
             {/* 권한 창을 그냥 닫으면 (파이어폭스) 답이 안 와도 다시 누를 수 있게 막지 않음 */}
             <Button onClick={turnOnLan}>

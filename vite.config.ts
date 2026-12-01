@@ -37,6 +37,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // 무작위 판을 끝까지 두는 시험이 많아, 다른 일과 겹쳐 느릴 때 (빌드 중 등) 기본 5초를 넘지 않게
+    testTimeout: 30_000,
     include: ['tests/**/*.test.{ts,tsx}'],
   },
 });
