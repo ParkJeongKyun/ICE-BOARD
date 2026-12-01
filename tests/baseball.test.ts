@@ -62,11 +62,13 @@ describe('야구 규칙', () => {
     expect(contact(pitchMove(0, 40), swingMove(31, 9))).toBe(3); // 한 줄 어긋남
     expect(contact(pitchMove(0, 40), swingMove(49, 9))).toBe(3);
     expect(contact(pitchMove(0, 31), swingMove(49, 9))).toBe(2); // 두 줄 어긋남: 빗맞음
-    expect(contact(pitchMove(0, 22), swingMove(49, 9))).toBe(0); // 세 줄: 못 맞힘
+    expect(contact(pitchMove(0, 22), swingMove(49, 9))).toBe(1); // 세 줄: 겨우 스침
+    expect(contact(pitchMove(0, 13), swingMove(49, 9))).toBe(0); // 네 줄: 못 맞힘
     expect(contact(pitchMove(0, 40), swingMove(40, 0))).toBe(0); // 180ms 이름
-    expect(contact(pitchMove(0, 43), perfectMid)).toBe(0); // 바깥쪽 볼에 배트가 가운데: 좌우 세 칸, 못 맞힘
+    expect(contact(pitchMove(0, 43), perfectMid)).toBe(2); // 바깥쪽 볼에 배트가 가운데: 좌우 세 칸, 배트 끝 (볼이라 또 손해)
+    expect(contact(pitchMove(0, 44), perfectMid)).toBe(0); // 좌우 네 칸: 못 맞힘
     expect(contact(pitchMove(0, 43), swingMove(43, 9))).toBe(3); // 배트를 바깥으로 옮기면 맞힘 (볼이라 한 단계 손해)
-    expect(contact(pitchMove(0, 42), perfectMid)).toBe(3); // 좌우 두 칸: 배트 끝
+    expect(contact(pitchMove(0, 42), perfectMid)).toBe(4); // 좌우 두 칸까지는 배트 안
     expect(judge(pitchMove(0, 40), swingMove(40, 0), 5)).toBe('whiff');
   });
 

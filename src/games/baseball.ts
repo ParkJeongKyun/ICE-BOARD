@@ -237,8 +237,8 @@ function roll(n: number, pitch: number, swing: number) {
 /**
  * 맞힌 정도 (0 못 맞힘 · 1 빗맞음 · 2 잘 맞음 · 3 정타 · 4 아주 정타)
  * 타이밍: ±20ms 3, ±50ms 2, ±90ms 1, 그 밖 0
- * 높이 (배트와 공의 줄 차이): 같은 줄 +1, 한 줄 0, 두 줄 −1, 세 줄 이상 못 맞힘
- * 좌우 (칸 차이, 배트가 길어 너그러움): 한 칸까지 0, 두 칸 −1 (배트 끝·손잡이), 세 칸 이상 못 맞힘
+ * 높이 (배트와 공의 줄 차이): 같은 줄 +1, 한 줄 0, 두 줄 −1, 세 줄 −2 (겨우 스침), 네 줄 이상 못 맞힘
+ * 좌우 (칸 차이, 배트가 길어 너그러움): 두 칸까지 0, 세 칸 −1 (배트 끝·손잡이), 네 칸 이상 못 맞힘
  * 볼을 치면 −1
  */
 export function contact(pitch: number, swing: number) {
@@ -249,15 +249,15 @@ export function contact(pitch: number, swing: number) {
   const aim = aimOf(swing);
   const dy = Math.abs(gridRow(zone) - gridRow(aim));
   const dx = Math.abs(gridCol(zone) - gridCol(aim));
-  if (dy >= 3 || dx >= 3) return 0;
+  if (dy >= 4 || dx >= 4) return 0;
   // 노림과 반대 코스: 당겨치기로 바깥쪽 (칸 6 넘음)·밀어치기로 몸쪽 (칸 2 안쪽) 공은 한 단계 손해
   const col = gridCol(zone);
   const it = intentOf(swing);
   const against = (it === 1 && col > Z1 - 1) || (it === 2 && col < Z0 + 1);
   const q =
     t +
-    (dy === 0 ? 1 : dy === 1 ? 0 : -1) +
-    (dx <= 1 ? 0 : -1) -
+    [1, 0, -1, -2][dy] +
+    (dx <= 2 ? 0 : -1) -
     (inZone(zone) ? 0 : 1) -
     (against ? 1 : 0);
   return Math.max(0, q);

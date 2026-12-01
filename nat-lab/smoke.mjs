@@ -764,6 +764,7 @@ try {
   await bb.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
   // 투수: 키보드로 구종 (1·2·3)·코스 (방향키)·던지기 (Space)
   let thrown = 0;
+  let maxBanners = 0;
   const keys = [['1'], ['2', 'ArrowDown', 'ArrowRight'], ['3', 'ArrowUp', 'ArrowUp']];
   for (let k = 0; k < 3; k++) {
     const ok = await bb.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
@@ -776,10 +777,14 @@ try {
     await bb.keyboard.press('Space');
     thrown++;
     log('pitch', picked);
-    await bb.waitForTimeout(2800); // 컴퓨터 타격 + 다시 보기
+    // 컴퓨터 타격 + 다시 보기: 그동안 결과 큰 글이 한 번에 하나만 (예전엔 겹겹이 쌓임)
+    for (let w = 0; w < 7; w++) {
+      await bb.waitForTimeout(400);
+      maxBanners = Math.max(maxBanners, await bb.locator('.frame [role=status]').count());
+    }
   }
   const count = await bb.locator('[aria-label="점수판"]').textContent();
-  check(thrown === 3, `야구: 투수로 키보드로 공 ${thrown}개 던짐 (점수판: ${count})`);
+  check(thrown === 3 && maxBanners <= 1, `야구: 투수로 키보드로 공 ${thrown}개 던짐 (점수판: ${count}), 결과 글은 한 번에 ${maxBanners}개`);
   await shot(bb, 'baseball-pitch');
   // 타자: 컴퓨터가 잇달아 던지는지 (두 번째 공에서 멈추던 버그), 키보드로 높이 맞추고 Space로 침
   await bb.evaluate(() => localStorage.clear());

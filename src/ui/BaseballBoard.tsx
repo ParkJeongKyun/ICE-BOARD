@@ -785,16 +785,19 @@ export default function BaseballBoard({
               ))}
             </Types>
           )}
-          {banner}
-          {speedTag && (
-            <SpeedTag key={speedTag.at} aria-live="polite">
-              <b>{speedTag.kmh}</b>
-              <small>km/h</small>
-              <span>
-                {L(PITCH_NAMES[speedTag.type], TYPE_EN[speedTag.type])}
-              </span>
-            </SpeedTag>
-          )}
+          {/* 큰 글·구속은 따로 자리 (조건부 칩·막대 사이에 바로 두면 지난 글이 남아 겹겹이 쌓임) */}
+          <div className="overlay">
+            {banner}
+            {speedTag && (
+              <SpeedTag key={`speed-${speedTag.at}`} aria-live="polite">
+                <b>{speedTag.kmh}</b>
+                <small>km/h</small>
+                <span>
+                  {L(PITCH_NAMES[speedTag.type], TYPE_EN[speedTag.type])}
+                </span>
+              </SpeedTag>
+            )}
+          </div>
         </div>
       </BoardWrap>
       {/* 손가락: 배트 높이·스윙 단추 (끌기보다 빠름, 누르는 순간 바로) */}
@@ -969,16 +972,18 @@ function drawZone(g: CanvasRenderingContext2D, pick: number, aim: number) {
   }
   g.fillStyle = 'rgba(200, 240, 255, 0.10)';
   g.fillRect(zone.x, zone.y, zone.w, zone.h);
-  // 배트 자리: 그 칸을 노란 테두리로 (배트가 지나는 높이는 옅은 띠)
+  // 배트가 맞힐 수 있는 곳: 옅은 노랑 (위아래 한 줄·좌우 두 칸까지), 진한 노랑은 배트가 지나는 줄 (가장 잘 맞음)
   if (aim >= 0) {
     const c = aim % GRID;
     const r = Math.floor(aim / GRID);
-    const band = rect(0, r, GRID, r + 1);
+    const c0 = Math.max(0, c - 2);
+    const c1 = Math.min(GRID, c + 3);
+    const reach = rect(c0, Math.max(0, r - 1), c1, Math.min(GRID, r + 2));
     g.fillStyle = 'rgba(255, 226, 122, 0.12)';
-    g.fillRect(band.x, band.y, band.w, band.h);
-    const cell = rect(Math.max(0, c - 1), r, Math.min(GRID, c + 2), r + 1);
-    g.fillStyle = 'rgba(255, 226, 122, 0.3)';
-    g.fillRect(cell.x, cell.y, cell.w, cell.h);
+    g.fillRect(reach.x, reach.y, reach.w, reach.h);
+    const sweet = rect(c0, r, c1, r + 1);
+    g.fillStyle = 'rgba(255, 226, 122, 0.32)';
+    g.fillRect(sweet.x, sweet.y, sweet.w, sweet.h);
   }
   // 존 테두리 (진하게) + 존 안 칸 줄
   g.fillStyle = 'rgba(235, 248, 255, 0.75)';

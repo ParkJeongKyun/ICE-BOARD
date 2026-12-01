@@ -26,7 +26,9 @@ export function useBanner(): [
     return () => clearTimeout(t);
   }, [banner]);
   const node = banner && (
-    <Text key={banner.key} data-big={banner.big} role="status">
+    // 이름표 (key)는 앞말을 붙여 같은 자리의 다른 것 (예: 야구 구속 표시, 같은 때 만든 시각)과 절대 겹치지 않게
+    //  (겹치면 지난 글이 지워지지 않고 겹겹이 쌓임)
+    <Text key={`banner-${banner.key}`} data-big={banner.big} role="status">
       {banner.text}
     </Text>
   );
