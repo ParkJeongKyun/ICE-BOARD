@@ -99,7 +99,7 @@ export default function MatchView({
   };
   /** 채팅 단추 (단추 줄 끝, 누르면 팝업) */
   chat: ReactNode;
-  /** 감정 표현 단추 (이름표 줄 끝, 누르면 펼쳐짐) */
+  /** 감정 표현 단추 (단추 줄 끝 채팅 바로 옆, 누르면 위로 펼쳐짐) */
   emotes?: ReactNode;
   result: Result | null;
 }) {
@@ -202,7 +202,6 @@ export default function MatchView({
               {p.emote && <EmotePop key={p.emote.key} id={p.emote.id} />}
             </div>
           ))}
-          {emotes}
         </Players>
 
         <p className="status" role="status">
@@ -258,6 +257,7 @@ export default function MatchView({
             </Button>
           )}
           {chat}
+          {emotes}
         </Actions>
       </section>
 

@@ -7,22 +7,24 @@
 import { useEffect, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
 import { EMOTE_COUNT } from '../../net/protocol';
+import { EMOTE_ICONS, emoteIcon } from '../emotePixel';
 import { useEscape } from '../escape';
 import { L } from '../i18n';
 import { C, pixelBox } from '../theme';
 
-/** 감정 표현 (번호는 통신에 실리니 차례를 바꾸지 않음) */
-export const EMOTES: { char: string; ko: string; en: string }[] = [
-  { char: '👋', ko: '안녕', en: 'Hi' },
-  { char: '👍', ko: '좋아', en: 'Nice' },
-  { char: '😆', ko: '하하', en: 'Haha' },
-  { char: '😮', ko: '오!', en: 'Wow' },
-  { char: '🤔', ko: '음…', en: 'Hmm' },
-  { char: '😢', ko: '아쉽다', en: 'Oops' },
-  { char: '😤', ko: '분하다', en: 'Grr' },
-  { char: '🔥', ko: '불타오른다', en: 'On fire' },
+/** 감정 표현 이름 (그림은 emotePixel.ts 도트, 번호는 통신에 실리니 차례를 바꾸지 않음) */
+export const EMOTES: { ko: string; en: string }[] = [
+  { ko: '안녕', en: 'Hi' },
+  { ko: '좋아', en: 'Nice' },
+  { ko: '하하', en: 'Haha' },
+  { ko: '오!', en: 'Wow' },
+  { ko: '음…', en: 'Hmm' },
+  { ko: '아쉽다', en: 'Oops' },
+  { ko: '분하다', en: 'Grr' },
+  { ko: '불타오른다', en: 'On fire' },
 ];
-if (EMOTES.length !== EMOTE_COUNT) throw new Error('EMOTES ≠ EMOTE_COUNT');
+if (EMOTES.length !== EMOTE_COUNT || EMOTE_ICONS !== EMOTE_COUNT)
+  throw new Error('감정 표현 가짓수가 서로 다름');
 
 /** 보낸 뒤 쉬는 시간 (ms) */
 const COOLDOWN = 1500;
@@ -85,7 +87,7 @@ export default function Emotes({
         data-resting={resting}
         onClick={() => !resting && setOpen((v) => !v)}
       >
-        {open ? '✕' : '🙂'}
+        {open ? '✕' : <img src={emoteIcon(2)} alt="" />}
       </button>
       {open && (
         <div
@@ -102,7 +104,7 @@ export default function Emotes({
               style={{ animationDelay: `${i * 28}ms` }}
               onClick={() => pick(i)}
             >
-              {e.char}
+              <img src={emoteIcon(i)} alt="" />
             </button>
           ))}
         </div>
@@ -114,21 +116,37 @@ export default function Emotes({
 /** 이름표 위에 뜨는 감정 표현 (톡 튀어나왔다 사라짐) */
 export function EmotePop({ id }: { id: number }) {
   return (
-    <Pop aria-label={L(EMOTES[id].ko, EMOTES[id].en)} role="img">
-      {EMOTES[id].char}
-    </Pop>
+    <Pop
+      src={emoteIcon(id)}
+      alt={L(EMOTES[id].ko, EMOTES[id].en)}
+      role="img"
+      aria-label={L(EMOTES[id].ko, EMOTES[id].en)}
+    />
   );
 }
 
 const unfold = keyframes`
-  from { opacity: 0; transform: translate(40%, -40%) scale(0.2); }
+  from { opacity: 0; transform: translate(40%, 40%) scale(0.2); }
   to { opacity: 1; transform: none; }
 `;
 
 const Wrap = styled.div`
   position: relative;
-  flex: none;
   align-self: center;
+  /* 도트 그림은 16칸을 정수 배로 (2배): 칸이 또렷하게 */
+  img {
+    display: block;
+    width: 32px;
+    height: 32px;
+    margin: auto;
+    image-rendering: pixelated;
+    pointer-events: none;
+  }
+  /* 단추 줄 (휴대폰은 칸을 늘림)에 있어도 둥근 크기 그대로 */
+  && {
+    flex: none;
+    padding: 0;
+  }
   .toggle {
     width: 44px;
     height: 44px;
@@ -146,6 +164,7 @@ const Wrap = styled.div`
     transition: transform 0.12s;
     &[data-open='true'] {
       transform: rotate(90deg);
+      font-size: 1.1em;
       background: #16305a;
       box-shadow:
         0 0 0 2px ${C.accent},
@@ -157,11 +176,11 @@ const Wrap = styled.div`
       cursor: default;
     }
   }
-  /* 펼친 것: 단추 아래로 4×2 (오른쪽 위 = 단추 쪽에서 차례로 튀어나옴) */
+  /* 펼친 것: 단추 위로 4×2 (오른쪽 아래 = 단추 쪽에서 차례로 튀어나옴) */
   .fan {
     position: absolute;
     z-index: 30;
-    top: calc(100% + 8px);
+    bottom: calc(100% + 10px);
     right: 0;
     display: grid;
     grid-template-columns: repeat(4, 44px);
@@ -206,14 +225,14 @@ const pop = keyframes`
   100% { opacity: 0; transform: translate(-50%, -8px) scale(0.9); }
 `;
 
-const Pop = styled.i`
+const Pop = styled.img`
   position: absolute;
   z-index: 5;
   left: 50%;
-  bottom: calc(100% - 0.2em);
-  font-style: normal;
-  font-size: 2.1em;
-  line-height: 1;
+  bottom: calc(100% - 0.3em);
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
   pointer-events: none;
   filter: drop-shadow(0 2px 0 rgba(4, 8, 18, 0.6));
   animation: ${pop} ${EMOTE_MS}ms ease-out both;
