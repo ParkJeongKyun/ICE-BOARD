@@ -77,7 +77,10 @@ const Text = styled.div`
       ${shimmer} 0.4s steps(2) infinite;
   }
   @media (prefers-reduced-motion: reduce) {
-    animation: none;
+    &,
+    &[data-big='true'] {
+      animation: none;
+    }
     transform: translate(-50%, -50%);
   }
 `;

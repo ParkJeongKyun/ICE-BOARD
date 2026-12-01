@@ -1,0 +1,462 @@
+/*
+ * 게임마다 간단한 규칙 (대전 화면·첫 화면의 [규칙]으로 엶): 이 게임에서 실제로 쓰는 규칙만, 짧게
+ * 바깥을 누르거나 Esc·X로 닫음
+ */
+import { useEffect, useRef, useState } from 'react';
+import styled from 'styled-components';
+import type { Kind } from '../games/chess';
+import type { Piece } from '../games/janggi';
+import type { GameId } from '../games/rules';
+import { pieceSprite3d } from './pieces3d';
+import { janggiIcon, whenFontReady } from './janggiPixel';
+import { useEscape } from './escape';
+import { gameName } from './games';
+import { L } from './i18n';
+import { IconButton } from './icons';
+import { C, backdrop, dialogCard } from './theme';
+
+/** 규칙 한 줄 (말 그림이 있으면 앞에: 실제 판에 나오는 그림 그대로) */
+type Item = string | { icons: () => string[]; text: string };
+/** 규칙 창용 큰 체스 말 그림 (작은 아이콘은 글자 옆에서 너무 작음) */
+const big = new Map<string, string>();
+const bigPiece = (c: 'w' | 'b', k: Kind) => {
+  let v = big.get(c + k);
+  if (!v) big.set(c + k, (v = pieceSprite3d(c, k, 28).toDataURL()));
+  return v;
+};
+const chess = (k: Kind, text: string): Item => ({
+  icons: () => [bigPiece('w', k), bigPiece('b', k)],
+  text,
+});
+const jang = (k: string, text: string): Item => ({
+  icons: () => [janggiIcon(k.toUpperCase() as Piece), janggiIcon(k as Piece)],
+  text,
+});
+
+/** 규칙 글 (지금 말: 그릴 때마다 읽음) */
+const text = (kind: GameId | 'tetris'): { title: string; items: Item[] } => {
+  const title = gameName(kind);
+  switch (kind) {
+    case 'omok':
+      return {
+        title,
+        items: [
+          L(
+            '흑이 먼저, 번갈아 한 수씩 교차점에 돌을 둬요.',
+            'Black goes first; players take turns placing a stone on an intersection.'
+          ),
+          L(
+            '가로·세로·대각선으로 내 돌 다섯 개를 잇달아 놓으면 이겨요.',
+            'Get five of your stones in a row — horizontally, vertically or diagonally — to win.'
+          ),
+          L(
+            '여섯 개 이상 이어져도 이겨요 (금수 없는 자유 규칙).',
+            'Six or more in a row also wins (free-style, no forbidden moves).'
+          ),
+          L(
+            '판이 다 차도 다섯이 없으면 비겨요.',
+            'If the board fills up with no five in a row, it is a draw.'
+          ),
+        ],
+      };
+    case 'chess':
+      return {
+        title,
+        items: [
+          L(
+            '백이 먼저, 번갈아 기물 하나씩 움직여요.',
+            'White goes first; players take turns moving one piece.'
+          ),
+          chess(
+            'k',
+            L('킹: 모든 방향으로 한 칸.', 'King: one square in any direction.')
+          ),
+          chess(
+            'q',
+            L(
+              '퀸: 가로·세로·대각선으로 막힘 없이 몇 칸이든.',
+              'Queen: any number of squares straight or diagonally, if unblocked.'
+            )
+          ),
+          chess(
+            'r',
+            L(
+              '룩: 가로·세로로 몇 칸이든.',
+              'Rook: any number of squares horizontally or vertically.'
+            )
+          ),
+          chess(
+            'b',
+            L(
+              '비숍: 대각선으로 몇 칸이든.',
+              'Bishop: any number of squares diagonally.'
+            )
+          ),
+          chess(
+            'n',
+            L(
+              '나이트: L자 (두 칸 + 옆 한 칸), 다른 말을 넘어가요.',
+              'Knight: an L-shape (two squares + one sideways); jumps over pieces.'
+            )
+          ),
+          chess(
+            'p',
+            L(
+              '폰: 앞으로 한 칸 (처음엔 두 칸까지), 잡을 때는 대각선 앞으로. 끝 줄에 닿으면 승진.',
+              'Pawn: one square forward (two on its first move), captures diagonally forward. Promotes on reaching the last rank.'
+            )
+          ),
+          L('캐슬링·앙파상도 돼요.', 'Castling and en passant are allowed.'),
+          L(
+            '킹이 잡힐 상황 (체크)에서 피할 수 없으면 체크메이트로 져요.',
+            'If your king is in check and cannot escape, it is checkmate and you lose.'
+          ),
+          L(
+            '스테일메이트 · 50수 · 같은 판 세 번 · 기물 부족이면 비겨요.',
+            'Stalemate, the 50-move rule, threefold repetition or insufficient material is a draw.'
+          ),
+        ],
+      };
+    case 'othello':
+      return {
+        title,
+        items: [
+          L(
+            '흑이 먼저, 번갈아 한 칸씩 돌을 둬요. 가운데 네 돌에서 시작해요.',
+            'Black goes first; players take turns placing one disc. The game starts with four discs in the center.'
+          ),
+          L(
+            '상대 돌을 내 돌 사이에 (가로·세로·대각선) 끼우게 두면, 끼인 돌이 모두 내 돌로 뒤집혀요.',
+            'Trap opponent discs between yours (in any line) and all trapped discs flip to your color.'
+          ),
+          L(
+            '뒤집을 수 있는 칸에만 둘 수 있어요 (판에 작은 점으로 보여요).',
+            'You may only play where you flip something (shown as small dots on the board).'
+          ),
+          L(
+            '둘 곳이 없으면 저절로 차례가 넘어가요.',
+            'If you have no legal move, your turn passes automatically.'
+          ),
+          L(
+            '둘 다 둘 곳이 없으면 끝, 돌이 많은 쪽이 이겨요. 귀퉁이를 잡으면 절대 뒤집히지 않아요.',
+            'When neither side can move, the game ends and the one with more discs wins. Corner discs can never be flipped.'
+          ),
+        ],
+      };
+    case 'tetris':
+      return {
+        title,
+        items: [
+          L(
+            '떨어지는 블록을 돌리고 옮겨 가로줄을 꽉 채우면 그 줄이 사라져요. 블록이 위까지 쌓이면 끝.',
+            'Move and rotate falling blocks to fill rows; full rows clear. The game ends when blocks reach the top.'
+          ),
+          L(
+            '점수: 1·2·3·4줄 한 번에 100·300·500·800 × 레벨, 잇달아 지우면 보너스, 내리면 칸마다 1~2점.',
+            'Score: 1/2/3/4 lines = 100/300/500/800 × level, combo bonus, 1–2 points per cell dropped.'
+          ),
+          L(
+            '10줄마다 레벨이 오르고 더 빨리 떨어져요.',
+            'Every 10 lines the level rises and blocks fall faster.'
+          ),
+          L(
+            '보관: 지금 블록을 넣어 두고 꺼내 써요 (블록이 놓일 때까지 한 번). 오른쪽에 다음 블록 3개.',
+            'Hold: stash the current block and swap later (once per block). The next 3 blocks are shown on the right.'
+          ),
+          L(
+            '키보드: ←→ 이동, ↓ 천천히, Space 바로 떨어뜨리기, ↑·X 회전, Z 반대 회전, C·Shift 보관, P·Esc 멈춤.',
+            'Keyboard: ←→ move, ↓ soft drop, Space hard drop, ↑/X rotate, Z rotate back, C/Shift hold, P/Esc pause.'
+          ),
+          L(
+            '휴대폰: 판을 좌우로 밀어 이동, 톡 치면 회전, 아래로 빠르게 쓸면 바로 떨어뜨리기, 아래 단추로도 돼요.',
+            'Phone: swipe left/right to move, tap to rotate, flick down to hard drop, or use the buttons below.'
+          ),
+        ],
+      };
+    case 'baseball':
+      return {
+        title,
+        items: [
+          L(
+            '투수와 타자의 승부만 하는 1회 야구예요 (수비·주루 없음). 홈이 먼저 던지고, 원정이 먼저 쳐요.',
+            'Pitcher vs batter only, one inning (no fielding or running). Home pitches first, Away bats first.'
+          ),
+          L(
+            '투수: 구종 (직구 · 커브 · 슬라이더)과 코스 (5×5 칸: 가운데 존 9칸 + 둘레 볼 16칸)를 골라 던져요. 2분 안에 안 던지면 볼 하나 (피치 클락).',
+            'Pitcher: pick a pitch (Fastball · Curve · Slider) and a location (5×5: 9 zone cells + 16 ball cells around). No pitch within 2 minutes = a ball (pitch clock).'
+          ),
+          L(
+            '직구는 빠르고 곧게, 커브는 느리게 떠올랐다 떨어지고, 슬라이더는 늦게 옆으로 휘어요.',
+            'Fastballs are quick and straight, curves float then drop, sliders break sideways late.'
+          ),
+          L(
+            '타자: 공이 존에 닿는 순간 위·가운데·아래 중 노릴 높이를 눌러 쳐요. 안 누르면 지켜봐요.',
+            'Batter: tap high, middle or low as the ball reaches the zone. Do nothing to take the pitch.'
+          ),
+          L(
+            '타이밍과 높이가 잘 맞을수록 장타·홈런, 빗나가면 파울·아웃·헛스윙. 볼을 치면 잘 맞기 어려워요.',
+            'Better timing and height means extra bases and homers; off means fouls, outs or whiffs. Swinging at balls is weaker.'
+          ),
+          L(
+            '안 친 공: 존 안은 스트라이크, 밖은 볼. 4볼 볼넷, 3스트라이크 삼진, 2스트라이크 뒤 파울은 그대로.',
+            'Taken pitches: in the zone is a strike, outside a ball. 4 balls walk, 3 strikes out, fouls with 2 strikes do nothing.'
+          ),
+          L(
+            '안타 종류만큼 주자가 진루해요. 3아웃이면 공수 교대, 한 공격 10점이면 그 공격은 끝 (콜드).',
+            'Runners advance by the hit. 3 outs switch sides; 10 runs in a half ends it (mercy rule).'
+          ),
+          L(
+            '1회 말에 홈이 앞서면 바로 끝 (끝내기). 같으면 3회까지 연장, 그래도 같으면 무승부.',
+            'Home wins as soon as it leads in the bottom (walk-off). Ties go to extras up to 3 innings, then a draw.'
+          ),
+        ],
+      };
+    case 'battle':
+      return {
+        title,
+        items: [
+          L(
+            '10×10 바다에 배 다섯 척 (5·4·3·3·2칸)을 놓아요. [다시 섞기]로 마음에 드는 배치를 고른 뒤 확정해요.',
+            'Place five ships (5, 4, 3, 3, 2 cells) on a 10×10 sea. Use [Shuffle] until you like the layout, then confirm.'
+          ),
+          L(
+            '번갈아 상대 바다의 한 칸을 쏴요. 맞으면 붉은 얼음, 빗나가면 눈송이가 남아요.',
+            'Take turns firing at one cell of the enemy sea. A hit leaves red ice; a miss leaves a snowflake.'
+          ),
+          L(
+            '배의 모든 칸이 맞으면 가라앉아요 (격침). 배끼리는 서로 닿지 않게 놓여요.',
+            'A ship sinks when every cell is hit. Ships never touch each other.'
+          ),
+          L(
+            '상대 배를 먼저 모두 가라앉히면 이겨요.',
+            'Sink all enemy ships first to win.'
+          ),
+          L(
+            '온라인에서는 배치를 두 쪽이 같이 알아야 해서, 마음먹으면 상대 배치를 볼 수 있어요 (친구끼리 즐기는 용).',
+            'Online, both sides must share the layouts, so a determined player could peek at yours (meant for playing with friends).'
+          ),
+        ],
+      };
+    case 'onecard':
+      return {
+        title,
+        items: [
+          L(
+            '카드 54장 (조커 2장 포함), 7장씩 나누고 한 장을 뒤집어 시작해요.',
+            '54 cards (2 jokers). Each player gets 7, and one card is turned up to start.'
+          ),
+          L(
+            '바닥 카드와 무늬나 숫자가 같은 카드를 내요. 조커는 언제나 낼 수 있어요.',
+            'Play a card matching the top card in suit or rank. Jokers can be played anytime.'
+          ),
+          L(
+            '낼 카드가 없거나 내기 싫으면 [카드 받기]로 한 장 받고 차례가 넘어가요.',
+            "If you can't or don't want to play, [Draw card] and your turn ends."
+          ),
+          L(
+            '공격: 2 = +2, A = +3 (♠A = +5), 흑백 조커 = +5, 컬러 조커 = +7. 공격을 받으면 공격 카드로 맞받거나 쌓인 만큼 받아요.',
+            'Attacks: 2 = +2, A = +3 (♠A = +5), black joker = +5, color joker = +7. When attacked, counter with an attack card or draw the stacked total.'
+          ),
+          L(
+            '7: 무늬 바꾸기 · J·Q·K: 한 번 더 내기 · 조커 다음에는 아무 카드나.',
+            '7: change suit · J/Q/K: play again · after a joker, any card.'
+          ),
+          L(
+            '먼저 다 내면 이겨요. 20장을 넘게 들면 파산으로 져요.',
+            'Empty your hand first to win. Holding more than 20 cards means bust and you lose.'
+          ),
+          L(
+            '온라인에서는 섞은 순서를 두 쪽이 같이 알아야 해서, 마음먹으면 상대 패를 볼 수 있어요 (친구끼리 즐기는 용).',
+            'Online, both sides must share the shuffle order, so a determined player could peek at your hand (meant for playing with friends).'
+          ),
+        ],
+      };
+    case 'janggi':
+      return {
+        title,
+        items: [
+          L(
+            '처음에 초 → 한 순서로 상차림 (마·상 자리)을 골라요. 그다음 초가 먼저 둬요.',
+            'First Cho, then Han picks a setup (Horse/Elephant positions). Then Cho moves first.'
+          ),
+          jang(
+            'k',
+            L(
+              '궁 (楚·漢): 궁성 안에서 줄을 따라 한 칸 (궁성 대각선 포함).',
+              'General (楚·漢): one step along the lines inside the palace (palace diagonals included).'
+            )
+          ),
+          jang(
+            'a',
+            L(
+              '사 (士): 궁과 같이 궁성 안에서 한 칸.',
+              'Guard (士): one step inside the palace, like the General.'
+            )
+          ),
+          jang(
+            'r',
+            L(
+              '차 (車): 가로·세로로 막힘 없이 몇 칸이든, 궁성 안에서는 대각선 줄로도.',
+              'Chariot (車): any distance straight if unblocked; also along diagonals in the palace.'
+            )
+          ),
+          jang(
+            'c',
+            L(
+              '포 (包): 꼭 하나를 넘어서 움직여요. 포는 넘지도 잡지도 못해요.',
+              'Cannon (包): must jump exactly one piece to move. It cannot jump over or capture a Cannon.'
+            )
+          ),
+          jang(
+            'h',
+            L(
+              '마 (馬): 한 칸 곧게 + 한 칸 대각선. 가는 길 (멱)이 막히면 못 가요.',
+              'Horse (馬): one step straight + one diagonal. Blocked if the path is occupied.'
+            )
+          ),
+          jang(
+            'e',
+            L(
+              '상 (象): 한 칸 곧게 + 두 칸 대각선. 멱 두 곳 중 하나라도 막히면 못 가요.',
+              'Elephant (象): one step straight + two diagonal. Blocked if either point on the path is occupied.'
+            )
+          ),
+          jang(
+            'p',
+            L(
+              '졸·병 (卒·兵): 앞이나 옆으로 한 칸 (뒤로는 못 감), 상대 궁성 안에서는 대각선 앞으로도.',
+              'Soldier (卒·兵): one step forward or sideways (never back); also diagonally forward inside the enemy palace.'
+            )
+          ),
+          L(
+            '장군을 피할 수 없으면 외통으로 져요. 장군이 아닐 때는 한수쉼을 할 수 있어요.',
+            "If you can't escape check, it's checkmate and you lose. When not in check, you may pass."
+          ),
+          L(
+            '두 궁이 사이에 아무것도 없이 마주 보면 (빅장) 비겨요.',
+            'If the two Generals face each other with nothing between (bikjang), it is a draw.'
+          ),
+          L(
+            '같은 판 세 번 · 200수 · 둘 다 잇달아 쉼이면 남은 기물 점수로 가려요 (차 13 · 포 7 · 마 5 · 상 3 · 사 3 · 졸 2, 한은 덤 1.5).',
+            'Threefold repetition, 200 moves or both passing in a row is decided by remaining material (Chariot 13 · Cannon 7 · Horse 5 · Elephant 3 · Guard 3 · Soldier 2; Han gets +1.5).'
+          ),
+        ],
+      };
+  }
+};
+
+export default function Rules({
+  kind,
+  onClose,
+}: {
+  kind: GameId | 'tetris';
+  onClose: () => void;
+}) {
+  const close = useRef<HTMLButtonElement>(null);
+  // 부모가 다시 그려져도 (대전 중) 초점이 튀지 않게 한 번만
+  const done = useRef(onClose);
+  done.current = onClose;
+  useEffect(() => close.current?.focus(), []);
+  useEscape(() => done.current());
+  // 장기 글자는 글꼴을 불러온 뒤 다시 그림
+  const [, setFont] = useState(0);
+  useEffect(() => whenFontReady(() => setFont((n) => n + 1)), []);
+  const t = text(kind);
+  return (
+    <Back onClick={onClose}>
+      <div
+        className="card"
+        role="dialog"
+        aria-modal="true"
+        aria-label={L(`${t.title} 규칙`, `${t.title} rules`)}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header>
+          <h2>{L(`${t.title} 규칙`, `${t.title} rules`)}</h2>
+          <IconButton
+            ref={close}
+            icon="close"
+            label={L('닫기', 'Close')}
+            onClick={onClose}
+          />
+        </header>
+        <ul>
+          {t.items.map((it) =>
+            typeof it === 'string' ? (
+              <li key={it}>{it}</li>
+            ) : (
+              <li key={it.text} className="piece">
+                <span className="icons">
+                  {it.icons().map((src, k) => (
+                    <img key={k} src={src} alt="" />
+                  ))}
+                </span>
+                <span>{it.text}</span>
+              </li>
+            )
+          )}
+        </ul>
+      </div>
+    </Back>
+  );
+}
+
+const Back = styled.div`
+  ${backdrop}
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8em;
+    width: min(30rem, 100%);
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 1.1em 1.2em 1em;
+    ${dialogCard}
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.1em;
+    color: ${C.ice};
+  }
+  li.piece {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    list-style: none;
+    margin-left: -1.1em;
+  }
+  .icons {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    min-width: 4.4em;
+    img {
+      height: 1.9em;
+      width: auto;
+      image-rendering: pixelated;
+    }
+  }
+  ul {
+    margin: 0;
+    padding-left: 1.1em;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45em;
+    font-size: 0.88em;
+    line-height: 1.55;
+    color: ${C.text};
+    @media (min-width: 700px) {
+      font-size: 0.95em;
+    }
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6em;
+    > button {
+      margin: 0;
+    }
+  }
+`;

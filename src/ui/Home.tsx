@@ -1,33 +1,49 @@
 /*
- * 첫 화면: 게임 고르기 (오목·체스·장기) → 컴퓨터와 / 한 화면 2인 / 방 만들기 / 초대받아 들어가기
+ * 첫 화면: 게임 고르기 (오목·오셀로·체스·장기·원카드·배틀십) → 컴퓨터와 / 한 화면 2인 / 방 만들기 / 방 들어가기
  * 저장된 판이 있으면 맨 위에 이어하기 (컴퓨터와), 다시 연결 (온라인)
+ * 온라인 이름·진동은 [설정], 규칙은 아래 [○○ 규칙]
  */
 import styled from 'styled-components';
 import type { Level } from '../games/omokAi';
 import { RULES, type GameId } from '../games/rules';
 import { over, type Session } from '../net/session';
-import { useState } from 'react';
-import { loadAi, loadBuzz, loadOnline, saveBuzz, type AiSave } from './store';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  GAMES,
+  LEVEL_NAME,
+  levelName,
+  PICK_ORDER,
+  gameName,
+  sideName,
+  type PickId,
+} from './games';
+import { useConfirm } from './Confirm';
+import { L } from './i18n';
+import { gameIcon } from './gameIcon';
+import { isFontReady, whenFontReady } from './janggiPixel';
+import Rules from './Rules';
+import Settings from './Settings';
+import {
+  loadAi,
+  loadOnline,
+  loadTetrisBest,
+  type AiSave,
+  type SidePick,
+} from './store';
 import { Button, C, PHONE, panel, pixelBox } from './theme';
-
-const GAMES: GameId[] = ['omok', 'chess', 'janggi'];
 
 export type Resume =
   { t: 'ai'; save: AiSave } | { t: 'online'; session: Session };
 
-export type Pick = 'ai' | 'local' | 'host' | 'guest';
-
-export const LEVELS: { id: Level; name: string }[] = [
-  { id: 'easy', name: '쉬움' },
-  { id: 'normal', name: '보통' },
-  { id: 'hard', name: '어려움' },
-];
+export type Pick = 'ai' | 'local' | 'host' | 'guest' | 'solo';
 
 export default function Home({
   name,
   onName,
   level,
   onLevel,
+  side,
+  onSide,
   kind,
   onKind,
   onPick,
@@ -37,138 +53,315 @@ export default function Home({
   onName: (n: string) => void;
   level: Level;
   onLevel: (l: Level) => void;
-  kind: GameId;
-  onKind: (k: GameId) => void;
+  /** 컴퓨터와 둘 때 내 쪽 */
+  side: SidePick;
+  onSide: (v: SidePick) => void;
+  kind: PickId;
+  onKind: (k: PickId) => void;
   onPick: (p: Pick) => void;
   onResume: (r: Resume) => void;
 }) {
-  const [vibrate, setVibrate] = useState(loadBuzz);
-  const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
-  // 끝나지 않은 저장된 판 (컴퓨터와·온라인)
-  const ai = loadAi();
-  const aiOpen =
-    ai && RULES[ai.kind].winner(ai.game) === null && ai.game.moves.length > 0
+  const [rules, setRules] = useState(false);
+  /** 1대1 게임 (테트리스면 null: 혼자 하기) */
+  const game: GameId | null = kind === 'tetris' ? null : kind;
+  const tetrisBest = useMemo(loadTetrisBest, []);
+  /** 게임 줄: 고른 게임을 가운데로 (처음엔 바로, 그 뒤로는 부드럽게) */
+  const strip = useRef<HTMLElement>(null);
+  const firstScroll = useRef(true);
+  useEffect(() => {
+    const el = strip.current?.querySelector<HTMLElement>(
+      `[data-game="${kind}"]`
+    );
+    el?.scrollIntoView({
+      inline: 'center',
+      block: 'nearest',
+      behavior: firstScroll.current ? 'instant' : 'smooth',
+    });
+    firstScroll.current = false;
+  }, [kind]);
+  /** 이전·다음 게임 (끝에서 돌아감), focus면 그 카드에 초점 (키보드) */
+  const step = (d: number, focus = false) => {
+    const i = PICK_ORDER.indexOf(kind);
+    const next = PICK_ORDER[(i + d + PICK_ORDER.length) % PICK_ORDER.length];
+    onKind(next);
+    if (focus)
+      requestAnimationFrame(() =>
+        strip.current
+          ?.querySelector<HTMLElement>(`[data-game="${next}"]`)
+          ?.focus()
+      );
+  };
+  const [settings, setSettings] = useState(false);
+  // 장기 아이콘 글자는 글꼴을 불러온 뒤 다시 그림
+  const [font, setFont] = useState(isFontReady);
+  useEffect(() => whenFontReady(() => setFont(true)), []);
+  // 끝나지 않은 저장된 판 (컴퓨터와·온라인): 화면을 열 때 한 번만 읽음 (기록을 다시 두어 보니 그릴 때마다 하지 않게)
+  const aiOpen = useMemo(() => {
+    const ai = loadAi();
+    return ai &&
+      RULES[ai.kind].winner(ai.game) === null &&
+      ai.game.moves.length > 0
       ? ai
       : null;
-  const online = loadOnline();
-  const onlineOpen = online && !over(online) ? online : null;
-  const LEVEL_NAME = Object.fromEntries(LEVELS.map((l) => [l.id, l.name]));
+  }, []);
+  const onlineOpen = useMemo(() => {
+    const online = loadOnline();
+    return online && !over(online) ? online : null;
+  }, []);
+  // 새로 시작하면 이어하던 판 (같은 방식)은 사라지므로 한 번 물음
+  const [dialog, ask] = useConfirm();
+  const start = async (p: Pick) => {
+    const lost =
+      p === 'ai'
+        ? aiOpen?.kind
+        : p === 'host' || p === 'guest'
+          ? onlineOpen?.kind
+          : null;
+    if (
+      lost &&
+      !(await ask(
+        L(
+          `이어하던 ${gameName(lost)} 판은 사라져요. 새로 시작할까요?`,
+          `Your unfinished ${gameName(lost)} game will be lost. Start a new one?`
+        ),
+        L('새로 시작', 'Start new')
+      ))
+    )
+      return;
+    onPick(p);
+  };
   return (
     <Wrap>
       <header>
         <h1>ICE BOARD</h1>
+        <div className="tools">
+          <Button onClick={() => setRules(true)}>{L('규칙', 'Rules')}</Button>
+          <Button onClick={() => setSettings(true)}>
+            {L('설정', 'Settings')}
+          </Button>
+        </div>
       </header>
 
       {(aiOpen || onlineOpen) && (
-        <section className="resume" aria-label="이어하기">
+        <section className="resume" aria-label={L('이어하기', 'Continue')}>
           {aiOpen && (
             <Button
               $tone="ice"
               onClick={() => onResume({ t: 'ai', save: aiOpen })}
             >
-              이어하기 · {RULES[aiOpen.kind].name} 컴퓨터{' '}
-              {LEVEL_NAME[aiOpen.level]} ({aiOpen.game.moves.length}수)
+              {L('이어하기', 'Continue')} · {gameName(aiOpen.kind)} (
+              {L('컴퓨터', 'CPU')} {levelName(aiOpen.level)})
             </Button>
           )}
           {onlineOpen && onlineOpen.kind && (
             <Button
               onClick={() => onResume({ t: 'online', session: onlineOpen })}
             >
-              다시 연결 · {RULES[onlineOpen.kind].name} 온라인
-              {onlineOpen.peerName ? ` (${onlineOpen.peerName})` : ''} (
-              {onlineOpen.game?.moves.length ?? 0}수)
+              {L('다시 연결', 'Reconnect')} · {gameName(onlineOpen.kind)}{' '}
+              {L('온라인', 'online')}
+              {onlineOpen.peerName ? ` (${onlineOpen.peerName})` : ''}
             </Button>
           )}
         </section>
       )}
 
-      <section className="games" role="radiogroup" aria-label="게임">
-        {GAMES.map((g) => (
-          <button
-            key={g}
-            className="game"
-            role="radio"
-            aria-checked={g === kind}
-            data-on={g === kind}
-            onClick={() => onKind(g)}
-          >
-            <b>{RULES[g].name}</b>
-          </button>
+      <h2 className="label">{L('게임', 'Game')}</h2>
+      {/* 게임 고르기: 한 줄 캐러셀 (좌우로 밀기·화살표·키보드 ←→), 고른 게임은 가운데로 */}
+      <div className="carousel">
+        <button
+          className="nav"
+          aria-label={L('이전 게임', 'Previous game')}
+          onClick={() => step(-1)}
+        >
+          ‹
+        </button>
+        <section
+          className="games"
+          ref={strip}
+          role="radiogroup"
+          aria-label={L('게임', 'Game')}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+              e.preventDefault();
+              step(e.key === 'ArrowLeft' ? -1 : 1, true);
+            }
+          }}
+        >
+          {PICK_ORDER.map((g) => (
+            <button
+              key={g}
+              className="game"
+              role="radio"
+              aria-checked={g === kind}
+              tabIndex={g === kind ? 0 : -1}
+              data-on={g === kind}
+              data-game={g}
+              onClick={() => onKind(g)}
+            >
+              <img src={gameIcon(g, font)} alt="" />
+              <b>{gameName(g)}</b>
+            </button>
+          ))}
+        </section>
+        <button
+          className="nav"
+          aria-label={L('다음 게임', 'Next game')}
+          onClick={() => step(1)}
+        >
+          ›
+        </button>
+      </div>
+      <div className="pager" aria-hidden="true">
+        {PICK_ORDER.map((g) => (
+          <i key={g} data-on={g === kind} />
         ))}
-      </section>
+      </div>
 
-      <section className="modes">
-        <div className="ai">
-          <Button $tone="ice" onClick={() => onPick('ai')}>
-            컴퓨터와
-          </Button>
-          <div className="levels" role="radiogroup" aria-label="컴퓨터 난이도">
-            {LEVELS.map((l) => (
-              <button
-                key={l.id}
-                role="radio"
-                aria-checked={level === l.id}
-                data-on={level === l.id}
-                onClick={() => onLevel(l.id)}
-              >
-                {l.name}
-              </button>
-            ))}
-          </div>
-        </div>
-        <Button onClick={() => onPick('local')}>한 화면에서 둘이</Button>
-        <div className="online">
-          <Button onClick={() => onPick('host')}>방 만들기</Button>
-          <Button onClick={() => onPick('guest')}>초대받아 들어가기</Button>
-        </div>
-        <label className="name">
-          <span>온라인 이름</span>
-          <input
-            value={name}
-            maxLength={16}
-            placeholder="이름"
-            onChange={(e) => onName(e.target.value)}
-          />
-        </label>
-        {canVibrate && (
-          <button
-            className="toggle"
-            role="switch"
-            aria-checked={vibrate}
-            onClick={() => {
-              saveBuzz(!vibrate);
-              setVibrate(!vibrate);
-            }}
+      {game ? (
+        <>
+          <h2 className="label">{L('누구와 둘까요', 'Who to play with')}</h2>
+          <section
+            className="modes"
+            aria-label={L(`${gameName(game)} 시작`, `Start ${gameName(game)}`)}
           >
-            진동 {vibrate ? '켜짐' : '꺼짐'}
-          </button>
-        )}
-      </section>
+            <div className="cpu">
+              <Button $tone="ice" onClick={() => start('ai')}>
+                {L('컴퓨터와 하기', 'Play vs computer')}
+              </Button>
+              <Chips
+                label={L('난이도', 'Level')}
+                value={level}
+                options={(Object.keys(LEVEL_NAME) as Level[]).map((l) => [
+                  l,
+                  levelName(l),
+                ])}
+                onPick={onLevel}
+              />
+              <Chips
+                label={L('내 쪽', 'My side')}
+                value={side}
+                options={[
+                  // 쪽 이름이 이미 선공·후공이면 그대로, 야구는 누가 먼저 던지고 치는지, 그 밖은 '흑 (선공)'처럼
+                  [
+                    0,
+                    game === 'baseball'
+                      ? L('홈 (먼저 던짐)', 'Home (pitch first)')
+                      : RULES[game].sides[0] === '선공'
+                        ? sideName(game, 0)
+                        : L(
+                            `${sideName(game, 0)} (선공)`,
+                            `${sideName(game, 0)} (1st)`
+                          ),
+                  ],
+                  [
+                    1,
+                    game === 'baseball'
+                      ? L('원정 (먼저 침)', 'Away (bat first)')
+                      : sideName(game, 1),
+                  ],
+                  ['random', L('무작위', 'Random')],
+                ]}
+                onPick={onSide}
+              />
+            </div>
+            {/* 패·배치를 숨겨야 하는 게임 (원카드·배틀십)은 한 화면 둘이가 맞지 않음: 자리는 두고 못 누르게 */}
+            <Button
+              disabled={!GAMES[game].hotSeat}
+              onClick={() => onPick('local')}
+            >
+              {L('한 화면에서 둘이', '2 players, one screen')}
+              {!GAMES[game].hotSeat && (
+                <small>{L('(온라인에서만)', '(online only)')}</small>
+              )}
+            </Button>
+            <div className="online">
+              <Button onClick={() => start('host')}>
+                {L('온라인 방 만들기', 'Create online room')}
+              </Button>
+              <Button onClick={() => start('guest')}>
+                {L('방 들어가기', 'Join room')}
+              </Button>
+            </div>
+          </section>
+        </>
+      ) : (
+        <>
+          <h2 className="label">{L('혼자 하기', 'Solo')}</h2>
+          <section
+            className="modes solo"
+            aria-label={L('테트리스 시작', 'Start Tetris')}
+          >
+            <Button $tone="ice" onClick={() => onPick('solo')}>
+              {L('테트리스 시작', 'Start Tetris')}
+            </Button>
+            <p className="best">
+              {L('최고 점수', 'Best score')}{' '}
+              <b>{tetrisBest.toLocaleString()}</b>
+            </p>
+          </section>
+        </>
+      )}
 
       <footer>v{__APP_VERSION__}</footer>
+      {rules && <Rules kind={kind} onClose={() => setRules(false)} />}
+      {settings && (
+        <Settings
+          name={name}
+          onName={onName}
+          onClose={() => setSettings(false)}
+        />
+      )}
+      {dialog}
     </Wrap>
+  );
+}
+
+/** 고르는 칩 한 줄 (고른 것은 테두리로: 시작 단추처럼 칠해 보이지 않게) */
+function Chips<T extends string | number>({
+  label,
+  value,
+  options,
+  onPick,
+}: {
+  label: string;
+  value: T;
+  options: [T, string][];
+  onPick: (v: T) => void;
+}) {
+  return (
+    <div className="chips" role="radiogroup" aria-label={label}>
+      <span>{label}</span>
+      {options.map(([v, name]) => (
+        <button
+          key={String(v)}
+          role="radio"
+          aria-checked={value === v}
+          data-on={value === v}
+          onClick={() => onPick(v)}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
   );
 }
 
 const Wrap = styled.main`
   display: flex;
   flex-direction: column;
-  gap: 1.6em;
+  justify-content: center;
+  gap: 0.9em;
   width: min(34rem, 100%);
-  min-height: 100%;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: 12vh 1.2em 2em;
+  padding: max(1.4em, env(safe-area-inset-top)) 1.2em 1.4em;
 
   header {
     display: flex;
-    flex-direction: column;
-    gap: 0.5em;
-    small {
-      font-size: 0.7em;
-      font-weight: 650;
-      letter-spacing: 0.3em;
-      color: ${C.accent};
-    }
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.6em;
+    margin-bottom: 0.4em;
     h1 {
       margin: 0;
       font-size: 3.2em;
@@ -180,11 +373,17 @@ const Wrap = styled.main`
         0 3px 0 ${C.iceDeep},
         0 6px 0 #2f6591;
     }
-    p {
-      margin: 0;
-      line-height: 1.6;
-      color: ${C.sub};
+    .tools {
+      display: flex;
+      gap: 0.3em;
+      font-size: 0.85em;
     }
+  }
+  .label {
+    margin: 0.4em 0 -0.3em;
+    font-size: 0.8em;
+    font-weight: normal;
+    color: ${C.sub};
   }
 
   .resume {
@@ -192,40 +391,99 @@ const Wrap = styled.main`
     flex-direction: column;
     gap: 0.4em;
     > button {
-      min-height: 3em;
+      min-height: 2.8em;
+    }
+  }
+  /* 한 줄 캐러셀: 옆으로 밀어 보고 (칸마다 멈춤), 양옆 화살표 */
+  .carousel {
+    display: flex;
+    align-items: stretch;
+    gap: 0.35em;
+  }
+  .nav {
+    flex: none;
+    width: 1.6em;
+    padding: 0;
+    border: 0;
+    font: inherit;
+    font-size: 1.2em;
+    cursor: pointer;
+    color: ${C.sub};
+    background: ${C.panelDeep};
+    ${pixelBox(C.line)}
+    &:hover {
+      color: ${C.ice};
+      ${pixelBox(C.accent)}
     }
   }
   .games {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    flex: 1;
+    display: flex;
     gap: 0.5em;
+    min-width: 0;
+    padding: 4px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  .pager {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+    margin-top: -0.2em;
+    i {
+      width: 6px;
+      height: 6px;
+      background: ${C.line};
+    }
+    i[data-on='true'] {
+      background: ${C.ice};
+    }
   }
   .game {
-    border: 0;
-    text-align: left;
-    cursor: pointer;
-    color: ${C.text};
+    flex: 0 0 7.2rem;
+    scroll-snap-align: center;
     display: flex;
     flex-direction: column;
-    gap: 0.25em;
-    padding: 0.8em;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.7em 0.2em 0.6em;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    color: ${C.sub};
     ${panel}
+    img {
+      width: 80px;
+      height: 60px;
+      image-rendering: pixelated;
+      opacity: 0.75;
+    }
     b {
-      font-size: 1.05em;
+      font-size: 0.95em;
+      font-weight: normal;
     }
-    small {
-      font-size: 0.72em;
-      line-height: 1.4;
-      color: ${C.sub};
-    }
-  }
-  .game[data-ready='false'] {
-    opacity: 0.4;
   }
   .game[data-on='true'] {
+    color: ${C.text};
     ${pixelBox(C.accent)}
+    img {
+      opacity: 1;
+    }
   }
 
+  .solo .best {
+    margin: 0;
+    text-align: center;
+    color: ${C.sub};
+    b {
+      color: ${C.ice};
+      font-weight: 400;
+    }
+  }
   .modes {
     display: flex;
     flex-direction: column;
@@ -233,81 +491,72 @@ const Wrap = styled.main`
     > button {
       min-height: 3em;
     }
+    small {
+      font-size: 0.8em;
+    }
   }
-  .ai {
-    display: grid;
-    grid-template-columns: 1fr auto;
+  /* 컴퓨터와: 시작 단추 + 난이도·내 쪽을 한 상자에 */
+  .cpu {
+    display: flex;
+    flex-direction: column;
     gap: 0.5em;
+    padding: 0.6em 0.6em 0.4em;
+    ${panel}
     > button {
       min-height: 3em;
     }
   }
-  .levels {
+  .chips {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
-    margin: 2px 2px 6px;
+    > span {
+      min-width: 3.4em;
+      font-size: 0.8em;
+      color: ${C.sub};
+    }
     button {
-      min-width: 3.6em;
-      padding: 0 0.7em;
+      min-height: 44px;
+      padding: 0 0.9em;
       border: 0;
+      font: inherit;
+      font-size: 0.9em;
       cursor: pointer;
       color: ${C.sub};
       background: ${C.panelDeep};
       ${pixelBox(C.line)}
     }
+    /* 고른 것: 테두리·글자만 밝게 (시작 단추처럼 칠하지 않음) */
     button[data-on='true'] {
-      color: ${C.ink};
-      background: ${C.accent};
-      ${pixelBox('#ffffff')}
+      color: ${C.ice};
+      ${pixelBox(C.accent)}
     }
   }
   .online {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.5em;
-  }
-  .name {
-    display: flex;
-    align-items: center;
-    gap: 0.7em;
-    margin-top: 0.4em;
-    font-size: 0.85em;
-    color: ${C.sub};
-    input {
-      flex: 1;
-      min-width: 0;
-      padding: 0.55em 0.7em;
-      border: 0;
-      color: ${C.text};
-      background: ${C.panelDeep};
-      ${pixelBox(C.line)}
-    }
-  }
-
-  .toggle {
-    align-self: flex-start;
-    padding: 0.2em 0;
-    border: 0;
-    font: inherit;
-    font-size: 0.85em;
-    color: ${C.sub};
-    background: none;
-    cursor: pointer;
-    &[aria-checked='false'] {
-      color: ${C.faint};
+    > button {
+      min-height: 3em;
     }
   }
 
   footer {
-    margin-top: auto;
+    margin-top: 0.6em;
+    text-align: right;
     font-size: 0.75em;
     color: ${C.faint};
   }
 
   ${PHONE} {
-    padding-top: 8vh;
-    .games {
-      grid-template-columns: repeat(3, 1fr);
+    justify-content: flex-start;
+    header h1 {
+      font-size: 2.4em;
+    }
+    .game img {
+      width: 60px;
+      height: 45px;
     }
   }
 `;

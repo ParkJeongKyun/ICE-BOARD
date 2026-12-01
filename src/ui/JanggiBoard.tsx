@@ -1,21 +1,19 @@
 /*
  * 도트 장기판 (캔버스): 오목판처럼 교차점에 두고, 체스판처럼 고른 알의 갈 곳을 보여 줌
  * - 기울여 보기는 3D 원근, 위에서 보기는 평면 (오목·체스와 같은 틀)
- * - 내 알을 누르면 갈 곳에 점 (잡는 곳은 네 귀 표시), 그곳을 누르면 둠
+ * - 내 알을 누르면 갈 곳에 점 (잡는 곳은 네 귀 표시), 그곳을 누르면 둠, 끌어다 놓아도 둠 (손가락이면 알을 손가락 위로 띄움)
  * - 상차림: 판 위 창에서 넷 중 고름 (단추에 올리면 판에 미리 보임), 상대 차례면 기다림
- * - 한수쉼: 판 아래 단추 (장군이 아닐 때만)
+ * - 한수쉼: 대전 화면 아래 단추 (games.tsx의 extra, 장군이 아닐 때만)
  * - 연출: 잡히면 얼어 부서짐, 장군이면 서리 고리, 외통이면 궁이 얼어붙고 눈, 빅장도 글로
  * - flip: 한이 아래 (내가 한일 때)
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import {
   COLS,
-  PASS,
   ROWS,
   SETUP,
   SETUPS,
-  canPass,
   colOf,
   from,
   inCheck,
@@ -29,6 +27,7 @@ import {
   type Janggi,
   type Piece,
   type Side,
+  SETUP_KINDS,
 } from '../games/janggi';
 import { useBanner } from './Banner';
 import { drawFx, iced, type Fx } from './iceFx';
@@ -36,10 +35,12 @@ import {
   drawJanggiAt,
   janggiBoardSprite,
   janggiLayout,
+  janggiIcon,
   janggiLines,
   jPoint,
   whenFontReady,
 } from './janggiPixel';
+import { L } from './i18n';
 import { PAL, drawCursorAt } from './pixel';
 import {
   BoardWrap,
@@ -47,6 +48,7 @@ import {
   eventFx,
   pickDrawn,
   useFitScale,
+  usePieceDrag,
   type Drawn,
 } from './boardKit';
 import { Button, C, pixelBox } from './theme';
@@ -265,7 +267,10 @@ export default function JanggiBoard({
 
   const [banner, say, hush] = useBanner();
   const prev = useRef({ b: game.b, n: game.moves.length });
-  useEffect(() => {
+  /** 방금 둔 수가 끌어 놓은 것인지 */
+  const dropped = useRef(false);
+  // 그리기 전에 (옮겨 간 기물이 한 번 먼저 보였다가 미끄러지지 않게)
+  useLayoutEffect(() => {
     setSel(null);
     setPreview(null);
     const was = prev.current;
@@ -273,24 +278,28 @@ export default function JanggiBoard({
     // 새 수가 놓였을 때만 (무르기·새 판·처음 그릴 때·상차림은 아님): 미끄러지기, 잡힘, 장군, 외통, 빅장
     const last = game.moves.at(-1);
     if (game.moves.length !== was.n + 1) {
+      dropped.current = false;
       live.current.events = [];
       live.current.clearFx = true;
       hush();
       return;
     }
     if (last === undefined || last >= SETUP) return;
-    live.current.slideAt = performance.now();
+    // 끌어 놓은 수는 미끄러지지 않음 (이미 손으로 옮겨 놓음)
+    live.current.slideAt = dropped.current ? 0 : performance.now();
+    dropped.current = false;
     const cap = was.b[to(last)];
     if (cap)
       live.current.events.push({ t: 'capture', sq: to(last), piece: cap });
     const king = kingSq(game, game.turn);
     if (game.reason === '외통') {
       live.current.events.push({ t: 'mate', sq: king });
-      say('외통!', true);
-    } else if (game.reason === '빅장') say('빅장!', true);
+      say(L('외통!', 'Checkmate!'), true);
+    } else if (game.reason === '빅장')
+      say(L('빅장!', 'Facing generals!'), true);
     else if (!game.result && inCheck(game)) {
       live.current.events.push({ t: 'check', sq: king });
-      say('장군!');
+      say(L('장군!', 'Check!'));
     }
   }, [game, say, hush]);
   useEffect(() => {
@@ -341,8 +350,11 @@ export default function JanggiBoard({
         if (k >= 0)
           mark(k, `rgba(255, 90, 110, ${0.45 + 0.2 * Math.sin(t * 6)})`, 0.55);
       }
-      if (hover !== null && hover !== sel)
+      const dr = drag.current;
+      if (hover !== null && hover !== sel && !dr)
         mark(hover, 'rgba(255, 255, 255, 0.25)', 0.38);
+      if (dr?.over != null && targets.some((m) => to(m) === dr.over))
+        mark(dr.over, 'rgba(255, 226, 122, 0.7)', 0.55);
       // 갈 곳: 빈 곳은 점, 잡는 곳은 네 귀
       for (const m of targets) {
         const sq = to(m);
@@ -387,7 +399,7 @@ export default function JanggiBoard({
       }[] = [];
       for (let sq = 0; sq < board.length; sq++) {
         const x = board[sq];
-        if (!x) continue;
+        if (!x || dr?.sq === sq) continue;
         let p = atSq(sq);
         let lift = 0;
         if (slide !== null && sq === to(slide)) {
@@ -439,6 +451,13 @@ export default function JanggiBoard({
         if (!faint) boxes.push({ sq: p.sq, ...d });
       }
       drawn.current = boxes;
+      // 끄는 알: 맨 위에, 발밑 (교차점) 자리에 (놓일 곳은 이 자리에서 가장 가까운 교차점)
+      const held = dr && game.b[dr.sq];
+      if (dr && held) {
+        const a = atSq(dr.sq);
+        const k = a.k * 1.15;
+        drawJanggiAt(g, held, dr.fx, dr.fy, k, a.q, 0, 'piece', false);
+      }
 
       // 얼음 연출
       for (const e of live.current.events.splice(0)) {
@@ -487,14 +506,65 @@ export default function JanggiBoard({
     else setSel(null);
   };
 
+  const pickAt = (x: number, y: number) => {
+    const h = P.hit(x, y);
+    return aim(pickDrawn(drawn.current, x, y), h ? square(h.row, h.col) : null);
+  };
   const pick = (e: React.PointerEvent | React.MouseEvent) => {
     const r = canvas.current!.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * P.w;
-    const y = ((e.clientY - r.top) / r.height) * P.h;
-    const d = pickDrawn(drawn.current, x, y);
-    if (d !== null) return d;
-    const h = P.hit(x, y);
-    return h ? square(h.row, h.col) : null;
+    return pickAt(
+      ((e.clientX - r.left) / r.width) * P.w,
+      ((e.clientY - r.top) / r.height) * P.h
+    );
+  };
+  const { drag, handlers } = usePieceDrag(canvas, P, {
+    game,
+    base: (sq) => {
+      const v = view(sq);
+      return P.at(v.row, v.col);
+    },
+    lift: (sq) => {
+      const v = view(sq);
+      return 22 * P.at(v.row, v.col).k * 1.15;
+    },
+    target: (x, y) => {
+      const h = P.hit(x, y);
+      return h ? square(h.row, h.col) : null;
+    },
+    pick: pickAt,
+    sel,
+    canGrab: (sq) => {
+      const x = game.b[sq];
+      return (
+        playable &&
+        !setup &&
+        !!x &&
+        sideOf(x) === me &&
+        game.turn === me &&
+        moves.some((m) => from(m) === sq)
+      );
+    },
+    grab: setSel,
+    press,
+    drop: (sq) => {
+      if (sq === null || !targets.some((m) => to(m) === sq)) return false;
+      dropped.current = true;
+      press(sq);
+      return true;
+    },
+  });
+  /**
+   * 누른 곳: 그린 알 (top)과 판 위 가장 가까운 자리 (under)
+   * 알은 크고 두꺼워 뒤 자리를 가리므로, 알을 고른 뒤에는 둘 중 갈 수 있는 곳을 먼저 (못 둔다고 느끼지 않게)
+   */
+  const aim = (top: number | null, under: number | null) => {
+    if (sel !== null) {
+      const ok = (s: number | null) =>
+        s !== null && targets.some((m) => to(m) === s);
+      if (ok(top)) return top;
+      if (ok(under)) return under;
+    }
+    return top ?? under;
   };
 
   const key = (e: React.KeyboardEvent) => {
@@ -512,11 +582,13 @@ export default function JanggiBoard({
       setCursor(square(row, col));
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
+      // 커서가 아직 없으면 (눌러서 초점이 온 경우) 먼저 커서를 보여 줌
+      if (cursor === null) return setCursor(square(8, 4));
       press(cursor);
     } else if (e.key === 'Escape') setSel(null);
   };
 
-  const turnName = game.turn === 'c' ? '초' : '한';
+  const turnName = game.turn === 'c' ? L('초', 'Cho') : L('한', 'Han');
   const myTurn = playable && game.turn === me;
   return (
     <BoardWrap ref={wrap}>
@@ -528,23 +600,38 @@ export default function JanggiBoard({
           width: P.w * scale,
           height: P.h * scale,
           cursor: playable ? 'pointer' : 'default',
+          // 둘 수 있을 때는 판 위에서 끌어도 화면이 밀리지 않게
+          touchAction: playable ? 'none' : undefined,
         }}
         tabIndex={0}
         role="grid"
-        aria-label={`장기판, ${game.result ? '판이 끝남' : `${turnName} 차례`}. 화살표로 자리를 옮기고 Enter로 고르고 둬요`}
+        aria-label={L(
+          `장기판, ${game.result ? '판이 끝남' : `${turnName} 차례`}. 화살표로 자리를 옮기고 Enter로 고르고 둬요`,
+          `Janggi board, ${game.result ? 'game over' : `${turnName} to move`}. Arrow keys to move, Enter to select and place`
+        )}
         onKeyDown={key}
-        onFocus={() => cursor === null && setCursor(square(8, 4))}
+        // 키보드로 왔을 때만 커서 (누르거나 만져서 생긴 초점이면 커서·흐린 돌이 가운데 박히지 않게)
+        onFocus={(e) =>
+          cursor === null &&
+          e.currentTarget.matches(':focus-visible') &&
+          setCursor(square(8, 4))
+        }
         onBlur={() => setCursor(null)}
-        onPointerMove={(e) => e.pointerType === 'mouse' && setHover(pick(e))}
+        {...handlers}
+        onPointerMove={(e) => {
+          handlers.onPointerMove(e);
+          if (e.pointerType === 'mouse') setHover(pick(e));
+        }}
         onPointerLeave={() => setHover(null)}
-        onClick={(e) => press(pick(e))}
       />
       {banner}
       {setup && !game.result && (
-        <Setup role="dialog" aria-label="상차림">
+        <Setup role="dialog" aria-label={L('상차림', 'Setup')}>
           {myTurn ? (
             <>
-              <h3>상차림 ({turnName})</h3>
+              <h3>
+                {L('상차림', 'Setup')} ({turnName})
+              </h3>
               <div className="list">
                 {SETUPS.map((name, k) => (
                   <Button
@@ -554,27 +641,52 @@ export default function JanggiBoard({
                     onFocus={() => setPreview(k)}
                     onBlur={() => setPreview(null)}
                     onClick={() => onMove(SETUP + k)}
+                    aria-label={L(name, SETUP_EN[k])}
                   >
-                    {name}
+                    {/* 실제 말 그림으로 미리 보기: 바깥 마·상 넷 (가운데 틈은 사·궁 자리) */}
+                    <span className="pieces" aria-hidden="true">
+                      {SETUP_KINDS[k].map((kind, j) => (
+                        <img
+                          key={j}
+                          data-gap={j === 2}
+                          src={janggiIcon(
+                            (game.turn === 'c'
+                              ? kind.toUpperCase()
+                              : kind) as Piece
+                          )}
+                          alt=""
+                        />
+                      ))}
+                    </span>
+                    <small>{L(name, SETUP_EN[k])}</small>
                   </Button>
                 ))}
               </div>
-              <p>내 쪽에서 보아 왼쪽부터</p>
+              <p>
+                {L('내 쪽에서 보아 왼쪽부터', 'Left to right from your side')}
+              </p>
             </>
           ) : (
-            <h3>{turnName}이 상차림을 고르는 중…</h3>
+            <h3>
+              {L(
+                `${turnName}이 상차림을 고르는 중…`,
+                `${turnName} is choosing a setup…`
+              )}
+            </h3>
           )}
         </Setup>
-      )}
-      {myTurn && !setup && canPass(game) && (
-        // 판 오른쪽 아래 귀 (판 앞면·고드름 자리에 걸침)
-        <Pass style={{ right: `calc(50% - ${(P.w * scale) / 2}px)` }}>
-          <Button onClick={() => onMove(PASS)}>한수쉼</Button>
-        </Pass>
       )}
     </BoardWrap>
   );
 }
+
+/** 상차림 이름 (영어): SETUPS 차례대로 */
+const SETUP_EN = [
+  'Ma-Sang-Ma-Sang',
+  'Sang-Ma-Sang-Ma',
+  'Ma-Sang-Sang-Ma',
+  'Sang-Ma-Ma-Sang',
+];
 
 const Setup = styled.div`
   position: absolute;
@@ -599,18 +711,32 @@ const Setup = styled.div`
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.4em;
+    > button {
+      flex-direction: column;
+      gap: 0.25em;
+      min-height: auto;
+      padding: 0.45em 0.6em;
+    }
+    small {
+      font-size: 0.75em;
+      color: ${C.sub};
+    }
+  }
+  .pieces {
+    display: flex;
+    gap: 2px;
+    img {
+      width: 24px;
+      height: auto;
+      image-rendering: pixelated;
+    }
+    img[data-gap='true'] {
+      margin-left: 8px;
+    }
   }
   p {
     margin: 0;
     font-size: 0.75em;
     color: ${C.faint};
   }
-`;
-
-const Pass = styled.div`
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  z-index: 5;
-  font-size: 0.85em;
 `;

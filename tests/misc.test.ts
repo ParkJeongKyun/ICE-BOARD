@@ -148,3 +148,18 @@ describe('화면 좌표 (누른 자리 ↔ 칸)', () => {
     expect(cellOf(a1, true)).toEqual({ row: 0, col: 7 });
   });
 });
+
+describe('한국어 조사', () => {
+  it('받침에 맞춰 이/가 · 으로/로, 한글이 아니면 둘 다', async () => {
+    const { josa } = await import('../src/ui/i18n');
+    expect(josa('상대', '이가')).toBe('상대가');
+    expect(josa('방장', '이가')).toBe('방장이');
+    expect(josa('오셀로', '으로')).toBe('오셀로로');
+    expect(josa('장기', '으로')).toBe('장기로');
+    expect(josa('원카드', '으로')).toBe('원카드로');
+    expect(josa('배틀십', '으로')).toBe('배틀십으로');
+    expect(josa('체스', '으로')).toBe('체스로');
+    expect(josa('오목', '으로')).toBe('오목으로');
+    expect(josa('Kim', '이가')).toBe('Kim이(가)');
+  });
+});

@@ -77,8 +77,25 @@ const ASCII = /^[\x21-\x7e]{1,255}$/;
 const UUID =
   /^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})\.local$/i;
 
-/** SDP에서 필요한 것만 (담을 수 없으면 null) */
-export function pick(sdp: string): Packed | null {
+/** 같은 와이파이 안 IPv4 주소인지 (10.x, 172.16~31.x, 192.168.x) */
+export function isLanIp(s: string) {
+  const m = s.trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  const n = m.slice(1).map(Number);
+  if (n.some((x) => x > 255)) return false;
+  return (
+    n[0] === 10 ||
+    (n[0] === 172 && n[1] >= 16 && n[1] <= 31) ||
+    (n[0] === 192 && n[1] === 168)
+  );
+}
+
+/**
+ * SDP에서 필요한 것만 (담을 수 없으면 null)
+ * lan: 사람이 넣은 이 기기 IP (같은 와이파이에서 mDNS 이름 찾기가 막혔을 때): mDNS 후보와 같은 포트로 그 IP 후보를 더함
+ * (브라우저는 내부 주소를 이름으로 숨기지만 포트는 진짜라, IP만 알면 상대가 바로 닿음)
+ */
+export function pick(sdp: string, lan?: string): Packed | null {
   const get = (k: string) =>
     sdp.match(new RegExp(`^a=${k}:(.+)$`, 'm'))?.[1]?.trim();
   const ufrag = get('ice-ufrag');
@@ -129,9 +146,20 @@ export function pick(sdp: string): Packed | null {
     return seen.has(k) ? false : (seen.add(k), true);
   });
   if (!uniq.length) return null;
-  // 외부 주소부터 (후보가 많은 컴퓨터에서 잘려 나가지 않게)
+  const manual: Cand[] =
+    lan && isLanIp(lan)
+      ? uniq
+          .filter((c) => c.t === 2)
+          .map((c) => ({
+            t: 0,
+            addr: lan.trim().split('.').map(Number),
+            port: c.port,
+          }))
+      : [];
+  // 외부 주소 → 넣은 IP → 나머지 (후보가 많은 컴퓨터에서 잘려 나가지 않게)
   const ordered = [
     ...uniq.filter((c) => isPublic(c.t)),
+    ...manual,
     ...uniq.filter((c) => !isPublic(c.t)),
   ];
   return { setup, ufrag, pwd, fp, cands: ordered.slice(0, MAX_CANDS) };
@@ -250,8 +278,12 @@ export function candidateKinds(sdp: string) {
 /* ---------- 코드 ---------- */
 
 /** 연결 정보 → 접속 코드 */
-export async function encode(kind: CodeKind, sdp: string): Promise<string> {
-  const p = pick(sdp);
+export async function encode(
+  kind: CodeKind,
+  sdp: string,
+  lan?: string
+): Promise<string> {
+  const p = pick(sdp, lan);
   if (p) return HEAD[kind] + toB64Url(toBytes(p));
   const packed = await pipe(
     new TextEncoder().encode(sdp),

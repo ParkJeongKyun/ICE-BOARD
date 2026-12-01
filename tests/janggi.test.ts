@@ -357,7 +357,7 @@ describe('무작위 판 교차 확인', () => {
       expect(again.result).toBe(g.result);
     }
     expect(ended).toBeGreaterThan(50);
-  });
+  }, 30000); // 무작위 판 여러 개: 다른 시험과 함께 돌 때 기본 5초를 넘을 수 있음
   it('기물 종류·쪽 도우미', () => {
     expect(sideOf('K')).toBe('c');
     expect(sideOf('p')).toBe('h');

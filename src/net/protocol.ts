@@ -5,7 +5,7 @@
  */
 import { isGameId, type GameId } from '../games/rules';
 
-export const PROTOCOL = 5;
+export const PROTOCOL = 7;
 
 export type Msg =
   /** 연결되자마자 서로 인사 (같은 판본인지 확인) */
@@ -25,12 +25,23 @@ export type Msg =
       /** 기권한 쪽 (방장·상대) */
       resigned: 'host' | 'guest' | null;
       /** 기다리는 요청 (누가 청했는지: 방장·상대) */
-      ask: { what: 'undo' | 'rematch'; by: 'host' | 'guest' } | null;
+      ask: {
+        what: 'undo' | 'rematch';
+        by: 'host' | 'guest';
+        game?: GameId;
+      } | null;
       e: number;
     }
   /** 무르기·새 판 요청과 답 */
-  /** r: 몇 번째 판, n: 청할 때 둔 수 (그사이 판이 바뀌었으면 무시) */
-  | { t: 'ask'; what: 'undo' | 'rematch'; r: number; n: number; e: number }
+  /** r: 몇 번째 판, n: 청할 때 둔 수 (그사이 판이 바뀌었으면 무시), game: 새 판을 다른 게임으로 (같은 방에서 게임 바꾸기) */
+  | {
+      t: 'ask';
+      what: 'undo' | 'rematch';
+      r: number;
+      n: number;
+      e: number;
+      game?: GameId;
+    }
   | {
       t: 'answer';
       what: 'undo' | 'rematch';
@@ -40,17 +51,8 @@ export type Msg =
       e: number;
     }
   | { t: 'resign'; r: number; e: number }
-  /** 짧은 감정 표현 (정해진 것만) */
-  | { t: 'emote'; id: Emote };
-
-export const EMOTES = [
-  '좋은 수!',
-  '흠…',
-  '잘 부탁해요',
-  '한 판 더?',
-  'GG',
-] as const;
-export type Emote = (typeof EMOTES)[number];
+  /** 채팅 한 줄 (CHAT_MAX자까지) */
+  | { t: 'chat'; text: string };
 
 const isWhat = (x: unknown): x is 'undo' | 'rematch' =>
   x === 'undo' || x === 'rematch';
@@ -58,13 +60,24 @@ const isRole = (x: unknown): x is 'host' | 'guest' =>
   x === 'host' || x === 'guest';
 const isInt = (x: unknown, lo: number, hi: number): x is number =>
   typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi;
-/** 수 번호의 상한 (오목 칸 번호, 체스 출발|도착|승진) — 둘 수 있는지는 게임 규칙이 따로 확인 */
-const MAX_MOVE = 1 << 15;
-/** 한 판 수 기록의 상한 */
-const MAX_MOVES = 2000;
+/** 게임 바꾸기 (없어도 됨): 있으면 아는 게임이어야 */
+const okGame = (x: unknown) => x === undefined || isGameId(x);
+const gameOf = (x: unknown) => (isGameId(x) ? { game: x } : {});
+/** 수 하나의 최대 값 (모든 게임의 수 번호가 이 안이어야 함: 규칙 적합성 시험에서 확인) */
+export const MAX_MOVE = 1 << 15;
+/** 판 하나의 최대 수 */
+export const MAX_MOVES = 2000;
 
 /** 한 메시지 글자 수 상한 (상대가 아주 큰 글을 보내 화면이 멈추지 않게) */
 export const MAX_TEXT = 64 * 1024;
+/** 채팅 한 줄 최대 길이 */
+export const CHAT_MAX = 120;
+/** 채팅 글 다듬기: 제어 문자 빼고, 앞뒤 빈칸 빼고, 길이 제한 (빈 글이면 '') */
+export const cleanChat = (text: string) =>
+  text
+    .replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ')
+    .trim()
+    .slice(0, CHAT_MAX);
 
 /** 받은 글 → 메시지 (모양이 틀리면 null) */
 export function parse(text: string): Msg | null {
@@ -120,7 +133,8 @@ export function parse(text: string): Msg | null {
         (o.ask === null ||
           (typeof o.ask === 'object' &&
             isWhat((o.ask as { what?: unknown }).what) &&
-            isRole((o.ask as { by?: unknown }).by)))
+            isRole((o.ask as { by?: unknown }).by) &&
+            okGame((o.ask as { game?: unknown }).game)))
         ? {
             t: 'sync',
             game: o.game,
@@ -132,6 +146,7 @@ export function parse(text: string): Msg | null {
               ? {
                   what: (o.ask as { what: 'undo' | 'rematch' }).what,
                   by: (o.ask as { by: 'host' | 'guest' }).by,
+                  ...gameOf((o.ask as { game?: unknown }).game),
                 }
               : null,
             e: o.e,
@@ -141,11 +156,19 @@ export function parse(text: string): Msg | null {
       return isWhat(o.what) &&
         isInt(o.r, 1, 1e6) &&
         isInt(o.n, 0, MAX_MOVES) &&
-        isInt(o.e, 0, 1e9)
-        ? { t: 'ask', what: o.what, r: o.r, n: o.n, e: o.e }
+        isInt(o.e, 0, 1e9) &&
+        okGame(o.game)
+        ? {
+            t: 'ask',
+            what: o.what,
+            r: o.r,
+            n: o.n,
+            e: o.e,
+            ...gameOf(o.game),
+          }
         : null;
     case 'answer':
-      return (o.what === 'undo' || o.what === 'rematch') &&
+      return isWhat(o.what) &&
         typeof o.ok === 'boolean' &&
         isInt(o.r, 1, 1e6) &&
         isInt(o.n, 0, MAX_MOVES) &&
@@ -156,10 +179,10 @@ export function parse(text: string): Msg | null {
       return isInt(o.r, 1, 1e6) && isInt(o.e, 0, 1e9)
         ? { t: 'resign', r: o.r, e: o.e }
         : null;
-    case 'emote':
-      return EMOTES.includes(o.id as Emote)
-        ? { t: 'emote', id: o.id as Emote }
-        : null;
+    case 'chat': {
+      const text = typeof o.text === 'string' ? cleanChat(o.text) : '';
+      return text ? { t: 'chat', text } : null;
+    }
   }
   return null;
 }

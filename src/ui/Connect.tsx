@@ -2,12 +2,20 @@
  * 온라인 대전 연결: 서버 없이 접속 코드를 두 번 주고받음
  * 방장: ① 초대 코드 (또는 초대 링크)를 상대에게 보냄 → ② 상대가 보낸 응답 코드를 넣음 → 연결
  * 상대: ① 받은 초대 코드를 넣음 (초대 링크로 열면 자동) → ② 나온 응답 코드를 방장에게 보냄 → 방장이 넣으면 연결
+ * 응답은 QR로도: 상대 화면의 QR을 방장이 [QR 찍기]로 찍거나, 휴대폰 카메라로 찍어 열린 창이 방장 화면으로 넘겨줌 (같은 브라우저)
+ * 같은 와이파이인데 안 될 때: 둘 중 한 명이 이 기기 IP를 넣으면 코드에 담겨 바로 닿음
  */
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { candidateKinds } from '../net/code';
-import { Link, type LinkState } from '../net/link';
+import { candidateKinds, encode, isLanIp } from '../net/code';
+import type { Conn } from '../net/conn';
+import type { LinkState } from '../net/conn';
+import { Link } from '../net/link';
+import { L, tr } from './i18n';
+import { hashLink, useWakeLock } from './links';
 import Qr from './Qr';
+import QrScan from './QrScan';
+import { loadLan, saveLan } from './store';
 import type { Role } from '../net/session';
 import { Button, C, Heading, PHONE, panel, pixelBox } from './theme';
 
@@ -15,7 +23,7 @@ import { Button, C, Heading, PHONE, panel, pixelBox } from './theme';
  * 글을 클립보드로
  * 클립보드를 못 쓰는 곳 (https가 아닌 주소 등)에서는 그 글을 잠깐 만든 입력 칸에 넣고 골라 복사 명령
  */
-async function copy(text: string) {
+export async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -35,15 +43,23 @@ async function copy(text: string) {
 }
 
 /** 브라우저가 직접 연결 (WebRTC)을 막아 둔 경우 */
-const NO_RTC =
-  '이 브라우저에서는 직접 연결을 쓸 수 없어요. 다른 브라우저로 열어 주세요';
+const NO_RTC = () =>
+  L(
+    '이 브라우저에서는 직접 연결을 쓸 수 없어요. 다른 브라우저로 열어 주세요',
+    "This browser doesn't support direct connections. Please open it in another browser."
+  );
 
-/** 초대 링크: 지금 주소 + #join=초대 코드 (열면 바로 참가 화면) */
-export const inviteLink = (code: string) =>
-  `${location.href.split('#')[0]}#join=${code}`;
-/** 주소에 들어 있는 초대 코드 */
-export const joinFromHash = () =>
-  location.hash.startsWith('#join=') ? location.hash.slice(6) : null;
+/** 초대 링크: 열면 바로 참가 화면 */
+const inviteLink = (code: string) => hashLink('join', code);
+/** 응답 링크 (QR로 찍으면 열리는 주소): 연 창이 방장 화면으로 응답 코드를 넘겨줌 */
+const answerLink = (code: string) => hashLink('answer', code);
+/** 같은 브라우저의 창끼리 (응답 링크로 연 창 → 방장 화면) */
+const CHANNEL = 'ice-board/connect';
+/** 붙여 넣거나 찍은 글에서 코드만 (응답 링크면 # 뒤) */
+const codeOf = (text: string) => {
+  const m = text.match(/#(?:answer|join)=(.+)$/);
+  return (m ? m[1] : text).trim();
+};
 
 export default function Connect({
   role,
@@ -57,7 +73,7 @@ export default function Connect({
   initial?: string;
   /** 끊긴 대국 다시 연결 (제목만 다름, 판은 연결된 뒤 방장 기록으로 이어 둠) */
   resuming?: boolean;
-  onReady: (link: Link) => void;
+  onReady: (link: Conn) => void;
   onBack: () => void;
 }) {
   const [link, setLink] = useState<Link | null>(null);
@@ -69,8 +85,10 @@ export default function Connect({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
-  const box = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
+  /** 같은 와이파이용 이 기기 IP */
+  const [lan, setLan] = useState(loadLan);
+  const [scan, setScan] = useState(false);
 
   // 연결 상태를 듣고, 열리면 대전으로
   useEffect(() => {
@@ -104,7 +122,7 @@ export default function Connect({
         setLink(link);
         setMine(code);
       })
-      .catch(() => alive && setError(NO_RTC));
+      .catch(() => alive && setError(NO_RTC()));
     return () => {
       alive = false;
     };
@@ -137,21 +155,37 @@ export default function Connect({
       setLink(r.link);
       setMine(r.code);
     } catch (e) {
-      setError((e as Error).message);
+      setError(tr((e as Error).message));
       joining.current = false;
     } finally {
       setBusy(false);
     }
   }
 
-  async function accept() {
-    if (!link) return;
+  // 이 기기 IP를 넣으면 내 코드를 다시 만듦 (그 IP 후보를 담아)
+  useEffect(() => {
+    saveLan(lan);
+    const sdp = link?.pc.localDescription?.sdp;
+    if (!sdp) return;
+    let alive = true;
+    void encode(
+      role === 'host' ? 'invite' : 'answer',
+      sdp,
+      isLanIp(lan) ? lan : undefined
+    ).then((c) => alive && setMine(c));
+    return () => {
+      alive = false;
+    };
+  }, [lan, link, role]);
+
+  async function accept(code = theirs) {
+    if (!link || link.pc.signalingState !== 'have-local-offer') return;
     setBusy(true);
     setError(null);
     try {
-      await link.accept(theirs);
+      await link.accept(codeOf(code));
     } catch (e) {
-      setError((e as Error).message);
+      setError(tr((e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -174,8 +208,14 @@ export default function Connect({
     const data =
       role === 'host'
         ? // 링크만 (안내 글을 같이 넘기면 메신저가 링크 바로 뒤에 붙여 코드가 깨짐)
-          { title: 'ICE BOARD 초대', url: inviteLink(mine) }
-        : { title: 'ICE BOARD 응답 코드', text: mine };
+          {
+            title: L('ICE BOARD 초대', 'ICE BOARD invite'),
+            url: inviteLink(mine),
+          }
+        : {
+            title: L('ICE BOARD 응답 코드', 'ICE BOARD answer code'),
+            text: mine,
+          };
     if (
       typeof navigator.share === 'function' &&
       (!navigator.canShare || navigator.canShare(data))
@@ -192,34 +232,87 @@ export default function Connect({
   };
   const [showQr, setShowQr] = useState(false);
 
+  // 방장: 응답 링크로 연 다른 창이 보낸 응답 코드를 받아 바로 연결
+  const acceptRef = useRef(accept);
+  acceptRef.current = accept;
+  useEffect(() => {
+    if (role !== 'host' || typeof BroadcastChannel === 'undefined') return;
+    const ch = new BroadcastChannel(CHANNEL);
+    ch.onmessage = (e: MessageEvent<{ t: string; code?: string }>) => {
+      if (e.data?.t !== 'answer' || !e.data.code) return;
+      ch.postMessage({ t: 'got' });
+      setTheirs(e.data.code);
+      void acceptRef.current(e.data.code);
+    };
+    return () => ch.close();
+  }, [role]);
+
   const failed = state === 'failed' || state === 'closed';
   useWakeLock();
+  const lanBox = (
+    <details className="lan">
+      <summary>
+        {L('같은 와이파이인데 연결이 안 되면', "Same Wi-Fi but can't connect?")}
+      </summary>
+      <p>
+        {L(
+          '둘 중 한 명만 이 기기 IP를 넣어 주세요 (와이파이 설정 → IP 주소).',
+          "Only one of you needs to enter this device's IP (Wi-Fi settings → IP address)."
+        )}
+        {role === 'host'
+          ? L(
+              ' 넣은 뒤 초대를 다시 보내 주세요',
+              ' Then send the invite again.'
+            )
+          : ''}
+      </p>
+      <input
+        inputMode="decimal"
+        placeholder="192.168.0.12"
+        value={lan}
+        maxLength={15}
+        onChange={(e) => setLan(e.target.value.replace(/[^\d.]/g, ''))}
+      />
+      {lan && (
+        <small>
+          {isLanIp(lan)
+            ? L('코드에 담았어요', 'Added to the code')
+            : L('내부 IP 모양이 아니에요', "That doesn't look like a local IP")}
+        </small>
+      )}
+    </details>
+  );
 
   return (
     <Wrap>
       <header>
-        <Button onClick={onBack} aria-label="뒤로">
+        <Button onClick={onBack} aria-label={L('뒤로', 'Back')}>
           ←
         </Button>
-        <Heading $over="ONLINE">
+        <Heading
+          $over={L('서버 없이 코드로 연결', 'Connect with codes (no server)')}
+        >
           {resuming
-            ? '다시 연결'
-            : role === 'host'
-              ? '방 만들기'
-              : '초대받아 들어가기'}
+            ? L('다시 연결', 'Reconnect')
+            : L('코드로 연결', 'Connect with codes')}
         </Heading>
       </header>
 
       {inKakao && (
         <Notice>
-          <p>카카오톡 안에서 열면 대화방으로 돌아갈 때 연결이 끊겨요</p>
+          <p>
+            {L(
+              '카카오톡 안에서 열면 대화방으로 돌아갈 때 연결이 끊겨요',
+              'Opened inside KakaoTalk, the connection drops when you go back to the chat'
+            )}
+          </p>
           <Button
             $tone="ice"
             onClick={() =>
               openOutside(initial ? inviteLink(initial) : location.href)
             }
           >
-            다른 브라우저로 열기
+            {L('다른 브라우저로 열기', 'Open in another browser')}
           </Button>
         </Notice>
       )}
@@ -229,41 +322,55 @@ export default function Connect({
           <Step data-done={!!theirs}>
             <b>1</b>
             <div>
-              <h3>초대 링크 보내기</h3>
+              <h3>{L('초대 링크 보내기', 'Send the invite link')}</h3>
               <Code
-                ref={box}
                 readOnly
                 value={mine ?? '…'}
                 onFocus={(e) => e.target.select()}
               />
               <div className="row">
                 <Button $tone="ice" disabled={!mine} onClick={share}>
-                  {copied === 'link' ? '링크 복사됨' : '공유하기'}
+                  {copied === 'link'
+                    ? L('링크 복사됨', 'Link copied')
+                    : L('공유하기', 'Share')}
                 </Button>
                 <Button
                   disabled={!mine}
                   onClick={() => setShowQr((v) => !v)}
                   aria-expanded={showQr}
                 >
-                  {showQr ? 'QR 닫기' : 'QR 코드'}
+                  {showQr ? L('QR 닫기', 'Hide QR') : L('QR 코드', 'QR code')}
                 </Button>
                 <Button disabled={!mine} onClick={() => doCopy('code')}>
-                  {copied === 'code' ? '복사됨' : '코드 복사'}
+                  {copied === 'code'
+                    ? L('복사됨', 'Copied')
+                    : L('코드 복사', 'Copy code')}
                 </Button>
               </div>
-              <p>보낸 뒤 이 화면으로 돌아와 응답 코드를 기다려 주세요</p>
+              <p>
+                {L(
+                  '보낸 뒤 이 화면으로 돌아와 응답 코드를 기다려 주세요',
+                  'After sending, come back here and wait for the answer code'
+                )}
+              </p>
               {showQr && mine && (
                 <div className="qr">
                   <Qr text={inviteLink(mine)} />
-                  <p>상대 휴대폰 카메라로 찍으면 바로 참가 화면이 열려요</p>
+                  <p>
+                    {L(
+                      '상대 휴대폰 카메라로 찍으면 바로 참가 화면이 열려요',
+                      'Scanning it with a phone camera opens the join screen'
+                    )}
+                  </p>
                 </div>
               )}
+              {lanBox}
             </div>
           </Step>
           <Step>
             <b>2</b>
             <div>
-              <h3>응답 코드 넣기</h3>
+              <h3>{L('응답 코드 넣기', 'Enter the answer code')}</h3>
               <Code
                 placeholder="ICE2A…"
                 value={theirs}
@@ -276,11 +383,30 @@ export default function Connect({
                   disabled={
                     !theirs.trim() || busy || state === 'connecting' || !link
                   }
-                  onClick={accept}
+                  onClick={() => accept()}
                 >
-                  {state === 'connecting' ? '연결하는 중…' : '연결'}
+                  {state === 'connecting'
+                    ? L('연결하는 중…', 'Connecting…')
+                    : L('연결', 'Connect')}
+                </Button>
+                <Button
+                  disabled={!link || state === 'connecting'}
+                  onClick={() => setScan((v) => !v)}
+                  aria-expanded={scan}
+                >
+                  {L('QR 찍기', 'Scan QR')}
                 </Button>
               </div>
+              {scan && (
+                <QrScan
+                  onClose={() => setScan(false)}
+                  onText={(text) => {
+                    setScan(false);
+                    setTheirs(codeOf(text));
+                    void accept(text);
+                  }}
+                />
+              )}
             </div>
           </Step>
         </>
@@ -289,7 +415,7 @@ export default function Connect({
           <Step data-done={!!mine}>
             <b>1</b>
             <div>
-              <h3>초대 코드 넣기</h3>
+              <h3>{L('초대 코드 넣기', 'Enter the invite code')}</h3>
               <Code
                 placeholder="ICE2I…"
                 value={theirs}
@@ -300,9 +426,9 @@ export default function Connect({
                 <Button
                   $tone="ice"
                   disabled={!theirs.trim() || busy || !!mine}
-                  onClick={() => join(theirs)}
+                  onClick={() => join(codeOf(theirs))}
                 >
-                  {busy && !mine ? '…' : '다음'}
+                  {busy && !mine ? '…' : L('다음', 'Next')}
                 </Button>
               </div>
             </div>
@@ -310,9 +436,8 @@ export default function Connect({
           <Step data-off={!mine}>
             <b>2</b>
             <div>
-              <h3>응답 코드 보내기</h3>
+              <h3>{L('응답 코드 보내기', 'Send the answer code')}</h3>
               <Code
-                ref={box}
                 readOnly
                 value={mine ?? ''}
                 placeholder=""
@@ -320,15 +445,40 @@ export default function Connect({
               />
               <div className="row">
                 <Button $tone="ice" disabled={!mine} onClick={share}>
-                  {copied === 'code' ? '복사됨' : '공유하기'}
+                  {copied === 'code'
+                    ? L('복사됨', 'Copied')
+                    : L('공유하기', 'Share')}
+                </Button>
+                <Button
+                  disabled={!mine}
+                  onClick={() => setShowQr((v) => !v)}
+                  aria-expanded={showQr}
+                >
+                  {showQr ? L('QR 닫기', 'Hide QR') : L('QR 코드', 'QR code')}
                 </Button>
                 <Button disabled={!mine} onClick={() => doCopy('code')}>
-                  복사
+                  {L('복사', 'Copy')}
                 </Button>
               </div>
-              <p>
-                보낸 뒤 이 화면으로 바로 돌아와 주세요 (닫으면 연결이 끊겨요)
-              </p>
+              {showQr && mine ? (
+                <div className="qr">
+                  <Qr text={answerLink(mine)} />
+                  <p>
+                    {L(
+                      '방장이 [QR 찍기]나 휴대폰 카메라로 찍으면 바로 연결돼요',
+                      'Connects as soon as the host scans it with [Scan QR] or a phone camera'
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <p>
+                  {L(
+                    '보낸 뒤 이 화면으로 바로 돌아와 주세요 (닫으면 연결이 끊겨요)',
+                    'After sending, come straight back here (closing it drops the connection)'
+                  )}
+                </p>
+              )}
+              {mine && lanBox}
             </div>
           </Step>
         </>
@@ -338,78 +488,130 @@ export default function Connect({
         <Status data-tone={error || failed ? 'bad' : 'wait'} role="status">
           {error ??
             (failed
-              ? '연결하지 못했어요'
+              ? L('연결하지 못했어요', "Couldn't connect")
               : role === 'guest'
-                ? '방장이 응답 코드를 넣으면 연결돼요 (3분까지 기다려요)'
-                : '연결하는 중…')}
+                ? L(
+                    '방장이 응답 코드를 넣으면 연결돼요 (3분까지 기다려요)',
+                    'Connects once the host enters the answer code (waits up to 3 minutes)'
+                  )
+                : L('연결하는 중…', 'Connecting…'))}
         </Status>
       )}
-      {failed && link && <Why link={link} />}
-      {failed && <Button onClick={onBack}>처음으로</Button>}
+      {failed && link && <Why pc={link.pc} />}
+      {failed && <Button onClick={onBack}>{L('처음으로', 'Home')}</Button>}
+    </Wrap>
+  );
+}
+
+/**
+ * 응답 링크 (QR)로 연 창: 같은 브라우저에 열린 방장 화면으로 응답 코드를 넘겨줌
+ * 방장 화면이 받으면 '보냈어요', 1.5초 안에 답이 없으면 (다른 브라우저·다른 기기) 코드를 복사해 붙여 넣게
+ */
+export function AnswerRelay({
+  code,
+  onHome,
+}: {
+  code: string;
+  onHome: () => void;
+}) {
+  const [got, setGot] = useState<boolean | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return setGot(false);
+    const ch = new BroadcastChannel(CHANNEL);
+    ch.onmessage = (e: MessageEvent<{ t: string }>) =>
+      e.data?.t === 'got' && setGot(true);
+    ch.postMessage({ t: 'answer', code: codeOf(code) });
+    const t = setTimeout(() => setGot((v) => v ?? false), 1500);
+    return () => {
+      clearTimeout(t);
+      ch.close();
+    };
+  }, [code]);
+  return (
+    <Wrap>
+      <header>
+        <Heading $over="ONLINE">{L('응답 코드', 'Answer code')}</Heading>
+      </header>
+      {got === null && (
+        <Status data-tone="wait">
+          {L('방장 화면으로 보내는 중…', "Sending to the host's screen…")}
+        </Status>
+      )}
+      {got && (
+        <Status data-tone="wait" role="status">
+          {L(
+            '방장 화면으로 보냈어요. 이 창은 닫고 원래 화면으로 돌아가 주세요',
+            "Sent to the host's screen. Close this window and go back"
+          )}
+        </Status>
+      )}
+      {got === false && (
+        <>
+          <Status data-tone="bad" role="status">
+            {L(
+              '열려 있는 방장 화면을 찾지 못했어요. 코드를 복사해 방장 화면에 붙여 넣어 주세요',
+              "Couldn't find an open host screen. Copy the code and paste it on the host's screen"
+            )}
+          </Status>
+          <Code
+            readOnly
+            value={codeOf(code)}
+            onFocus={(e) => e.target.select()}
+          />
+          <div className="row">
+            <Button
+              $tone="ice"
+              onClick={async () => setCopied(await copy(codeOf(code)))}
+            >
+              {copied ? L('복사됨', 'Copied') : L('코드 복사', 'Copy code')}
+            </Button>
+            <Button onClick={onHome}>{L('처음으로', 'Home')}</Button>
+          </div>
+        </>
+      )}
     </Wrap>
   );
 }
 
 /** 카카오톡 안 브라우저 (대화방으로 돌아가면 닫히거나 멈춤) */
-const inKakao =
+export const inKakao =
   typeof navigator !== 'undefined' && /KAKAOTALK/i.test(navigator.userAgent);
 /** 카카오톡 밖 브라우저 (크롬·사파리)로 열기 (주소의 초대 코드는 이미 지웠으므로 초대 링크를 다시 만들어 넘김) */
-const openOutside = (url: string) =>
+export const openOutside = (url: string) =>
   (location.href =
     'kakaotalk://web/openExternal?url=' + encodeURIComponent(url));
-
-/** 연결 화면에서는 휴대폰 화면이 저절로 꺼지지 않게 (꺼지면 브라우저가 멈춰 연결이 끊김) */
-function useWakeLock() {
-  useEffect(() => {
-    let lock: { release(): Promise<void> } | null = null;
-    let alive = true;
-    const get = async () => {
-      try {
-        const l = await (
-          navigator as Navigator & {
-            wakeLock?: { request(t: 'screen'): Promise<typeof lock> };
-          }
-        ).wakeLock?.request('screen');
-        if (alive) lock = l ?? null;
-        else void l?.release();
-      } catch {
-        // 지원하지 않거나 막힌 브라우저
-      }
-    };
-    // 다른 앱에 다녀오면 풀려 있으므로 돌아올 때 다시
-    const back = () => document.visibilityState === 'visible' && void get();
-    void get();
-    document.addEventListener('visibilitychange', back);
-    return () => {
-      alive = false;
-      document.removeEventListener('visibilitychange', back);
-      void lock?.release();
-    };
-  }, []);
-}
 
 /**
  * 연결이 안 된 까닭 짐작: 두 쪽 코드에 든 주소 후보 종류
  * 외부 주소가 없으면 STUN에 못 닿은 것, 둘 다 있는데 안 되면 네트워크 (휴대폰 데이터·회사 망)가 직접 연결을 막는 것
  */
-function Why({ link }: { link: Link }) {
-  const mine = candidateKinds(link.pc.localDescription?.sdp ?? '');
-  const theirs = candidateKinds(link.pc.remoteDescription?.sdp ?? '');
+export function Why({ pc }: { pc: RTCPeerConnection | null }) {
+  const mine = candidateKinds(pc?.localDescription?.sdp ?? '');
+  const theirs = candidateKinds(pc?.remoteDescription?.sdp ?? '');
   const noPublic = !mine.public || !theirs.public;
   return (
     <p className="why">
       {noPublic
-        ? '바깥 주소를 알아내지 못했어요. 와이파이·데이터가 켜져 있는지 확인하고 다시 해 주세요.'
-        : '두 네트워크가 서로 직접 닿지 않아요. 휴대폰 데이터·회사·학교 망에서 자주 생겨요. 한쪽을 와이파이로 바꿔 다시 해 보세요.'}
+        ? L(
+            '바깥 주소를 알아내지 못했어요. 와이파이·데이터가 켜져 있는지 확인하고 다시 해 주세요.',
+            "Couldn't find your public address. Check that Wi-Fi or mobile data is on and try again."
+          )
+        : L(
+            '두 네트워크가 서로 직접 닿지 않아요. 휴대폰 데이터·회사·학교 망에서 자주 생겨요. 한쪽을 와이파이로 바꿔 다시 해 보세요.',
+            "The two networks can't reach each other directly. This often happens on mobile data or work/school networks. Switch one side to Wi-Fi and try again."
+          )}
       <small>
-        내 주소 내부 {mine.local} · 외부 {mine.public} / 상대 주소 내부{' '}
-        {theirs.local} · 외부 {theirs.public}
+        {L(
+          `내 주소 내부 ${mine.local} · 외부 ${mine.public} / 상대 주소 내부 ${theirs.local} · 외부 ${theirs.public}`,
+          `Mine: local ${mine.local} · public ${mine.public} / Theirs: local ${theirs.local} · public ${theirs.public}`
+        )}
       </small>
     </p>
   );
 }
 
-const Notice = styled.div`
+export const Notice = styled.div`
   display: flex;
   flex-direction: column;
   gap: 0.6em;
@@ -423,13 +625,38 @@ const Notice = styled.div`
   }
 `;
 
-const Wrap = styled.main`
+export const Wrap = styled.main`
   display: flex;
   flex-direction: column;
   gap: 1em;
   width: min(36rem, 100%);
   margin: 0 auto;
   padding: 1.6em 1em 3em;
+
+  .lan {
+    font-size: 0.85em;
+    color: ${C.sub};
+    summary {
+      cursor: pointer;
+      color: ${C.text};
+    }
+    p {
+      margin: 0.4em 0;
+    }
+    input {
+      width: min(12em, 100%);
+      padding: 0.45em 0.6em;
+      border: 0;
+      font: inherit;
+      color: ${C.text};
+      background: ${C.panelDeep};
+      ${pixelBox(C.line)}
+    }
+    small {
+      margin-left: 0.6em;
+      color: ${C.faint};
+    }
+  }
 
   .why {
     margin: 0;
@@ -451,7 +678,7 @@ const Wrap = styled.main`
   }
 `;
 
-const Step = styled.section`
+export const Step = styled.section`
   display: flex;
   gap: 0.9em;
   padding: 1.1em;
@@ -516,7 +743,7 @@ const Step = styled.section`
   }
 `;
 
-const Code = styled.textarea`
+export const Code = styled.textarea`
   width: 100%;
   height: 5.2em;
   padding: 0.6em 0.7em;
@@ -539,7 +766,7 @@ const Code = styled.textarea`
   }
 `;
 
-const Status = styled.p`
+export const Status = styled.p`
   margin: 0;
   padding: 0.8em 1em;
   font-size: 0.88em;

@@ -1,15 +1,27 @@
 /*
  * 게임 공통 틀: 온라인 대전·컴퓨터·화면이 게임마다 다르게 할 일은 이것만 앎
  * - 수는 숫자 하나, 판은 수 기록 (숫자 목록)으로 다시 만들 수 있음 → P2P로는 수만 주고받음
- * - 쪽: 0 = 먼저 두는 쪽 (오목 흑, 체스 백, 장기 초), 1 = 나중
+ * - 쪽: 0 = 먼저 두는 쪽 (오목 흑, 체스 백, 장기 초, 원카드·배틀십 선공), 1 = 나중
  */
 import * as chess from './chess';
 import * as janggi from './janggi';
+import * as onecard from './onecard';
+import * as othello from './othello';
+import * as battle from './battleship';
 import * as omok from './omok';
+import * as baseball from './baseball';
 
-export type GameId = 'omok' | 'chess' | 'janggi';
+export type GameId =
+  'omok' | 'chess' | 'janggi' | 'onecard' | 'othello' | 'battle' | 'baseball';
 export type Side = 0 | 1;
-export type AnyGame = omok.Omok | chess.Chess | janggi.Janggi;
+export type AnyGame =
+  | omok.Omok
+  | chess.Chess
+  | janggi.Janggi
+  | onecard.OneCard
+  | othello.Othello
+  | battle.Battle
+  | baseball.Baseball;
 
 export type Rules<G extends { moves: number[] } = AnyGame> = {
   id: GameId;
@@ -23,7 +35,22 @@ export type Rules<G extends { moves: number[] } = AnyGame> = {
   /** 이긴 쪽, 무승부 'draw', 진행 중 null */
   winner(g: G): Side | 'draw' | null;
   replay(moves: number[]): G;
+  /**
+   * 지금 둘 수 있는 수 전부 (끝났으면 [])
+   * 씨앗을 고르는 수 (장기 상차림·원카드 나누기·배틀십 배치)는 그 범위 전부
+   */
+  legal(g: G): number[];
+  /** 무를 수 없는 앞 수 (원카드: 섞어 나누기, 배틀십: 배치 둘, 그 밖 0) */
+  fixed: number;
+  /**
+   * 사람이 고를 것 없이 화면이 저절로 두는 수 (오셀로: 둘 곳이 없을 때 넘김), 없으면 null
+   * 무르기는 이런 수에서 멈추지 않음 (멈추면 다시 저절로 넘겨져 더 못 무름)
+   */
+  auto?(g: G): number | null;
 };
+
+const range = (from: number, n: number) =>
+  Array.from({ length: n }, (_, k) => from + k);
 
 const OMOK: Rules<omok.Omok> = {
   id: 'omok',
@@ -44,6 +71,8 @@ const OMOK: Rules<omok.Omok> = {
           : 1
         : null,
   replay: omok.replay,
+  legal: (g) => (g.result ? [] : g.board.flatMap((c, i) => (c ? [] : [i]))),
+  fixed: 0,
 };
 
 const CHESS: Rules<chess.Chess> = {
@@ -56,6 +85,8 @@ const CHESS: Rules<chess.Chess> = {
   winner: (g) =>
     g.result === 'draw' ? 'draw' : g.result ? (g.result === 'w' ? 0 : 1) : null,
   replay: (moves) => chess.replay(moves),
+  legal: (g) => (g.result ? [] : chess.legal(g)),
+  fixed: 0,
 };
 
 const JANGGI: Rules<janggi.Janggi> = {
@@ -68,16 +99,146 @@ const JANGGI: Rules<janggi.Janggi> = {
   winner: (g) =>
     g.result === 'draw' ? 'draw' : g.result ? (g.result === 'c' ? 0 : 1) : null,
   replay: janggi.replay,
+  legal: (g) =>
+    g.result
+      ? []
+      : janggi.settingUp(g)
+        ? range(janggi.SETUP, 4)
+        : [...janggi.legal(g), ...(janggi.canPass(g) ? [janggi.PASS] : [])],
+  fixed: 0,
+};
+
+const ONECARD: Rules<onecard.OneCard> = {
+  id: 'onecard',
+  name: '원카드',
+  sides: ['선공', '후공'],
+  init: onecard.newOneCard,
+  play: onecard.play,
+  toMove: (g) => g.turn,
+  winner: (g) => g.result,
+  replay: onecard.replay,
+  legal: (g) =>
+    g.result !== null
+      ? []
+      : g.dealt
+        ? onecard.legal(g)
+        : range(onecard.DEAL, onecard.SEEDS),
+  fixed: 1,
+};
+
+const OTHELLO: Rules<othello.Othello> = {
+  id: 'othello',
+  name: '오셀로',
+  sides: ['흑', '백'],
+  init: othello.newOthello,
+  play: othello.play,
+  toMove: (g) => (g.turn === 'black' ? 0 : 1),
+  winner: (g) =>
+    g.result === 'draw'
+      ? 'draw'
+      : g.result
+        ? g.result === 'black'
+          ? 0
+          : 1
+        : null,
+  replay: othello.replay,
+  legal: othello.legal,
+  auto: (g) => {
+    const l = othello.legal(g);
+    return l.length === 1 && l[0] === othello.PASS ? othello.PASS : null;
+  },
+  fixed: 0,
+};
+
+const BATTLE: Rules<battle.Battle> = {
+  id: 'battle',
+  name: '배틀십',
+  sides: ['선공', '후공'],
+  init: battle.newBattle,
+  play: battle.play,
+  toMove: (g) => g.turn,
+  winner: (g) => g.result,
+  replay: battle.replay,
+  legal: (g) =>
+    g.result !== null
+      ? []
+      : battle.placing(g)
+        ? range(battle.PLACE, battle.SEEDS)
+        : battle.legal(g),
+  // 배치 두 번은 무르지 않음 (쏜 결과를 보고 배를 옮기지 못하게)
+  fixed: 2,
+};
+
+const BASEBALL: Rules<baseball.Baseball> = {
+  id: 'baseball',
+  name: '야구',
+  // 0 홈 (먼저 던짐, 말 공격), 1 원정 (먼저 침)
+  sides: ['홈', '원정'],
+  init: baseball.newBaseball,
+  play: baseball.play,
+  toMove: baseball.toMove,
+  winner: (g) => g.result,
+  replay: baseball.replay,
+  legal: baseball.legal,
+  fixed: 0,
 };
 
 export const RULES: Record<GameId, Rules> = {
   omok: OMOK as Rules,
   chess: CHESS as Rules,
   janggi: JANGGI as Rules,
+  onecard: ONECARD as Rules,
+  othello: OTHELLO as Rules,
+  battle: BATTLE as Rules,
+  baseball: BASEBALL as Rules,
 };
 export const isGameId = (x: unknown): x is GameId =>
-  x === 'omok' || x === 'chess' || x === 'janggi';
+  typeof x === 'string' && Object.hasOwn(RULES, x);
 
-/** 마지막 n수 무르기 */
+/** 마지막 n수 무르기 (무를 수 없는 앞 수는 남김) */
 export const undoMoves = <G extends AnyGame>(R: Rules, g: G, n: number): G =>
-  R.replay(g.moves.slice(0, Math.max(0, g.moves.length - n))) as G;
+  R.replay(g.moves.slice(0, Math.max(R.fixed, g.moves.length - n))) as G;
+
+/** 수마다 둔 쪽 (기록을 다시 두어 봄: 원카드처럼 한 쪽이 잇달아 두는 게임도) */
+export function movers(R: Rules, moves: number[]): Side[] {
+  let g = R.init();
+  return moves.map((m) => {
+    const who = R.toMove(g);
+    g = R.play(g, m) ?? g;
+    return who;
+  });
+}
+
+/**
+ * who가 마지막으로 (스스로 골라) 둔 수의 자리 (무를 수 있는 것 중, 없으면 -1)
+ * who가 null이면 누구든 마지막으로 고른 수 (한 화면 둘이의 한 수 무르기)
+ */
+function lastOf(R: Rules, g: AnyGame, who: Side | null) {
+  let s = R.init();
+  const by: { who: Side; auto: boolean }[] = [];
+  for (const m of g.moves) {
+    by.push({ who: R.toMove(s), auto: R.auto?.(s) === m });
+    s = R.play(s, m) ?? s;
+  }
+  for (let i = by.length - 1; i >= R.fixed; i--)
+    if ((who === null || by[i].who === who) && !by[i].auto) return i;
+  return -1;
+}
+
+/** who가 무를 수 있는지 (무를 수 있는 자기 수가 있는지, null이면 누구 수든) */
+export const canUndo = (R: Rules, g: AnyGame, who: Side | null) =>
+  lastOf(R, g, who) >= 0;
+
+/**
+ * who의 무르기: who가 마지막으로 둔 수와 그 뒤 수를 모두 무름 → 다시 who 차례
+ * (null: 마지막으로 고른 수 하나와 그 뒤 저절로 둔 수, 오셀로 넘김에 걸려 못 무르는 일이 없게)
+ * (번갈아 두지 않는 게임에서도 맞게: 원카드 J·Q·K 한 번 더, 섞어 나누기는 남김)
+ */
+export function undoFor<G extends AnyGame>(
+  R: Rules,
+  g: G,
+  who: Side | null
+): G {
+  const i = lastOf(R, g, who);
+  return i < 0 ? g : (R.replay(g.moves.slice(0, i)) as G);
+}

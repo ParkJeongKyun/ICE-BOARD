@@ -9,13 +9,9 @@
 import { decode, encode } from './code';
 import { parse, type Msg } from './protocol';
 
-/** waiting·connecting: 연결 전, open: 연결됨, unstable: 잠깐 끊김 (저절로 돌아올 수 있음), closed·failed: 끊김 */
-export type LinkState =
-  'waiting' | 'connecting' | 'open' | 'unstable' | 'closed' | 'failed';
+import { RTC_CONFIG, type Conn, type LinkState } from './conn';
+import { L } from '../ui/i18n';
 
-const CONFIG: RTCConfiguration = {
-  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
-};
 /** 주소 모으기를 이 이상 기다리지 않음 (모은 데까지로 코드를 만듦) */
 const GATHER_MS = 2500;
 /**
@@ -24,9 +20,15 @@ const GATHER_MS = 2500;
  * 그 뒤 방장이 코드를 넣어 두드려 오면 다시 이어지므로 이 시간까지는 실패로 보지 않음
  */
 const WAIT_MS = 3 * 60_000;
+/**
+ * 열리기 전 다시 두드리기: 브라우저는 15초쯤 실패하면 상대 주소로 신호 (STUN 확인)를 그만 보냄
+ * 다른 망끼리는 두 쪽이 동시에 보내야 공유기에 길이 뚫리는데 (홀 펀칭), 방장은 사람이 응답 코드를 넣은 뒤에야 보내기 시작함
+ * → 실패해 있으면 상대 주소 후보를 새 이름표 (foundation)로 다시 넣어 신호를 다시 보내게 함 (같은 이름표면 브라우저가 무시)
+ */
+const RETRY_MS = 4000;
 
-export class Link {
-  pc = new RTCPeerConnection(CONFIG);
+export class Link implements Conn {
+  pc = new RTCPeerConnection(RTC_CONFIG);
   private ch: RTCDataChannel | null = null;
   state: LinkState = 'waiting';
   onState: (s: LinkState) => void = () => {};
@@ -35,6 +37,8 @@ export class Link {
   /** 한 번이라도 열렸는지 (그 전의 '실패'는 기다림) */
   private opened = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private retry: ReturnType<typeof setInterval> | undefined;
+  private round = 0;
   private handler: ((m: Msg) => void) | null = null;
 
   listen(fn: ((m: Msg) => void) | null) {
@@ -76,6 +80,7 @@ export class Link {
     ch.onopen = () => {
       this.opened = true;
       clearTimeout(this.timer);
+      clearInterval(this.retry);
       this.set('open');
     };
     ch.onclose = () => this.set('closed');
@@ -136,7 +141,9 @@ export class Link {
   async accept(answerCode: string) {
     const sdp = await decode('answer', answerCode);
     if (this.pc.signalingState !== 'have-local-offer')
-      throw new Error('이미 응답 코드를 넣었어요');
+      throw new Error(
+        L('이미 응답 코드를 넣었어요', 'Answer code already entered')
+      );
     await this.pc.setRemoteDescription({ type: 'answer', sdp });
     this.set('connecting');
     this.waitOpen();
@@ -150,12 +157,35 @@ export class Link {
   private waitOpen() {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
+      clearInterval(this.retry);
       if (!this.opened) this.set('failed');
     }, WAIT_MS);
+    clearInterval(this.retry);
+    this.retry = setInterval(() => this.knockAgain(), RETRY_MS);
+  }
+
+  /** 실패해 있으면 상대 주소 후보를 새 이름표로 다시 넣음 (신호를 다시 보내게) */
+  private knockAgain() {
+    if (this.opened || this.state === 'closed')
+      return clearInterval(this.retry);
+    const s = this.pc.iceConnectionState;
+    if (s !== 'failed' && s !== 'disconnected') return;
+    this.round++;
+    for (const line of (this.pc.remoteDescription?.sdp ?? '').split(/\r?\n/)) {
+      const m = line.match(/^a=candidate:(\S+)( .*)$/);
+      if (!m) continue;
+      void this.pc
+        .addIceCandidate({
+          candidate: `candidate:r${this.round}x${m[1]}${m[2]}`.slice(0, 400),
+          sdpMLineIndex: 0,
+        })
+        .catch(() => {});
+    }
   }
 
   close() {
     clearTimeout(this.timer);
+    clearInterval(this.retry);
     this.state = 'closed';
     this.ch?.close();
     this.pc.close();

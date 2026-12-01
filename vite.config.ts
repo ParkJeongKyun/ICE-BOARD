@@ -21,7 +21,13 @@ export default defineConfig({
       output: {
         // 라이브러리는 따로 떼어, 게임만 바뀐 배포에서는 브라우저가 받아 둔 것을 다시 씀
         codeSplitting: {
-          groups: [{ name: 'vendor', test: /node_modules/ }],
+          // jsQR (QR 찍기)·QR 그리기·PeerJS (방 번호 연결)는 그 화면에서만 불러오므로 따로 둠
+          groups: [
+            {
+              name: 'vendor',
+              test: /node_modules[\\/](?!(?:jsqr|qrcode-generator|peerjs|peerjs-js-binarypack|webrtc-adapter|sdp|eventemitter3)[\\/])/,
+            },
+          ],
         },
       },
     },

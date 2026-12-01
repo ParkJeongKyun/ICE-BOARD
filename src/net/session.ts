@@ -6,6 +6,7 @@
  * - 무르기: 청한 사람의 차례가 다시 올 때까지 (1수 또는 2수) 무름
  * - 수·기권에는 몇 번째 판인지를 붙임 (새 판이 시작되는 순간 늦게 도착한 이전 판 메시지를 새 판에 쓰지 않게)
  * - 둘이 동시에 청하면: 둘 다 새 판이면 바로 새 판, 아니면 방장이 정함 (방장은 상대 요청을 거절, 상대는 판 맞추기로 방장의 요청 상태를 받음)
+ * - 게임 바꾸기: 새 판 요청에 다른 게임을 실어 청함 (받으면 방장이 그 게임으로 start, 같은 방·연결 그대로)
  * - 다시 연결: 저장해 둔 판 (snapshot)으로 세션을 만들면, 연결되자마자 방장이 기록 전체를 보내 이어 둠
  * - 판 맞추기 번호 (epoch): 방장이 start·sync를 보낼 때마다 올림. 상대의 수·요청·답에는 상대가 아는 번호를 붙이고,
  *   방장은 옛 번호가 붙은 것을 받지 않음 (판을 맞추는 기록이 오가는 사이에 상대가 둔 수가 한쪽에만 남지 않게)
@@ -13,12 +14,14 @@
  */
 import {
   RULES,
-  undoMoves,
+  canUndo,
+  isGameId,
+  undoFor,
   type AnyGame,
   type GameId,
   type Side,
 } from '../games/rules';
-import { PROTOCOL, type Emote, type Msg } from './protocol';
+import { PROTOCOL, cleanChat, type Msg } from './protocol';
 
 export type Role = 'host' | 'guest';
 export type Ask = 'undo' | 'rematch';
@@ -35,13 +38,14 @@ export type Session = {
   peerName: string | null;
   /** 판이 시작됐는지 (방장의 start를 받기 전에는 기다림) */
   started: boolean;
-  /** 기다리는 요청: 내가 청함 (me) 또는 상대가 청함 (peer) */
-  ask: { what: Ask; by: 'me' | 'peer' } | null;
+  /** 기다리는 요청: 내가 청함 (me) 또는 상대가 청함 (peer), game: 새 판을 이 게임으로 (게임 바꾸기) */
+  ask: { what: Ask; by: 'me' | 'peer'; game?: GameId } | null;
   /** 기권한 쪽 */
   resigned: 'me' | 'peer' | null;
-  /** 잠깐 보여 줄 알림 (요청 거절 등), 감정 표현 */
+  /** 잠깐 보여 줄 알림 (요청 거절 등) */
   notice: string | null;
-  emote: { id: Emote; by: 'me' | 'peer'; at: number } | null;
+  /** 채팅 (최근 CHAT_KEEP줄) */
+  chat: { text: string; by: 'me' | 'peer'; at: number }[];
   /** 상대 판본이 달라 대전을 못 함 */
   mismatch: boolean;
   /** 판 맞추기 번호 (방장이 start·sync마다 올림) */
@@ -65,7 +69,7 @@ export const newSession = (
   ask: null,
   resigned: null,
   notice: null,
-  emote: null,
+  chat: [],
   mismatch: false,
   epoch: 0,
 });
@@ -113,7 +117,13 @@ function hostSync(s: Session): Out {
         guestFirst: n.guestFirst,
         round: n.round,
         resigned: n.resigned ? wire(n, n.resigned) : null,
-        ask: n.ask ? { what: n.ask.what, by: wire(n, n.ask.by) } : null,
+        ask: n.ask
+          ? {
+              what: n.ask.what,
+              by: wire(n, n.ask.by),
+              ...(n.ask.game ? { game: n.ask.game } : {}),
+            }
+          : null,
         e: n.epoch,
       },
     ],
@@ -123,13 +133,14 @@ function hostSync(s: Session): Out {
 const resync = (s: Session): Out =>
   s.role === 'host' ? hostSync(s) : { s, send: [{ t: 'syncReq' }] };
 
-/** 새 판 (방장만): 먼저 두는 쪽을 바꾸고 start */
-function rematch(s: Session): Out {
+/** 새 판 (방장만): 먼저 두는 쪽을 바꾸고 start (game: 다른 게임으로 바꿈) */
+function rematch(s: Session, game: GameId = s.kind!): Out {
   const n: Session = {
     ...s,
+    kind: game,
     round: s.round + 1,
     guestFirst: !s.guestFirst,
-    game: rules(s).init(),
+    game: RULES[game].init(),
     started: true,
     ask: null,
     resigned: null,
@@ -138,15 +149,19 @@ function rematch(s: Session): Out {
   return { s: n, send: [startMsg(n)] };
 }
 
-/** 무르기: 청한 쪽 (by)의 차례가 다시 올 때까지 */
+/** 무르기: 청한 쪽 (by)이 마지막으로 둔 수부터 끝까지 무름 → 다시 청한 쪽 차례 */
 function takeBack(s: Session, by: 'me' | 'peer'): Session {
   const g = s.game!;
-  if (!g.moves.length) return s;
   const who = by === 'me' ? mySide(s) : ((1 - mySide(s)) as Side);
-  // 지금 청한 쪽 차례면 (상대가 이미 둠) 2수, 아니면 (방금 자기가 둠) 1수
-  const n = toMove(s) === who ? 2 : 1;
-  return g.moves.length >= n ? { ...s, game: undoMoves(rules(s), g, n) } : s;
+  return { ...s, game: undoFor(rules(s), g, who) };
 }
+
+const CHAT_KEEP = 30;
+const addChat = (
+  log: Session['chat'],
+  text: string,
+  by: 'me' | 'peer'
+): Session['chat'] => [...log, { text, by, at: Date.now() }].slice(-CHAT_KEEP);
 
 /** 연결되자마자 */
 export const hello = (name: string): Msg => ({ t: 'hello', v: PROTOCOL, name });
@@ -215,7 +230,13 @@ export function receive(s: Session, m: Msg): Out {
           guestFirst: m.guestFirst,
           started: true,
           // 요청·기권도 방장 것으로 (내가 보낸 요청이 아직 가는 중이면 방장이 옛 번호라 버리므로 여기서도 지움)
-          ask: m.ask ? { what: m.ask.what, by: mine(m.ask.by) } : null,
+          ask: m.ask
+            ? {
+                what: m.ask.what,
+                by: mine(m.ask.by),
+                ...(m.ask.game ? { game: m.ask.game } : {}),
+              }
+            : null,
           resigned: m.resigned ? mine(m.resigned) : null,
           epoch: m.e,
         });
@@ -238,8 +259,9 @@ export function receive(s: Session, m: Msg): Out {
       // 둘이 동시에 청함
       if (s.ask?.by === 'me') {
         // 둘 다 새 판: 서로 원하니 바로 (방장이 시작, 상대는 방장의 start를 기다림)
+        // (서로 다른 게임을 골랐으면 방장 것으로)
         if (s.ask.what === 'rematch' && m.what === 'rematch')
-          return s.role === 'host' ? rematch(s) : keep();
+          return s.role === 'host' ? rematch(s, s.ask.game) : keep();
         // 그 밖: 방장이 정함. 방장은 상대 요청을 거절하고 자기 요청을 남김
         if (s.role === 'host')
           return keep(s, [
@@ -255,7 +277,14 @@ export function receive(s: Session, m: Msg): Out {
         // 상대는 짐작하지 않고 (방장이 그사이 자기 요청을 거뒀을 수도 있음) 판 맞추기를 청해 방장의 요청 상태를 받음
         return keep(s, [{ t: 'syncReq' }]);
       }
-      return keep({ ...s, ask: { what: m.what, by: 'peer' } });
+      return keep({
+        ...s,
+        ask: {
+          what: m.what,
+          by: 'peer',
+          ...(m.what === 'rematch' && m.game ? { game: m.game } : {}),
+        },
+      });
     }
     case 'answer': {
       if (s.ask?.by !== 'me' || s.ask.what !== m.what || m.r !== s.round) {
@@ -272,7 +301,9 @@ export function receive(s: Session, m: Msg): Out {
           notice:
             m.what === 'undo'
               ? '상대가 무르기를 거절했어요'
-              : '상대가 새 판을 거절했어요',
+              : s.ask.game && s.ask.game !== s.kind
+                ? '상대가 게임 바꾸기를 거절했어요'
+                : '상대가 새 판을 거절했어요',
         });
       if (m.what === 'undo') {
         // 받아들인 판과 내 판이 다르면 (일어나면 안 되지만) 무르지 않고 판을 맞춤
@@ -280,7 +311,9 @@ export function receive(s: Session, m: Msg): Out {
         return keep({ ...takeBack(s, 'me'), ask: null });
       }
       // 새 판: 방장이 시작 (상대가 받아들였으니 방장인 내가, 또는 방장이 start를 보내 줄 것)
-      return s.role === 'host' ? rematch(s) : keep({ ...s, ask: null });
+      return s.role === 'host'
+        ? rematch(s, s.ask.game)
+        : keep({ ...s, ask: null });
     }
     case 'resign':
       // 이전 판에서 온 기권은 무시 (판이 어긋났으면 맞춤)
@@ -295,18 +328,19 @@ export function receive(s: Session, m: Msg): Out {
         resigned: 'peer',
         ask: s.ask?.what === 'undo' ? null : s.ask,
       });
-    case 'emote':
-      return keep({ ...s, emote: { id: m.id, by: 'peer', at: Date.now() } });
+    case 'chat':
+      return keep({ ...s, chat: addChat(s.chat, m.text, 'peer') });
   }
 }
 
 /** 내 행동 */
 export type Action =
   | { t: 'place'; i: number }
-  | { t: 'ask'; what: Ask }
+  /** game: 새 판을 다른 게임으로 (게임 바꾸기) */
+  | { t: 'ask'; what: Ask; game?: GameId }
   | { t: 'reply'; ok: boolean }
   | { t: 'resign' }
-  | { t: 'emote'; id: Emote }
+  | { t: 'chat'; text: string }
   | { t: 'dismiss' };
 
 export function act(s: Session, a: Action): Out {
@@ -343,11 +377,12 @@ export function act(s: Session, a: Action): Out {
     }
     case 'ask': {
       if (s.ask || !s.started || !s.game) return none;
-      // 무르기는 판이 진행 중이고 내가 둔 수가 있을 때만
-      const mine = s.game.moves.some((_, k) => k % 2 === mySide(s));
+      // 무르기는 판이 진행 중이고 무를 수 있는 내 수가 있을 때만
+      const mine = canUndo(rules(s), s.game, mySide(s));
       if (a.what === 'undo' && (over(s) || !mine)) return none;
+      const game = a.what === 'rematch' && a.game ? { game: a.game } : {};
       return {
-        s: { ...s, ask: { what: a.what, by: 'me' } },
+        s: { ...s, ask: { what: a.what, by: 'me', ...game } },
         send: [
           {
             t: 'ask',
@@ -355,6 +390,7 @@ export function act(s: Session, a: Action): Out {
             r: s.round,
             n: s.game.moves.length,
             e: s.epoch,
+            ...game,
           },
         ],
       };
@@ -375,7 +411,7 @@ export function act(s: Session, a: Action): Out {
         return { s: { ...takeBack(s, 'peer'), ask: null }, send: [answer] };
       // 새 판을 받아들임: 방장이면 바로 시작, 상대면 방장의 start를 기다림
       if (s.role === 'host') {
-        const r = rematch(s);
+        const r = rematch(s, s.ask.game);
         return { s: r.s, send: [answer, ...r.send] };
       }
       return { s: { ...s, ask: null }, send: [answer] };
@@ -386,11 +422,14 @@ export function act(s: Session, a: Action): Out {
         s: { ...s, resigned: 'me', ask: s.ask?.what === 'undo' ? null : s.ask },
         send: [{ t: 'resign', r: s.round, e: s.epoch }],
       };
-    case 'emote':
+    case 'chat': {
+      const text = cleanChat(a.text);
+      if (!text) return none;
       return {
-        s: { ...s, emote: { id: a.id, by: 'me', at: Date.now() } },
-        send: [{ t: 'emote', id: a.id }],
+        s: { ...s, chat: addChat(s.chat, text, 'me') },
+        send: [{ t: 'chat', text }],
       };
+    }
     case 'dismiss':
       return { s: { ...s, notice: null }, send: [] };
   }
@@ -427,7 +466,7 @@ export function restore(x: unknown): Session | null {
   if (!x || typeof x !== 'object') return null;
   const o = x as Snapshot;
   if (o.role !== 'host' && o.role !== 'guest') return null;
-  if (!(o.kind in RULES) || typeof o.guestFirst !== 'boolean') return null;
+  if (!isGameId(o.kind) || typeof o.guestFirst !== 'boolean') return null;
   if (!Number.isInteger(o.round) || o.round < 1 || !Array.isArray(o.moves))
     return null;
   if (o.resigned !== null && o.resigned !== 'me' && o.resigned !== 'peer')

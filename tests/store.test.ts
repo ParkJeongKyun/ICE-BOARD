@@ -1,3 +1,4 @@
+import { PROTOCOL } from '../src/net/protocol';
 /* 저장: 새로 고침해도 남는 설정·하던 판, 망가진 저장은 버림 */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { move, newChess, play } from '../src/games/chess';
@@ -97,7 +98,7 @@ describe('저장', () => {
     let s: Session = newSession('host', 'omok');
     store.saveOnline(s);
     expect(store.loadOnline()).toBeNull();
-    s = receive(s, { t: 'hello', v: 5, name: '상대' }).s;
+    s = receive(s, { t: 'hello', v: PROTOCOL, name: '상대' }).s;
     s = { ...s, game: place(s.game as ReturnType<typeof newOmok>, at(7, 7)) };
     store.saveOnline(s);
     const back = store.loadOnline()!;

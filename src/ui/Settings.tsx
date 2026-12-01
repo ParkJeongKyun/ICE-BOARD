@@ -1,0 +1,257 @@
+/*
+ * 설정 창 (첫 화면·대전 화면의 [설정]): 언어 (한국어·English), 배경 음악 (켜고 끔·크기), 온라인 이름 (첫 화면에서만), 진동 (지원하는 기기만)
+ * 고른 값은 바로 이 브라우저에 저장, 바깥을 누르거나 Esc·X로 닫음
+ */
+import { useEffect, useRef, useState } from 'react';
+import styled from 'styled-components';
+import { loadBuzz, saveBuzz } from './store';
+import { loadMusic, loadMusicVol, setMusic, setMusicVol } from './music';
+import { useEscape } from './escape';
+import { L, setLang, useLang } from './i18n';
+import { IconButton } from './icons';
+import { C, backdrop, dialogCard, pixelBox } from './theme';
+
+export default function Settings({
+  name,
+  onName,
+  onClose,
+}: {
+  /** 온라인 이름 (대전 중에는 바꿀 수 없으니 넘기지 않음) */
+  name?: string;
+  onName?: (n: string) => void;
+  onClose: () => void;
+}) {
+  const [vibrate, setVibrate] = useState(loadBuzz);
+  const [music, setMusicOn] = useState(loadMusic);
+  const [vol, setVol] = useState(loadMusicVol);
+  const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
+  const close = useRef<HTMLButtonElement>(null);
+  const lang = useLang();
+  const done = useRef(onClose);
+  done.current = onClose;
+  useEffect(() => close.current?.focus(), []);
+  useEscape(() => done.current());
+
+  return (
+    <Back onClick={onClose}>
+      <div
+        className="card"
+        role="dialog"
+        aria-modal="true"
+        aria-label={L('설정', 'Settings')}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header>
+          <h2>{L('설정', 'Settings')}</h2>
+          <IconButton
+            icon="close"
+            label={L('닫기', 'Close')}
+            onClick={onClose}
+            ref={close}
+          />
+        </header>
+        <div className="row">
+          <span>{L('언어', 'Language')}</span>
+          <div className="seg" role="radiogroup" aria-label="Language">
+            {(
+              [
+                ['ko', '한국어'],
+                ['en', 'English'],
+              ] as const
+            ).map(([id, name]) => (
+              <button
+                key={id}
+                role="radio"
+                aria-checked={lang === id}
+                onClick={() => setLang(id)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+        {onName && (
+          <label className="row">
+            <span>{L('온라인 이름', 'Online name')}</span>
+            <input
+              value={name ?? ''}
+              maxLength={16}
+              placeholder={L('이름', 'Name')}
+              onChange={(e) => onName(e.target.value)}
+            />
+          </label>
+        )}
+        <div className="row">
+          <span>{L('배경 음악', 'Music')}</span>
+          <button
+            className="switch"
+            role="switch"
+            aria-checked={music}
+            onClick={() => {
+              setMusic(!music);
+              setMusicOn(!music);
+            }}
+          >
+            <i className="track" aria-hidden="true">
+              <i className="knob" />
+            </i>
+            {music ? L('켜짐', 'On') : L('꺼짐', 'Off')}
+          </button>
+          {music && (
+            <input
+              className="vol"
+              type="range"
+              min={0.05}
+              max={1}
+              step={0.05}
+              value={vol}
+              aria-label={L('음악 크기', 'Music volume')}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setVol(v);
+                setMusicVol(v);
+              }}
+            />
+          )}
+        </div>
+        <div className="row">
+          <span>{L('진동', 'Vibration')}</span>
+          {canVibrate ? (
+            <button
+              className="switch"
+              role="switch"
+              aria-checked={vibrate}
+              onClick={() => {
+                saveBuzz(!vibrate);
+                setVibrate(!vibrate);
+              }}
+            >
+              <i className="track" aria-hidden="true">
+                <i className="knob" />
+              </i>
+              {vibrate ? L('켜짐', 'On') : L('꺼짐', 'Off')}
+            </button>
+          ) : (
+            <small>
+              {L(
+                '이 기기는 진동을 지원하지 않아요',
+                "This device doesn't support vibration"
+              )}
+            </small>
+          )}
+        </div>
+      </div>
+    </Back>
+  );
+}
+
+const Back = styled.div`
+  ${backdrop}
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 1em;
+    width: min(22rem, 100%);
+    padding: 1.1em 1.2em 1em;
+    ${dialogCard}
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  /* 언어: 둘 중 하나 */
+  .seg {
+    display: flex;
+    gap: 4px;
+    button {
+      min-height: 36px;
+      padding: 0 0.8em;
+      border: 0;
+      font: inherit;
+      cursor: pointer;
+      color: ${C.sub};
+      background: ${C.panelDeep};
+      ${pixelBox(C.line)}
+    }
+    button[aria-checked='true'] {
+      color: ${C.ice};
+      ${pixelBox(C.accent)}
+    }
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.1em;
+    color: ${C.ice};
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+    font-size: 0.9em;
+    color: ${C.sub};
+    > span {
+      min-width: 5.5em;
+    }
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.5em 0.7em;
+    border: 0;
+    font: inherit;
+    color: ${C.text};
+    background: ${C.panelDeep};
+    ${pixelBox(C.line)}
+  }
+  /* 켜고 끄는 단추: 칸 안 네모가 오른쪽 (켜짐)·왼쪽 (꺼짐) */
+  /* 음악 크기: 도트 막대 */
+  .vol {
+    flex: 1;
+    min-width: 0;
+    accent-color: ${C.accent};
+  }
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6em;
+    min-height: 44px;
+    padding: 0 0.2em;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    color: ${C.sub};
+    background: none;
+  }
+  .track {
+    position: relative;
+    width: 2.8em;
+    height: 1.4em;
+    background: ${C.panelDeep};
+    ${pixelBox(C.line)}
+  }
+  .knob {
+    position: absolute;
+    top: 0.2em;
+    left: 0.2em;
+    width: 1em;
+    height: 1em;
+    background: ${C.faint};
+    transition: left 0.12s steps(3);
+  }
+  .switch[aria-checked='true'] {
+    color: ${C.ice};
+    .track {
+      background: #15305a;
+      ${pixelBox(C.accent)}
+    }
+    .knob {
+      left: 1.6em;
+      background: ${C.ice};
+    }
+  }
+  small {
+    color: ${C.faint};
+  }
+`;

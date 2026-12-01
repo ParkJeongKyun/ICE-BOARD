@@ -10,7 +10,9 @@ import {
   type ReactNode,
 } from 'react';
 import styled from 'styled-components';
-import { Button, C, pixelBox } from './theme';
+import { useEscape } from './escape';
+import { L } from './i18n';
+import { Button, C, backdrop, dialogCard } from './theme';
 
 type Pending = {
   text: string;
@@ -27,7 +29,7 @@ export function useConfirm(): [
   const okRef = useRef<HTMLButtonElement>(null);
 
   const ask = useCallback(
-    (text: string, ok = '확인', danger = false) =>
+    (text: string, ok = L('확인', 'OK'), danger = false) =>
       new Promise<boolean>((done) => setPending({ text, ok, danger, done })),
     []
   );
@@ -37,18 +39,12 @@ export function useConfirm(): [
   };
 
   useEffect(() => {
-    if (!pending) return;
-    okRef.current?.focus();
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        pending.done(false);
-        setPending(null);
-      }
-    };
-    addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
+    if (pending) okRef.current?.focus();
   }, [pending]);
+  useEscape(() => {
+    pending?.done(false);
+    setPending(null);
+  }, !!pending);
 
   const dialog = pending ? (
     <Back onClick={() => close(false)}>
@@ -61,7 +57,7 @@ export function useConfirm(): [
       >
         <p>{pending.text}</p>
         <div className="row">
-          <Button onClick={() => close(false)}>취소</Button>
+          <Button onClick={() => close(false)}>{L('취소', 'Cancel')}</Button>
           <Button
             ref={okRef}
             $tone={pending.danger ? 'red' : 'ice'}
@@ -77,14 +73,7 @@ export function useConfirm(): [
 }
 
 const Back = styled.div`
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1em;
-  background: rgba(4, 8, 18, 0.6);
+  ${backdrop}
 
   .card {
     display: flex;
@@ -93,8 +82,7 @@ const Back = styled.div`
     min-width: min(18rem, 100%);
     padding: 1.3em 1.2em 1em;
     text-align: center;
-    background: ${C.panel};
-    ${pixelBox(C.lineStrong, '#040a16')}
+    ${dialogCard}
   }
   p {
     margin: 0;

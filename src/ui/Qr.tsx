@@ -6,6 +6,7 @@ import qrcode from 'qrcode-generator';
 import { useEffect, useRef } from 'react';
 import styled from 'styled-components';
 import { C, pixelBox } from './theme';
+import { L } from './i18n';
 
 export default function Qr({
   text,
@@ -42,7 +43,11 @@ export default function Qr({
   }, [text, size]);
   return (
     <Frame>
-      <canvas ref={ref} role="img" aria-label="초대 링크 QR 코드" />
+      <canvas
+        ref={ref}
+        role="img"
+        aria-label={L('초대 링크 QR 코드', 'Invite link QR code')}
+      />
     </Frame>
   );
 }

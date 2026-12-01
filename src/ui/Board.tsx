@@ -8,7 +8,7 @@
  * - 움직임: 둔 돌이 떨어져 앉으며 눈가루, 이긴 줄은 반짝이며 통통, 마지막 수 위에 작은 화살표
  * - 오목 완성: 다섯 돌을 잇는 얼음 선이 빛나며 지나가고 눈이 내림, "오목!"
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SIZE, type Omok } from '../games/omok';
 import {
   PAL,
@@ -21,8 +21,9 @@ import {
   pointOf,
 } from './pixel';
 import { line3d, makeView, renderBoard3d } from './view3d';
-import { BoardWrap, clipTop, useFitScale } from './boardKit';
+import { BoardWrap, TapHint, clipTop, tapped, useFitScale } from './boardKit';
 import { useBanner } from './Banner';
+import { L } from './i18n';
 import { drawFx, line, ring, snow, type Fx } from './iceFx';
 
 const CENTER = Math.floor((SIZE * SIZE) / 2);
@@ -164,16 +165,17 @@ export default function Board({
   const moves = game.moves.length;
   const [banner, say, hush] = useBanner();
   const prevMoves = useRef(moves);
-  useEffect(() => {
-    live.current.dropAt = performance.now();
+  // 그리기 전에 (화면에 놓인 돌이 한 번 먼저 보였다가 떨어지지 않게)
+  useLayoutEffect(() => {
     setPending(null);
-    // 새 수로 다섯 줄이 됐을 때만 (무르기·처음 그릴 때는 아님)
+    // 새 수로 다섯 줄이 됐을 때만 (무르기·처음 그릴 때는 아님): 떨어지기도 새 수일 때만
     const was = prevMoves.current;
     prevMoves.current = moves;
     if (moves === was + 1) {
+      live.current.dropAt = performance.now();
       if (live.current.game.line) {
         live.current.won = true;
-        say('오목!', true);
+        say(L('오목!', 'Five in a row!'), true);
       }
     } else {
       // 무르기·새 판: 남아 있던 연출을 지움
@@ -336,6 +338,7 @@ export default function Board({
   const press = (i: number | null, touch: boolean) => {
     if (i === null || !playable || game.board[i]) return;
     if (touch && pending !== i) return setPending(i);
+    if (touch) tapped();
     setPending(null);
     onPlace(i);
   };
@@ -355,7 +358,9 @@ export default function Board({
       setCursor(y * SIZE + x);
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      if (cursor !== null && playable && !game.board[cursor]) onPlace(cursor);
+      // 커서가 아직 없으면 (눌러서 초점이 온 경우) 먼저 커서를 보여 줌
+      if (cursor === null) return setCursor(CENTER);
+      if (playable && !game.board[cursor]) onPlace(cursor);
     }
   };
 
@@ -375,15 +380,24 @@ export default function Board({
         }}
         tabIndex={0}
         role="grid"
-        aria-label={`오목판, ${game.result ? '판이 끝남' : `${game.turn === 'black' ? '흑' : '백'} 차례`}. 화살표로 자리를 옮기고 Enter로 둬요`}
+        aria-label={L(
+          `오목판, ${game.result ? '판이 끝남' : `${game.turn === 'black' ? '흑' : '백'} 차례`}. 화살표로 자리를 옮기고 Enter로 둬요`,
+          `Gomoku board, ${game.result ? 'game over' : `${game.turn === 'black' ? 'Black' : 'White'} to move`}. Arrow keys to move, Enter to place`
+        )}
         onKeyDown={key}
-        onFocus={() => cursor === null && setCursor(CENTER)}
+        // 키보드로 왔을 때만 커서 (누르거나 만져서 생긴 초점이면 커서·흐린 돌이 가운데 박히지 않게)
+        onFocus={(e) =>
+          cursor === null &&
+          e.currentTarget.matches(':focus-visible') &&
+          setCursor(CENTER)
+        }
         onBlur={() => setCursor(null)}
         onPointerDown={(e) => (touchPress.current = e.pointerType !== 'mouse')}
         onPointerMove={(e) => e.pointerType === 'mouse' && setHover(pick(e))}
         onPointerLeave={() => setHover(null)}
         onClick={(e) => press(pick(e), touchPress.current)}
       />
+      <TapHint show={pending !== null} />
       {banner}
     </BoardWrap>
   );

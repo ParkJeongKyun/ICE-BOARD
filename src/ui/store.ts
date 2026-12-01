@@ -22,10 +22,14 @@ const KEY = {
   game: 'ice-board/game',
   flat: 'ice-board/flat',
   buzz: 'ice-board/buzz',
+  lan: 'ice-board/lan',
+  side: 'ice-board/side',
+  taps: 'ice-board/taps',
   local: 'ice-board/save/local',
   ai: 'ice-board/save/ai',
   online: 'ice-board/save/online',
   screen: 'ice-board/screen',
+  tetrisBest: 'ice-board/tetris-best',
 };
 
 function read(key: string): unknown {
@@ -72,13 +76,38 @@ export const loadLevel = (): Level => {
   return isLevel(v) ? v : 'normal';
 };
 export const saveLevel = (v: Level) => write(KEY.level, v);
-export const loadKind = (): GameId => {
+export const loadKind = (): GameId | 'tetris' => {
   const v = read(KEY.game);
-  return isGameId(v) ? v : 'omok';
+  return v === 'tetris' || isGameId(v) ? v : 'omok';
 };
-export const saveKind = (v: GameId) => write(KEY.game, v);
+export const saveKind = (v: GameId | 'tetris') => write(KEY.game, v);
 export const loadFlat = () => read(KEY.flat) === true;
 export const saveFlat = (v: boolean) => write(KEY.flat, v);
+/** 손가락으로 두 번 눌러 둔 횟수 (몇 번 해 보면 안내를 그만 띄움) */
+export const loadTaps = () => {
+  const v = read(KEY.taps);
+  return typeof v === 'number' && v >= 0 ? v : 0;
+};
+export const saveTaps = (n: number) => write(KEY.taps, n);
+/** 같은 와이파이용 이 기기 IP (사람이 넣은 것) */
+export const loadLan = () => {
+  const v = read(KEY.lan);
+  return typeof v === 'string' ? v.slice(0, 15) : '';
+};
+export const saveLan = (v: string) => write(KEY.lan, v.slice(0, 15));
+/** 컴퓨터와 둘 때 내 쪽: 0 먼저 (흑·백·초·선), 1 나중, 'random' 무작위 */
+export type SidePick = Side | 'random';
+export const loadSide = (): SidePick => {
+  const v = read(KEY.side);
+  return v === 0 || v === 1 || v === 'random' ? v : 0;
+};
+export const saveSide = (v: SidePick) => write(KEY.side, v);
+/** 테트리스 최고 점수 */
+export const loadTetrisBest = () => {
+  const v = read(KEY.tetrisBest);
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
+};
+export const saveTetrisBest = (n: number) => write(KEY.tetrisBest, n);
 /** 진동 (처음에는 켜짐) */
 export const loadBuzz = () => read(KEY.buzz) !== false;
 export const saveBuzz = (v: boolean) => write(KEY.buzz, v);

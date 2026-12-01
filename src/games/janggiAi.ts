@@ -190,15 +190,3 @@ export function janggiMove(
   }
   return best;
 }
-
-/** 첫 수마다 점수 (깊이 d, 시험·확인용) */
-export function rootScores(g: Janggi, d: number): [number, number][] {
-  const p: Pos = { b: g.b.slice(), turn: g.turn };
-  const s: Search = { nodes: 0, deadline: Infinity, stop: false };
-  return legal(p).map((m) => {
-    const u = make(p, m);
-    const v = facing(p) ? 0 : -negamax(p, d - 1, -Infinity, Infinity, s, 1);
-    unmake(p, m, u);
-    return [m, v];
-  });
-}

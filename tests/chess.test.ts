@@ -89,6 +89,13 @@ describe('체스 규칙', () => {
     expect(bare.reason).toBe('기물 부족');
   });
 
+  it('3회 반복: 잡을 폰이 없는 앙파상 칸은 다른 판으로 치지 않음', () => {
+    // e2e4 직후 (앙파상 칸 e3, 잡을 흑 폰 없음)와 말이 돌아온 뒤가 같은 판
+    const g = line('e2e4 g8f6 g1f3 f6g8 f3g1 g8f6 g1f3 f6g8 f3g1');
+    expect(g.result).toBe('draw');
+    expect(g.reason).toBe('3회 반복');
+  });
+
   it('3회 반복은 무승부', () => {
     const g = line('g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8');
     expect(g.result).toBe('draw');

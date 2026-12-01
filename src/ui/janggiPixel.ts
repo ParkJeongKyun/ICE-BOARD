@@ -176,6 +176,8 @@ const LIGHT = (() => {
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 let fontReady = false;
+/** 글꼴을 이미 불러왔는지 */
+export const isFontReady = () => fontReady;
 /** 글꼴을 다 불러온 뒤 한 번 (그 전에 만든 알 그림은 버림) */
 export function whenFontReady(done: () => void) {
   if (fontReady || typeof document === 'undefined') return;
@@ -439,6 +441,14 @@ export function drawJanggiAt(
 }
 
 /** 화면 칸에 쓰는 작은 알 그림 (데이터 주소) */
+const icons = new Map<string, string>();
 export function janggiIcon(piece: Piece) {
-  return janggiSprite(piece, pieceWidth(kindOf(piece), 0.85), 0.9).toDataURL();
+  // 글꼴을 불러오기 전 그림은 저장하지 않음 (글자가 흐림)
+  const key = piece + fontReady;
+  let v = icons.get(key);
+  if (!v) {
+    v = janggiSprite(piece, pieceWidth(kindOf(piece), 0.85), 0.9).toDataURL();
+    if (fontReady) icons.set(key, v);
+  }
+  return v;
 }

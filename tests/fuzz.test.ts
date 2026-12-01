@@ -1,6 +1,6 @@
 /* 받은 메시지 확인: 아무렇게나 만든 글·값을 넣어도 예외 없이 null 또는 맞는 모양만, 맞는 메시지는 그대로 */
 import { describe, expect, it } from 'vitest';
-import { EMOTES, MAX_TEXT, parse, type Msg } from '../src/net/protocol';
+import { MAX_TEXT, parse, type Msg } from '../src/net/protocol';
 import { newSession, receive } from '../src/net/session';
 
 function rng(seed: number) {
@@ -36,7 +36,8 @@ const VALID: Msg[] = [
   { t: 'ask', what: 'undo', r: 1, n: 5, e: 0 },
   { t: 'answer', what: 'rematch', ok: true, r: 1, n: 0, e: 2 },
   { t: 'resign', r: 4, e: 1 },
-  ...EMOTES.map((id) => ({ t: 'emote', id }) as Msg),
+  { t: 'ask', what: 'rematch', r: 2, n: 0, e: 1, game: 'chess' },
+  { t: 'chat', text: 'GG' },
 ];
 
 describe('메시지 확인 (퍼징)', () => {
@@ -51,10 +52,12 @@ describe('메시지 확인 (퍼징)', () => {
         if (key === 't') continue;
         const { [key]: _, ...without } = m as Record<string, unknown>;
         void _;
-        expect(
-          parse(JSON.stringify(without)),
-          `${m.t} 빠짐: ${key}`
-        ).toBeNull();
+        // 없어도 되는 칸 (게임 바꾸기의 game)은 빼도 받음
+        if (!(m.t === 'ask' && key === 'game'))
+          expect(
+            parse(JSON.stringify(without)),
+            `${m.t} 빠짐: ${key}`
+          ).toBeNull();
         for (const v of bad) {
           const changed = { ...m, [key]: v };
           const got = parse(JSON.stringify(changed));

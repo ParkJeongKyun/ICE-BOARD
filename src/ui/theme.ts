@@ -1,8 +1,9 @@
 import styled, { createGlobalStyle, css } from 'styled-components';
 import uiFont from './ui-font.woff2';
 
-/** 휴대폰 (세로 화면) */
-export const PHONE = '@media (max-width: 640px)';
+/** 휴대폰 (세로 화면): matchMedia용 조건 · CSS용 */
+export const PHONE_Q = '(max-width: 640px)';
+export const PHONE = `@media ${PHONE_Q}`;
 
 /**
  * 도트 얼음 테마: 겨울밤 남색 바탕, 얼음판은 옅은 하늘색, 포인트는 맑은 얼음색
@@ -16,13 +17,13 @@ export const C = {
   lineStrong: '#5d8fbf',
   text: '#eaf6ff',
   sub: '#9fbbd8',
-  faint: '#61809f',
+  // 작은 글씨도 읽히게 (배경과 명암비 AA)
+  faint: '#7c9aba',
   ice: '#c4ebff',
   iceDeep: '#7cbfe8',
   accent: '#8ee0ff',
   ink: '#081022',
   red: '#ff6b78',
-  gold: '#ffe27a',
 };
 
 export const Global = createGlobalStyle`
@@ -63,6 +64,23 @@ export const pixelBox = (edge: string, depth?: string) => css`
     -2px 0 0 0 ${edge},
     2px 0 0 0 ${edge}
       ${depth ? `, 0 6px 0 0 ${depth}, -2px 4px 0 0 ${depth}, 2px 4px 0 0 ${depth}` : ''};
+`;
+
+/** 떠 있는 창의 바탕 (화면 전체를 어둡게, 가운데 창): 설정·규칙·확인·게임 고르기 */
+export const backdrop = css`
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1em;
+  background: rgba(4, 8, 18, 0.6);
+`;
+/** 떠 있는 창 (밝은 테두리 + 아래 그림자) */
+export const dialogCard = css`
+  background: ${C.panel};
+  ${pixelBox(C.lineStrong, '#040a16')}
 `;
 
 /** 창: 짙은 남색 판 + 도트 테두리 */
@@ -121,9 +139,13 @@ export const Button = styled.button<{ $tone?: keyof typeof TONE }>`
     transform: translateY(4px);
     ${({ $tone = 'plain' }) => pixelBox(TONE[$tone].edge)}
   }
+  /* 못 누름: 어떤 빛깔이든 같은 흐린 모양 (얼음빛 단추가 더 눈에 띄는 일 없게), 두께도 없앰 */
   &:disabled {
-    opacity: 0.4;
     cursor: default;
+    color: ${C.faint};
+    background: ${C.panelDeep};
+    ${pixelBox(C.line)}
+    transform: translateY(4px);
   }
 `;
 

@@ -312,6 +312,13 @@ export function drawPieceAt(
 }
 
 /** 화면 칸에 쓰는 작은 킹 그림 (데이터 주소) */
-export const kingIcon = (c: Color) => pieceSprite3d(c, 'k', 18).toDataURL();
-export const pieceIcon = (c: Color, k: Kind) =>
-  pieceSprite3d(c, k, 18).toDataURL();
+/** 그림 주소는 한 번만 만듦 (그릴 때마다 PNG로 바꾸지 않게) */
+const icons = new Map<string, string>();
+const iconOf = (c: Color, k: Kind) => {
+  const key = c + k;
+  let v = icons.get(key);
+  if (!v) icons.set(key, (v = pieceSprite3d(c, k, 18).toDataURL()));
+  return v;
+};
+export const kingIcon = (c: Color) => iconOf(c, 'k');
+export const pieceIcon = (c: Color, k: Kind) => iconOf(c, k);

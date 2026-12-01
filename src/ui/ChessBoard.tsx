@@ -1,12 +1,13 @@
 /*
  * 도트 체스판 (캔버스): 기울여 보기는 3D 원근 (먼 줄일수록 작게, 얼음에 기물이 비침, 앞면 두께·고드름), 위에서 보기는 평면
  * - 내 기물을 누르면 갈 수 있는 칸에 점 (잡는 칸은 고리), 그 칸을 누르면 둠 (다른 내 기물을 누르면 바꿔 고름)
+ * - 끌어 옮기기도 됨: 기물이 손을 따라오고, 갈 수 있는 칸에 놓으면 둠 (손가락이면 기물을 손가락 위로 띄움)
  * - 폰이 끝 줄에 닿으면 승진 기물 고르기 (퀸·룩·비숍·나이트)
  * - 키보드: 화살표로 칸 옮기고 Enter·Space로 고르기·두기, Esc로 취소
  * - 움직임: 둔 기물이 미끄러지듯 옮겨 감, 마지막 수 칸 표시, 체크면 킹 칸이 붉게
  * - flip: 흑이 아래 (내가 흑일 때)
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import {
   PROMO_ID,
@@ -32,6 +33,7 @@ import {
   pieceIcon,
   squareAt,
 } from './chessPixel';
+import { L } from './i18n';
 import { PAL } from './pixel';
 import {
   BoardWrap,
@@ -39,6 +41,7 @@ import {
   eventFx,
   pickDrawn,
   useFitScale,
+  usePieceDrag,
   type Drawn,
 } from './boardKit';
 import { useBanner } from './Banner';
@@ -230,7 +233,10 @@ export default function ChessBoard({
   /** 화면 위 글 (체크!·체크메이트!) */
   const [banner, say, hush] = useBanner();
   const prev = useRef({ b: game.b, n: game.moves.length });
-  useEffect(() => {
+  /** 방금 둔 수가 끌어 놓은 것인지 */
+  const dropped = useRef(false);
+  // 그리기 전에 (옮겨 간 기물이 한 번 먼저 보였다가 미끄러지지 않게)
+  useLayoutEffect(() => {
     setSel(null);
     setPromo(null);
     // 새 수가 놓였을 때만 (무르기·새 판·처음 그릴 때는 아님): 미끄러지기, 잡힌 기물, 체크, 체크메이트
@@ -238,12 +244,15 @@ export default function ChessBoard({
     const was = prev.current;
     prev.current = { b: game.b, n: game.moves.length };
     if (game.moves.length !== was.n + 1) {
+      dropped.current = false;
       live.current.events = [];
       live.current.clearFx = true;
       hush();
       return;
     }
-    live.current.slideAt = performance.now();
+    // 끌어 놓은 수는 미끄러지지 않음 (이미 손으로 옮겨 놓음)
+    live.current.slideAt = dropped.current ? 0 : performance.now();
+    dropped.current = false;
     const mover = game.turn === 'w' ? 'b' : 'w';
     for (let sq = 0; sq < 64; sq++) {
       const before = was.b[sq];
@@ -253,10 +262,10 @@ export default function ChessBoard({
     const king = game.b.indexOf(game.turn === 'w' ? 'K' : 'k');
     if (game.reason === '체크메이트') {
       live.current.events.push({ t: 'mate', sq: king });
-      say('체크메이트!', true);
+      say(L('체크메이트!', 'Checkmate!'), true);
     } else if (!game.result && inCheck(game)) {
       live.current.events.push({ t: 'check', sq: king });
-      say('체크!');
+      say(L('체크!', 'Check!'));
     }
   }, [game, say, hush]);
   useEffect(() => {
@@ -306,8 +315,11 @@ export default function ChessBoard({
         if (k >= 0)
           tint(k, `rgba(255, 90, 110, ${0.35 + 0.15 * Math.sin(t * 6)})`);
       }
-      if (hover !== null && hover !== sel)
+      const dr = drag.current;
+      if (hover !== null && hover !== sel && !dr)
         tint(hover, 'rgba(255, 255, 255, 0.18)');
+      if (dr?.over != null && targets.some((m) => to(m) === dr.over))
+        tint(dr.over, 'rgba(255, 226, 122, 0.6)');
       // 갈 수 있는 칸 (기물보다 먼저: 기물이 표시를 살짝 가림): 빈 칸은 점, 잡는 칸은 네 모서리
       const seen = new Set<number>();
       for (const m of targets) {
@@ -383,7 +395,7 @@ export default function ChessBoard({
         for (let col = 0; col < 8; col++) {
           const sq = squareAt(row, col, live.current.flip);
           const x = game.b[sq];
-          if (!x) continue;
+          if (!x || dr?.sq === sq) continue;
           let { u, v } = centerUV(sq);
           let lift = 0;
           if (slide !== null && sq === to(slide)) {
@@ -446,6 +458,20 @@ export default function ChessBoard({
         });
       }
       drawn.current = boxes;
+      // 끄는 기물: 맨 위에, 발밑 자리에 (놓일 칸은 이 발밑 아래 칸)
+      const held = dr && game.b[dr.sq];
+      if (dr && held) {
+        drawPieceAt(
+          g,
+          colorOf(held),
+          kindOf(held),
+          dr.fx,
+          dr.fy,
+          heldK(dr.sq),
+          0,
+          'piece'
+        );
+      }
 
       // 얼음 연출: 새 일 → 연출 (잡힘: 얼어 부서짐, 체크: 서리 고리, 체크메이트: 얼음 결정·눈)
       for (const e of live.current.events.splice(0)) {
@@ -486,6 +512,8 @@ export default function ChessBoard({
 
   /** 칸을 누름: 고르기 / 두기 / 바꿔 고르기 / 취소 */
   const press = (sq: number | null) => {
+    // 다른 칸을 누르면 열려 있던 승진 고르기는 닫음 (옛 칸의 승진을 고르면 아무 일도 안 일어남)
+    setPromo(null);
     if (sq === null || !playable) return setSel(null);
     const x = game.b[sq];
     if (sel !== null) {
@@ -507,13 +535,68 @@ export default function ChessBoard({
     else setSel(null);
   };
 
+  const pickAt = (x: number, y: number) =>
+    aim(pickDrawn(drawn.current, x, y), P.square(x, y));
   const pick = (e: React.PointerEvent | React.MouseEvent) => {
     const r = canvas.current!.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * P.w;
-    const y = ((e.clientY - r.top) / r.height) * P.h;
-    const d = pickDrawn(drawn.current, x, y);
-    if (d !== null) return d;
-    return P.square(x, y);
+    return pickAt(
+      ((e.clientX - r.left) / r.width) * P.w,
+      ((e.clientY - r.top) / r.height) * P.h
+    );
+  };
+  /** 끄는 기물 크기 (처음 칸의 원근 크기보다 조금 크게: 들어 올린 느낌) */
+  const heldK = (sq: number) => {
+    const { row, col } = cellOf(sq, flip);
+    const b = P.box(row, col);
+    return P.at((b.u0 + b.u1) / 2, b.v0 + (b.v1 - b.v0) * 0.62).k * 1.15;
+  };
+  const { drag, handlers } = usePieceDrag(canvas, P, {
+    game,
+    base: (sq) => {
+      const { row, col } = cellOf(sq, flip);
+      const b = P.box(row, col);
+      return P.at((b.u0 + b.u1) / 2, b.v0 + (b.v1 - b.v0) * 0.62);
+    },
+    lift: (sq) => 10 * heldK(sq),
+    target: (x, y) => P.square(x, y),
+    pick: pickAt,
+    sel,
+    canGrab: (sq) => {
+      const x = game.b[sq];
+      return (
+        playable &&
+        !!x &&
+        colorOf(x) === me &&
+        game.turn === me &&
+        moves.some((m) => from(m) === sq)
+      );
+    },
+    grab: (sq) => {
+      setPromo(null);
+      setSel(sq);
+    },
+    press,
+    drop: (sq) => {
+      const ms = sq === null ? [] : targets.filter((m) => to(m) === sq);
+      if (!ms.length) return false;
+      // 바로 두는 수만 미끄러짐을 뺌 (승진은 고르는 창이 떠서, 취소하면 다음 수가 안 미끄러지는 일이 없게)
+      dropped.current = ms.length === 1 && !promoOf(ms[0]);
+      press(sq);
+      return true;
+    },
+  });
+  /**
+   * 누른 곳: 그린 기물 (top)과 판 위 칸 (under)
+   * 키 큰 기물이 뒤 칸을 가리므로, 기물을 고른 뒤에는 둘 중 갈 수 있는 칸을 먼저
+   */
+  const aim = (top: number | null, under: number | null) => {
+    if (sel !== null) {
+      const ok = (s: number | null) =>
+        s !== null && targets.some((m) => to(m) === s);
+      if (ok(top)) return top;
+      if (ok(under)) return under;
+    }
+    return top ?? under;
   };
 
   const key = (e: React.KeyboardEvent) => {
@@ -532,6 +615,8 @@ export default function ChessBoard({
       setCursor(flip ? (7 - row) * 8 + (7 - col) : row * 8 + col);
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
+      // 커서가 아직 없으면 (눌러서 초점이 온 경우) 먼저 커서를 보여 줌
+      if (cursor === null) return setCursor(flip ? 12 : 52);
       press(cursor);
     } else if (e.key === 'Escape') {
       setSel(null);
@@ -549,7 +634,7 @@ export default function ChessBoard({
     if (m !== undefined) onMove(m);
   };
 
-  const turnName = game.turn === 'w' ? '백' : '흑';
+  const turnName = game.turn === 'w' ? L('백', 'White') : L('흑', 'Black');
   return (
     <BoardWrap ref={wrap}>
       <canvas
@@ -560,31 +645,47 @@ export default function ChessBoard({
           width: P.w * scale,
           height: P.h * scale,
           cursor: playable ? 'pointer' : 'default',
+          // 둘 수 있을 때는 판 위에서 끌어도 화면이 밀리지 않게
+          touchAction: playable ? 'none' : undefined,
         }}
         tabIndex={0}
         role="grid"
-        aria-label={`체스판, ${game.result ? '판이 끝남' : `${turnName} 차례`}. 화살표로 칸을 옮기고 Enter로 고르고 둬요`}
+        aria-label={L(
+          `체스판, ${game.result ? '판이 끝남' : `${turnName} 차례`}. 화살표로 칸을 옮기고 Enter로 고르고 둬요`,
+          `Chess board, ${game.result ? 'game over' : `${turnName} to move`}. Arrow keys to move, Enter to select and place`
+        )}
         onKeyDown={key}
-        onFocus={() => cursor === null && setCursor(flip ? 12 : 52)}
+        // 키보드로 왔을 때만 커서 (누르거나 만져서 생긴 초점이면 커서·흐린 돌이 가운데 박히지 않게)
+        onFocus={(e) =>
+          cursor === null &&
+          e.currentTarget.matches(':focus-visible') &&
+          setCursor(flip ? 12 : 52)
+        }
         onBlur={() => setCursor(null)}
-        onPointerMove={(e) => e.pointerType === 'mouse' && setHover(pick(e))}
+        {...handlers}
+        onPointerMove={(e) => {
+          handlers.onPointerMove(e);
+          if (e.pointerType === 'mouse') setHover(pick(e));
+        }}
         onPointerLeave={() => setHover(null)}
-        onClick={(e) => press(pick(e))}
       />
       {banner}
       {promo && (
-        <Promo role="dialog" aria-label="승진할 기물">
-          <span>승진</span>
+        <Promo role="dialog" aria-label={L('승진할 기물', 'Promote to')}>
+          <span>{L('승진', 'Promote')}</span>
           {(['q', 'r', 'b', 'n'] as const).map((k) => (
             <Button
               key={k}
               onClick={() => choose(k)}
-              aria-label={{ q: '퀸', r: '룩', b: '비숍', n: '나이트' }[k]}
+              aria-label={L(
+                { q: '퀸', r: '룩', b: '비숍', n: '나이트' }[k],
+                { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' }[k]
+              )}
             >
               <img src={pieceIcon(me, k as Kind)} alt="" />
             </Button>
           ))}
-          <Button onClick={() => setPromo(null)}>취소</Button>
+          <Button onClick={() => setPromo(null)}>{L('취소', 'Cancel')}</Button>
         </Promo>
       )}
     </BoardWrap>

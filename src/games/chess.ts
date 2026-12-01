@@ -79,9 +79,21 @@ export function fromFen(fen: string): Pos {
   };
 }
 
-/** 판 모양 열쇠 (같은 판인지: 기물 자리 + 차례 + 캐슬링 + 앙파상) */
+/** 앙파상 칸: 실제로 잡을 폰이 옆에 있을 때만 (없으면 -1, 같은 판이 앙파상 칸 하나로 다른 판이 되지 않게) */
+function liveEp(p: Pos) {
+  if (p.ep < 0) return -1;
+  // 방금 두 칸 나온 폰 자리, 그 양옆에 지금 둘 쪽의 폰
+  const at = p.ep + (p.turn === 'w' ? 8 : -8);
+  const mine = p.turn === 'w' ? 'P' : 'p';
+  const c = at % 8;
+  return (c > 0 && p.b[at - 1] === mine) || (c < 7 && p.b[at + 1] === mine)
+    ? p.ep
+    : -1;
+}
+
+/** 판 모양 열쇠 (같은 판인지: 기물 자리 + 차례 + 캐슬링 + 잡을 수 있는 앙파상) */
 export const keyOf = (p: Pos) =>
-  p.b.map((x) => x ?? '.').join('') + p.turn + p.castle + p.ep;
+  p.b.map((x) => x ?? '.').join('') + p.turn + p.castle + liveEp(p);
 
 /* ---------- 공격·수 만들기 ---------- */
 
@@ -422,9 +434,16 @@ export function play(g: Chess, m: number): Chess | null {
   } else if (insufficient(p.b)) {
     next.result = 'draw';
     next.reason = '기물 부족';
+  } else if (next.moves.length >= MAX_PLIES) {
+    // 온라인 기록 상한 (protocol MAX_MOVES 2000)보다 먼저 끝냄: 넘으면 수·판 맞추기가 거절돼 판이 멈춤
+    next.result = 'draw';
+    next.reason = '수 제한';
   }
   return next;
 }
+
+/** 한 판 최대 수 (양쪽 합): 50수 규칙·3회 반복으로도 거의 닿지 않지만, 온라인 기록 상한 아래로 */
+export const MAX_PLIES = 1900;
 
 export function replay(moves: number[], fen = START): Chess {
   let g = newChess(fen);

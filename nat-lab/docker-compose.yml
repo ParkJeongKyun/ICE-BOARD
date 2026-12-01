@@ -1,0 +1,59 @@
+# NAT 실험실: 가상 인터넷 (STUN + 게임 파일) · 공유기 A·B · 공유기 뒤 브라우저
+# 실행은 run.sh (시나리오마다 공유기 방식·지연·같은/다른 공유기)
+name: ice-board-nat
+networks:
+  wan:
+    internal: true
+    ipam: { config: [{ subnet: 100.64.0.0/24 }] }
+  # 공유기 안쪽: 도커의 '내부 전용'은 다른 대역으로 가는 패킷을 막아 공유기를 못 거치므로 일반 망으로 두고,
+  # 브라우저는 기본 경로를 가상 공유기로 바꿔 (entry.sh) 그쪽으로만 나감
+  lana:
+    ipam: { config: [{ subnet: 10.10.1.0/24 }] }
+  lanb:
+    ipam: { config: [{ subnet: 10.10.2.0/24 }] }
+volumes:
+  shared:
+x-client: &client
+  build: ./client
+  cap_add: [NET_ADMIN]
+  volumes: [shared:/shared]
+services:
+  net:
+    build: ./net
+    volumes: [../dist:/site:ro]
+    networks: { wan: { ipv4_address: 100.64.0.10 } }
+  router-a:
+    build: ./router
+    cap_add: [NET_ADMIN]
+    sysctls: { net.ipv4.ip_forward: 1 }
+    environment: { NAT: '${NAT_A:-cone}' }
+    networks:
+      wan: { ipv4_address: 100.64.0.2 }
+      lana: { ipv4_address: 10.10.1.2 }
+  router-b:
+    build: ./router
+    cap_add: [NET_ADMIN]
+    sysctls: { net.ipv4.ip_forward: 1 }
+    environment: { NAT: '${NAT_B:-cone}' }
+    networks:
+      wan: { ipv4_address: 100.64.0.3 }
+      lanb: { ipv4_address: 10.10.2.2 }
+  host:
+    <<: *client
+    environment: { ROLE: host, RUN: '${RUN}', DELAY: '${DELAY:-0}', GW: 10.10.1.2, BLOCK_MDNS: '${BLOCK_MDNS:-0}' }
+    networks: { lana: { ipv4_address: 10.10.1.10 } }
+    depends_on: [net, router-a, router-b]
+  # 다른 공유기 (다른 집·휴대폰 데이터)
+  guest-b:
+    <<: *client
+    profiles: [diff]
+    environment: { ROLE: guest, RUN: '${RUN}', DELAY: '${DELAY:-0}', GW: 10.10.2.2, BLOCK_MDNS: '${BLOCK_MDNS:-0}' }
+    networks: { lanb: { ipv4_address: 10.10.2.10 } }
+    depends_on: [net, router-a, router-b]
+  # 같은 공유기 (같은 와이파이)
+  guest-a:
+    <<: *client
+    profiles: [same]
+    environment: { ROLE: guest, RUN: '${RUN}', DELAY: '${DELAY:-0}', GW: 10.10.1.2, BLOCK_MDNS: '${BLOCK_MDNS:-0}', LANIP: '${LANIP:-}' }
+    networks: { lana: { ipv4_address: 10.10.1.11 } }
+    depends_on: [net, router-a, router-b]

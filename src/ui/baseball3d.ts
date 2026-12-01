@@ -1,0 +1,903 @@
+/*
+ * 야구 3D 장면 (도트로 비춤): 실제 크기의 3차원 좌표 (m)에 경기장·투수·배트·공을 두고 포수 뒤 카메라로 원근 투영
+ * - 좌표: x 오른쪽 (1루 쪽), y 위, z 투수 쪽. 홈 플레이트 앞 끝 z = 0, 마운드 z = 18.4
+ * - 경기장: 화면 점마다 땅을 거꾸로 찾아 (광선 → 바닥) 잔디 결·내야 흙·파울 라인·베이스·마운드를 칠함 → 진짜 원근
+ * - 투수·배트: 구·캡슐 (거리장, SDF)로 만든 입체를 광선으로 비춰 빛 방향대로 4단계 명암 + 테두리 → 입체 도트
+ *   투수는 동작 단계 (0 서 있음 → 와인드업 → 던짐 → 마무리)마다, 배트는 높이·휘두른 정도마다 한 번 그려 둠
+ * - 공: 실제 물리 (중력 + 회전으로 생기는 힘)로 날아옴, 목표 지점·도착 시간에서 처음 속도를 거꾸로 구함
+ *   직구는 떠오르는 힘으로 거의 일직선, 커브는 아래로 강한 힘 (위로 던져 크게 떨어짐), 슬라이더는 바깥쪽으로 휨
+ */
+export const W = 240;
+export const H = 180;
+
+type V = [number, number, number];
+const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a: V, k: number): V => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const len = (a: V) => Math.sqrt(dot(a, a));
+const norm = (a: V): V => mul(a, 1 / len(a));
+const cross = (a: V, b: V): V => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const lerp = (a: V, b: V, k: number): V => add(a, mul(sub(b, a), k));
+
+/* ---------- 카메라 ---------- */
+// 포수 뒤 조금 높은 곳에서 망원으로 (중계 화면처럼): 투수와 존이 함께 크게 보임
+const CAM: V = [0.08, 1.95, -6.6];
+const LOOK: V = [0, 0.55, 14];
+const F = 560;
+const CX = W / 2;
+// 존 아래 볼 칸 (낮은 볼)까지 화면에 들어오게 조금 위로
+const CY = H * 0.36;
+const FWD = norm(sub(LOOK, CAM));
+const RIGHT = norm(cross([0, 1, 0], FWD));
+const UP = cross(FWD, RIGHT);
+
+/** 3D → 화면 (x, y, 깊이, 1m가 몇 점인지) */
+export function project(p: V) {
+  const d = sub(p, CAM);
+  const z = dot(d, FWD);
+  return {
+    x: CX + (F * dot(d, RIGHT)) / z,
+    y: CY - (F * dot(d, UP)) / z,
+    z,
+    s: F / z,
+  };
+}
+/** 화면 점 → 광선 방향 */
+function ray(sx: number, sy: number): V {
+  return norm(add(add(FWD, mul(RIGHT, (sx - CX) / F)), mul(UP, (CY - sy) / F)));
+}
+/** 화면 점 → z = 평면 위 (x, y) */
+export function onPlane(sx: number, sy: number, z: number) {
+  const d = ray(sx, sy);
+  const t = (z - CAM[2]) / d[2];
+  return { x: CAM[0] + d[0] * t, y: CAM[1] + d[1] * t };
+}
+
+/* ---------- 존·공 목표 ---------- */
+/**
+ * 실제 규격 (m): 홈 플레이트 폭 0.432 (앞 네모 0.216 + 뒤 뾰족 0.216, 앞 끝 z = 0, 뾰족한 끝 z = −0.432)
+ * 존: 플레이트 폭, 높이는 무릎 아래 (0.46) ~ 가슴과 허리띠 사이 (1.07) (보통 키 타자), 플레이트 가운데 (z = −0.1)
+ * 투수판 앞 끝은 플레이트 뾰족한 끝에서 18.44 (→ z 18.0), 마운드 지름 5.49 · 높이 0.254, 가운데는 투수판보다 0.46 앞
+ */
+export const PLATE = 0.432;
+export const ZONE = { x: PLATE / 2, y0: 0.46, y1: 1.07, z: -0.1 };
+const RUBBER_Z = 18.44 - PLATE;
+const MOUND_C = RUBBER_Z - 0.46;
+const ROW_Y = (r: number) => ZONE.y1 - ((r + 0.5) * (ZONE.y1 - ZONE.y0)) / 3;
+export const aimY = ROW_Y;
+/** 존 밖 칸 (둘레 16칸)이 존 가장자리에서 떨어진 거리 (m): 옆은 공 두 개쯤, 위아래는 조금 더 */
+const OUT_X = 0.17;
+const OUT_Y = 0.2;
+/** 아래 볼 칸은 조금 가깝게 (땅에 닿지 않게, 화면 아래로 빠지지 않게) */
+const OUT_Y_LOW = 0.16;
+/** 코스 (5×5 칸, 가운데 3×3이 존) → 공이 존을 지나는 3D 자리 */
+export function targetOf(zone: number): V {
+  const r = Math.floor(zone / 5);
+  const c = zone % 5;
+  const x =
+    c === 0
+      ? -ZONE.x - OUT_X
+      : c === 4
+        ? ZONE.x + OUT_X
+        : -ZONE.x + ((c - 0.5) * 2 * ZONE.x) / 3;
+  const y =
+    r === 0 ? ZONE.y1 + OUT_Y : r === 4 ? ZONE.y0 - OUT_Y_LOW : ROW_Y(r - 1);
+  return [x, y, ZONE.z];
+}
+/** 화면 점 → 코스 (5×5 칸, 멀면 null) */
+export function zoneAt(sx: number, sy: number) {
+  const p = onPlane(sx, sy, ZONE.z);
+  const H = ZONE.y1 - ZONE.y0;
+  if (
+    Math.abs(p.x) > ZONE.x + OUT_X * 2 ||
+    p.y > ZONE.y1 + OUT_Y * 2 ||
+    p.y < Math.max(0.03, ZONE.y0 - OUT_Y_LOW * 2)
+  )
+    return null;
+  const c =
+    p.x < -ZONE.x
+      ? 0
+      : p.x > ZONE.x
+        ? 4
+        : 1 + Math.min(2, Math.floor(((p.x + ZONE.x) / (2 * ZONE.x)) * 3));
+  const r =
+    p.y > ZONE.y1
+      ? 0
+      : p.y < ZONE.y0
+        ? 4
+        : 1 + Math.min(2, Math.floor(((ZONE.y1 - p.y) / H) * 3));
+  return r * 5 + c;
+}
+/** 존 밖 칸까지 포함한 바깥 테두리 (그리기용) */
+export const OUTER = {
+  x: ZONE.x + OUT_X * 2,
+  y0: ZONE.y0 - OUT_Y_LOW * 2,
+  y1: ZONE.y1 + OUT_Y * 2,
+};
+/** 화면 y → 노릴 높이 (0 위 · 1 가운데 · 2 아래) */
+export function aimAt(sx: number, sy: number) {
+  const y = onPlane(sx, sy, ZONE.z).y;
+  return y > ROW_Y(0) - 0.1 ? 0 : y > ROW_Y(1) - 0.1 ? 1 : 2;
+}
+
+/* ---------- 공의 날아옴 (물리) ---------- */
+/**
+ * 구종마다 도착 시간 (초)과 회전으로 생기는 가속 (중력 포함, m/s²): 실제보다 휨을 키워 화면에서 확실히 구별되게
+ * - 직구 (0.41초): 역회전이 띄우는 힘으로 중력이 덜 먹어 거의 일직선, 가장 빠름
+ * - 커브 (0.6초): 앞으로 도는 회전이 누름 → 처음엔 높이 떠오르다 끝에서 뚝 떨어짐 (곧은 길보다 가운데에서 약 0.7m 위)
+ * - 슬라이더 (0.5초): 옆으로 도는 회전 → 처음엔 몸쪽으로 오다가 끝에서 바깥쪽 (1루 쪽, x+)으로 크게 휨 + 조금 떨어짐
+ */
+export const FLIGHT_S = [0.41, 0.6, 0.5];
+const ACC: V[] = [
+  [0, -3.2, 0],
+  [1.2, -19, 0],
+  [16, -12, 0],
+];
+/** 공을 놓는 곳: 던지는 순간 투수 손 (투수판 앞 약 1.5m, 높이 약 1.85m: 스리쿼터) */
+let released: V | null = null;
+export const releasePoint = () => (released ??= poseAt(RELEASE_PHASE).haR);
+/** t초 뒤 공 자리 (목표에 정확히 닿게 처음 속도를 거꾸로 구함) */
+export function pitchAt(type: number, zone: number, t: number): V {
+  const T = FLIGHT_S[type];
+  const a = ACC[type];
+  const to = targetOf(zone);
+  const from = releasePoint();
+  const v0 = mul(sub(sub(to, from), mul(a, 0.5 * T * T)), 1 / T);
+  return add(add(from, mul(v0, t)), mul(a, 0.5 * t * t));
+}
+
+/* ---------- 경기장 (한 번) ---------- */
+const cache = new Map<string, { c: HTMLCanvasElement; x: number; y: number }>();
+
+function seeded(seed: number) {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+function hex(c: string): V {
+  const n = parseInt(c.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+export function stadium() {
+  const hit = cache.get('stadium');
+  if (hit) return hit.c;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(W, H);
+  const rnd = seeded(9);
+  const put = (x: number, y: number, col: V) => {
+    const i = (y * W + x) * 4;
+    img.data[i] = col[0];
+    img.data[i + 1] = col[1];
+    img.data[i + 2] = col[2];
+    img.data[i + 3] = 255;
+  };
+  const MOUND: V = [0, 0, MOUND_C];
+  const FENCE = 98;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const d = ray(x + 0.5, y + 0.5);
+      let col: V;
+      if (d[1] < -0.0005) {
+        const t = -CAM[1] / d[1];
+        const p = add(CAM, mul(d, t));
+        const [gx, , gz] = p;
+        const fromMound = Math.hypot(gx - MOUND[0], gz - MOUND[2]);
+        const fromHome = Math.hypot(gx, gz);
+        const foul = Math.abs(gx) > gz + 0.3;
+        if (fromHome > FENCE) {
+          col = hex('#173e68'); // 펜스 밑 (멀리)
+        } else if (Math.abs(Math.abs(gx) - gz) < 0.06 + t * 0.0016 && gz > 0) {
+          col = hex('#ffffff'); // 파울 라인
+        } else if (fromMound < 2.745) {
+          // 마운드 (지름 5.49m) + 투수판 (61×15cm)
+          const rubber =
+            Math.abs(gx) < 0.305 && gz > RUBBER_Z && gz < RUBBER_Z + 0.152;
+          col = rubber
+            ? hex('#ffffff')
+            : hex(fromMound < 1.6 ? '#bcd2ea' : '#a9c3de');
+        } else {
+          // 내야 흙: 홈 둘레·베이스 길·내야 둥근 띠, 그 안쪽은 잔디
+          const diamond = Math.abs(gx) + Math.abs(gz - 19.4) < 19.4;
+          const nearBase =
+            Math.hypot(gx - 19.4, gz - 19.4) < 2.2 ||
+            Math.hypot(gx + 19.4, gz - 19.4) < 2.2 ||
+            Math.hypot(gx, gz - 38.8) < 2.2;
+          const dirt =
+            !foul &&
+            (fromHome < 4 ||
+              nearBase ||
+              (fromMound < 29 &&
+                !(diamond && Math.abs(gx) + Math.abs(gz - 19.4) < 17.2)));
+          const base =
+            Math.max(Math.abs(gx - 19.4), Math.abs(gz - 19.4)) < 0.25 ||
+            Math.max(Math.abs(gx + 19.4), Math.abs(gz - 19.4)) < 0.25 ||
+            Math.max(Math.abs(gx), Math.abs(gz - 38.8)) < 0.25;
+          if (base) col = hex('#ffffff');
+          else if (dirt && !foul) {
+            const speck = rnd() < 0.07 ? -14 : 0;
+            col = add(hex('#a8c2de'), [speck, speck, speck]);
+          } else {
+            // 잔디: 체크 무늬로 깎은 결 (5m 칸), 멀수록 흐리게
+            const band = (Math.floor(gz / 5) + Math.floor((gx + 100) / 5)) % 2;
+            const base2 = band ? hex('#bfe6f8') : hex('#d2f0fd');
+            const fog = Math.min(1, t / 140);
+            col = lerp(base2, hex('#a8d0ea'), fog * 0.5).map(Math.round) as V;
+            if (foul) col = lerp(col, hex('#b0d6ee'), 0.4).map(Math.round) as V;
+          }
+        }
+        // 홈 플레이트: 앞 (z 0 ~ −0.216) 네모, 뒤 (~ −0.432) 뾰족
+        const ax = Math.abs(gx);
+        if (
+          gz <= 0 &&
+          gz >= -PLATE &&
+          ax <= PLATE / 2 &&
+          (gz >= -PLATE / 2 || ax <= gz + PLATE)
+        )
+          col = hex('#ffffff');
+        // 타석: 1.22 × 1.83m, 플레이트에서 0.152 떨어짐 (흰 분필 테두리 5cm)
+        const bx0 = PLATE / 2 + 0.152;
+        const inBox =
+          ax >= bx0 && ax <= bx0 + 1.22 && Math.abs(gz + PLATE / 2) <= 0.915;
+        const edge =
+          inBox &&
+          (ax - bx0 < 0.05 ||
+            bx0 + 1.22 - ax < 0.05 ||
+            0.915 - Math.abs(gz + PLATE / 2) < 0.05);
+        if (edge) col = hex('#f4fbff');
+      } else {
+        // 위: 펜스 → 관중석 → 하늘 (높이각으로)
+        const ang = Math.atan2(d[1], Math.hypot(d[0], d[2]));
+        const fenceTop = Math.atan2(3.2 - CAM[1], FENCE);
+        const standTop = Math.atan2(5.2, FENCE + 20);
+        if (ang < fenceTop) {
+          const k =
+            (ang - Math.atan2(-CAM[1], FENCE)) /
+            (fenceTop - Math.atan2(-CAM[1], FENCE));
+          // 펜스: 위 난간 (밝게) + 광고판 띠 + 벽
+          col =
+            k > 0.84
+              ? hex('#9fd4f2')
+              : k > 0.5
+                ? hex(
+                    ['#2f6fb0', '#3a5ab0', '#2a7a90', '#5a4a9a'][
+                      Math.floor(x / 30) % 4
+                    ]
+                  )
+                : hex('#1d4a7c');
+          if (k > 0.58 && k < 0.76 && x % 30 > 6 && x % 30 < 18)
+            col = hex('#d8ecfb');
+        } else if (ang < standTop) {
+          // 관중석: 어두운 계단 줄에 사람이 점점이 (밤 경기라 차분한 색), 줄 사이 난간
+          const kk = (ang - fenceTop) / (standTop - fenceTop);
+          const row = Math.floor(kk * 7);
+          const rowEdge = (kk * 7) % 1 > 0.82;
+          const shirts = [
+            '#9fc0e0',
+            '#c88a9a',
+            '#c8b070',
+            '#7aa8d0',
+            '#9a90d0',
+            '#6aa890',
+          ];
+          col = hex(rowEdge ? '#21385f' : row % 2 ? '#102240' : '#132849');
+          if (!rowEdge && (x + row * 2) % 3 === 0 && rnd() < 0.7)
+            col = hex(
+              rnd() < 0.35
+                ? '#d8b49a'
+                : shirts[Math.floor(rnd() * shirts.length)]
+            );
+        } else {
+          const k = Math.min(1, (ang - standTop) / 0.25);
+          col = lerp(hex('#16305a'), hex('#050b1e'), k).map(Math.round) as V;
+          if (rnd() < 0.006) col = hex('#e8f4ff');
+        }
+      }
+      put(x, y, col);
+    }
+  g.putImageData(img, 0, 0);
+  // 조명탑 (양옆 하늘): 기둥 + 불판 + 아래로 퍼지는 빛
+  for (const lx of [22, W - 22]) {
+    for (let k = 0; k < 30; k++) {
+      g.fillStyle = `rgba(255, 244, 200, ${0.08 - k * 0.0025})`;
+      g.fillRect(lx - 6 - k, 9 + k, 13 + k * 2, 1);
+    }
+    g.fillStyle = '#22365a';
+    g.fillRect(lx - 1, 8, 2, 18);
+    g.fillStyle = '#1a2a48';
+    g.fillRect(lx - 8, 1, 17, 8);
+    g.fillStyle = '#fff6d0';
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 2; j++) g.fillRect(lx - 7 + i * 4, 2 + j * 3, 3, 2);
+  }
+  cache.set('stadium', { c, x: 0, y: 0 });
+  return c;
+}
+
+/* ---------- 입체 (거리장) 그리기 ---------- */
+type Mat =
+  | 'uni'
+  | 'uniD'
+  | 'cap'
+  | 'skin'
+  | 'glove'
+  | 'belt'
+  | 'sock'
+  | 'shoe'
+  | 'wood'
+  | 'grip'
+  | 'batGlove'
+  | 'jersey'
+  | 'logo'
+  | 'sleeve'
+  | 'eye'
+  | 'gloveIn';
+/** 재질마다 명암 5단계 (어두움 → 밝음) */
+const RAMP: Record<Mat, string[]> = {
+  uni: ['#6a84a2', '#9cb4cc', '#c8dae9', '#e6f0f8', '#ffffff'],
+  uniD: ['#56708e', '#8aa2bc', '#b4c8dc', '#d6e4f0', '#eef5fb'],
+  cap: ['#0e2650', '#183e78', '#24569e', '#3470c4', '#5a94e0'],
+  logo: ['#0e2650', '#183e78', '#24569e', '#3470c4', '#5a94e0'],
+  sleeve: ['#0e2650', '#183e78', '#24569e', '#3470c4', '#4a84d8'],
+  skin: ['#94583e', '#c4805e', '#e2a684', '#f6c8a8', '#ffe2cc'],
+  eye: ['#0a1426', '#0a1426', '#14213a', '#14213a', '#22304e'],
+  glove: ['#3e2210', '#64381a', '#8a5428', '#ac713a', '#c98e52'],
+  gloveIn: ['#5a3418', '#7e4c24', '#a06432', '#bc7e42', '#d49a5a'],
+  belt: ['#0c1628', '#152440', '#1f3456', '#2c4670', '#3a5684'],
+  sock: ['#0e2650', '#183e78', '#24569e', '#3470c4', '#4a84d8'],
+  shoe: ['#080f1e', '#111c32', '#1c2a46', '#2a3c5e', '#3a5078'],
+  wood: ['#5e3618', '#8e5a30', '#b8824e', '#d8a670', '#f0c890'],
+  grip: ['#0c1628', '#18263e', '#26385a', '#34497a', '#46609a'],
+  batGlove: ['#7a1a2a', '#a82a3e', '#d03e54', '#ee5e72', '#ff8a9a'],
+  jersey: ['#56708e', '#8aa2bc', '#b4c8dc', '#d6e4f0', '#eef5fb'],
+};
+const OUTLINE = '#081428';
+const LIGHT = norm([-0.55, 0.75, -0.4]);
+
+type Prim =
+  | { k: 's'; c: V; r: number; m: Mat }
+  | { k: 'c'; a: V; b: V; ra: number; rb: number; m: Mat };
+
+/** 점 p에서 가장 가까운 면까지 거리와 재질 */
+function field(prims: Prim[], p: V): [number, Mat] {
+  let best = 1e9;
+  let mat: Mat = 'uni';
+  for (const q of prims) {
+    let d: number;
+    if (q.k === 's') d = len(sub(p, q.c)) - q.r;
+    else {
+      const ab = sub(q.b, q.a);
+      const t = Math.max(0, Math.min(1, dot(sub(p, q.a), ab) / dot(ab, ab)));
+      d = len(sub(p, add(q.a, mul(ab, t)))) - (q.ra + (q.rb - q.ra) * t);
+    }
+    if (d < best) {
+      best = d;
+      mat = q.m;
+    }
+  }
+  return [best, mat];
+}
+
+/** 입체들을 비춰 도트 그림으로 (화면에서 차지하는 네모만 계산), 테두리 둘러 줌 */
+function render(prims: Prim[], key: string) {
+  const hit = cache.get(key);
+  if (hit) return hit;
+  // 화면 네모: 모든 입체의 끝점을 투영 + 여유
+  let x0 = W,
+    y0 = H,
+    x1 = 0,
+    y1 = 0;
+  let near = 1e9;
+  let far = 0;
+  for (const q of prims) {
+    const pts =
+      q.k === 's'
+        ? [[q.c, q.r] as const]
+        : [[q.a, q.ra] as const, [q.b, q.rb] as const];
+    for (const [p, r] of pts) {
+      const s = project(p);
+      const pad = r * s.s + 2;
+      x0 = Math.min(x0, s.x - pad);
+      x1 = Math.max(x1, s.x + pad);
+      y0 = Math.min(y0, s.y - pad);
+      y1 = Math.max(y1, s.y + pad);
+      near = Math.min(near, len(sub(p, CAM)) - r - 0.05);
+      far = Math.max(far, len(sub(p, CAM)) + r + 0.05);
+    }
+  }
+  x0 = Math.floor(Math.max(-40, x0));
+  y0 = Math.floor(Math.max(-40, y0));
+  x1 = Math.ceil(Math.min(W + 40, x1));
+  y1 = Math.ceil(Math.min(H + 40, y1));
+  const w = Math.max(1, x1 - x0 + 2);
+  const h = Math.max(1, y1 - y0 + 2);
+  const mats: (Mat | null)[] = new Array(w * h).fill(null);
+  const tone: number[] = new Array(w * h).fill(0);
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const d = ray(x0 + i + 0.5 - 1, y0 + j + 0.5 - 1);
+      let t = near;
+      for (let step = 0; step < 64 && t < far; step++) {
+        const p = add(CAM, mul(d, t));
+        const [dist, mat] = field(prims, p);
+        if (dist < 0.002) {
+          const e = 0.004;
+          const n = norm([
+            field(prims, add(p, [e, 0, 0]))[0] -
+              field(prims, add(p, [-e, 0, 0]))[0],
+            field(prims, add(p, [0, e, 0]))[0] -
+              field(prims, add(p, [0, -e, 0]))[0],
+            field(prims, add(p, [0, 0, e]))[0] -
+              field(prims, add(p, [0, 0, -e]))[0],
+          ]);
+          const lam = Math.max(0, dot(n, LIGHT));
+          const rim = Math.max(0, 1 - Math.abs(dot(n, d)));
+          const v = 0.22 + 0.78 * lam - rim * 0.12;
+          // 5단계로 (도트 느낌): 경계 근처는 바둑판 점무늬로 섞어 부드럽게
+          const q = Math.max(0, Math.min(0.999, v)) * 5;
+          const f = q % 1;
+          const dither = f > 0.35 && f < 0.65 ? ((i + j) % 2 ? 0.5 : -0.5) : 0;
+          const lvl = Math.min(4, Math.max(0, Math.floor(q + dither)));
+          mats[j * w + i] = mat;
+          tone[j * w + i] = lvl;
+          break;
+        }
+        t += Math.max(dist * 0.85, 0.0015);
+      }
+    }
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const m = mats[j * w + i];
+      if (m) {
+        g.fillStyle = RAMP[m][tone[j * w + i]];
+        g.fillRect(i, j, 1, 1);
+      } else {
+        const nb =
+          (i > 0 && mats[j * w + i - 1]) ||
+          (i < w - 1 && mats[j * w + i + 1]) ||
+          (j > 0 && mats[(j - 1) * w + i]) ||
+          (j < h - 1 && mats[(j + 1) * w + i]);
+        if (nb) {
+          g.fillStyle = OUTLINE;
+          g.fillRect(i, j, 1, 1);
+        }
+      }
+    }
+  const out = { c, x: x0 - 1, y: y0 - 1 };
+  cache.set(key, out);
+  return out;
+}
+
+/* ---------- 투수 ---------- */
+/** 투수 발 기준: 투수판 위 (마운드 높이 0.254) */
+const MOUND_TOP: V = [0, 0.254, RUBBER_Z + 0.08];
+/** 앞으로 내딛는 보폭·팔 뻗음을 실제처럼 늘림 (열쇠 자세의 앞쪽 z에 곱함): 공을 투수판 앞 약 1.6m에서 놓게 */
+const STRIDE = 1.9;
+type Pose = Record<
+  | 'head'
+  | 'neck'
+  | 'pelvis'
+  | 'shR'
+  | 'elR'
+  | 'haR'
+  | 'shL'
+  | 'elL'
+  | 'haL'
+  | 'hipR'
+  | 'knR'
+  | 'ftR'
+  | 'hipL'
+  | 'knL'
+  | 'ftL',
+  V
+>;
+/** 동작 열쇠 자세 (마운드 위 기준, 투수는 카메라를 봄: 오른팔은 화면 왼쪽 x−) */
+const KEYS: [number, Pose][] = [
+  [
+    0,
+    {
+      head: [0, 1.74, 0],
+      neck: [0, 1.56, 0],
+      pelvis: [0, 1.0, 0],
+      shR: [-0.2, 1.48, 0],
+      elR: [-0.16, 1.24, -0.12],
+      haR: [0.0, 1.22, -0.2],
+      shL: [0.2, 1.48, 0],
+      elL: [0.18, 1.24, -0.12],
+      haL: [0.04, 1.24, -0.22],
+      hipR: [-0.11, 0.98, 0],
+      knR: [-0.14, 0.52, -0.02],
+      ftR: [-0.16, 0.06, 0],
+      hipL: [0.11, 0.98, 0],
+      knL: [0.14, 0.52, -0.02],
+      ftL: [0.16, 0.06, 0],
+    },
+  ],
+  // 두 손을 머리 위로 (와인드업 시작이 멀리서도 보이게)
+  [
+    0.2,
+    {
+      head: [0, 1.75, 0.02],
+      neck: [0, 1.57, 0.02],
+      pelvis: [0, 1.0, 0.02],
+      shR: [-0.2, 1.5, 0.02],
+      elR: [-0.26, 1.76, 0.0],
+      haR: [-0.06, 2.0, -0.04],
+      shL: [0.2, 1.5, 0.02],
+      elL: [0.26, 1.76, 0.0],
+      haL: [0.06, 2.0, -0.04],
+      hipR: [-0.11, 0.98, 0.02],
+      knR: [-0.14, 0.52, 0.0],
+      ftR: [-0.16, 0.06, 0.02],
+      hipL: [0.11, 0.98, 0.02],
+      knL: [0.14, 0.53, -0.02],
+      ftL: [0.16, 0.07, 0.0],
+    },
+  ],
+  // 다리 들기: 앞 무릎을 가슴 높이까지 높이, 두 손은 가슴 앞에 모음 (여기서 잠깐 멈췄다 내딛음)
+  [
+    0.44,
+    {
+      head: [-0.05, 1.77, 0.06],
+      neck: [-0.04, 1.58, 0.06],
+      pelvis: [-0.04, 1.03, 0.06],
+      shR: [-0.22, 1.49, 0.08],
+      elR: [-0.28, 1.3, -0.08],
+      haR: [-0.06, 1.38, -0.18],
+      shL: [0.16, 1.5, 0.0],
+      elL: [0.26, 1.3, -0.1],
+      haL: [0.04, 1.38, -0.2],
+      hipR: [-0.14, 1.0, 0.06],
+      knR: [-0.17, 0.53, 0.05],
+      ftR: [-0.18, 0.06, 0.06],
+      hipL: [0.08, 1.02, 0.0],
+      knL: [0.16, 1.32, -0.3],
+      ftL: [0.2, 0.9, -0.36],
+    },
+  ],
+  // 손을 나누며 팔을 뒤로 (공을 든 오른팔이 크게 뒤로 감)
+  [
+    0.54,
+    {
+      head: [-0.05, 1.74, 0.0],
+      neck: [-0.04, 1.56, 0.02],
+      pelvis: [-0.03, 1.0, 0.02],
+      shR: [-0.24, 1.48, 0.08],
+      elR: [-0.5, 1.5, 0.2],
+      haR: [-0.66, 1.76, 0.34],
+      shL: [0.16, 1.5, -0.04],
+      elL: [0.32, 1.42, -0.22],
+      haL: [0.42, 1.34, -0.34],
+      hipR: [-0.14, 1.0, 0.05],
+      knR: [-0.17, 0.53, 0.04],
+      ftR: [-0.18, 0.06, 0.05],
+      hipL: [0.08, 1.0, -0.04],
+      knL: [0.2, 1.06, -0.4],
+      ftL: [0.2, 0.62, -0.52],
+    },
+  ],
+  [
+    0.66,
+    {
+      head: [-0.06, 1.62, -0.35],
+      neck: [-0.05, 1.45, -0.3],
+      pelvis: [-0.02, 0.92, -0.1],
+      shR: [-0.25, 1.42, -0.2],
+      elR: [-0.42, 1.74, -0.12],
+      haR: [-0.36, 2.02, -0.32],
+      shL: [0.16, 1.4, -0.38],
+      elL: [0.34, 1.24, -0.5],
+      haL: [0.26, 1.08, -0.42],
+      hipR: [-0.13, 0.92, -0.05],
+      knR: [-0.2, 0.48, 0.12],
+      ftR: [-0.22, 0.08, 0.32],
+      hipL: [0.1, 0.92, -0.18],
+      knL: [0.18, 0.52, -0.62],
+      ftL: [0.2, 0.06, -0.9],
+    },
+  ],
+  [
+    0.78,
+    {
+      head: [-0.02, 1.5, -0.55],
+      neck: [-0.02, 1.34, -0.48],
+      pelvis: [0.0, 0.88, -0.24],
+      shR: [-0.22, 1.32, -0.42],
+      elR: [-0.42, 1.44, -0.62],
+      haR: [-0.4, 1.6, -0.82],
+      shL: [0.18, 1.3, -0.5],
+      elL: [0.36, 1.08, -0.44],
+      haL: [0.3, 0.94, -0.3],
+      hipR: [-0.12, 0.9, -0.15],
+      knR: [-0.2, 0.5, 0.14],
+      ftR: [-0.22, 0.12, 0.38],
+      hipL: [0.1, 0.88, -0.34],
+      knL: [0.16, 0.48, -0.72],
+      ftL: [0.2, 0.06, -0.92],
+    },
+  ],
+  [
+    1,
+    {
+      head: [0.08, 1.36, -0.62],
+      neck: [0.06, 1.22, -0.56],
+      pelvis: [0.04, 0.84, -0.36],
+      shR: [-0.14, 1.2, -0.56],
+      elR: [0.06, 0.98, -0.78],
+      haR: [0.3, 0.84, -0.66],
+      shL: [0.24, 1.2, -0.52],
+      elL: [0.4, 1.0, -0.34],
+      haL: [0.32, 0.92, -0.18],
+      hipR: [-0.1, 0.86, -0.3],
+      knR: [-0.1, 0.62, -0.06],
+      ftR: [-0.12, 0.36, 0.22],
+      hipL: [0.12, 0.84, -0.42],
+      knL: [0.16, 0.46, -0.74],
+      ftL: [0.2, 0.06, -0.92],
+    },
+  ],
+];
+/** 던지는 순간 (동작 단계) */
+export const RELEASE_PHASE = 0.78;
+
+function poseAt(p: number): Pose {
+  let i = 0;
+  while (i < KEYS.length - 2 && p > KEYS[i + 1][0]) i++;
+  const [pa, A] = KEYS[i];
+  const [pb, B] = KEYS[i + 1];
+  const k0 = Math.max(0, Math.min(1, (p - pa) / (pb - pa)));
+  const k = k0 * k0 * (3 - 2 * k0);
+  const out = {} as Pose;
+  for (const n of Object.keys(A) as (keyof Pose)[]) {
+    const r = lerp(A[n], B[n], k);
+    if (r[2] < 0) r[2] *= STRIDE;
+    out[n] = add(MOUND_TOP, r);
+  }
+  return out;
+}
+
+/** 투수 (동작 단계 0~1, 32단계로 나눠 그려 둠) */
+export function pitcherAt(phase: number) {
+  const step = Math.round(Math.max(0, Math.min(1, phase)) * 32);
+  const P = poseAt(step / 32);
+  const cap = (a: V, b: V, ra: number, rb: number, m: Mat): Prim => ({
+    k: 'c',
+    a,
+    b,
+    ra,
+    rb,
+    m,
+  });
+  const sph = (c: V, r: number, m: Mat): Prim => ({ k: 's', c, r, m });
+  // 몸이 향한 쪽 (가슴 앞): 목 → 골반 방향과 어깨 방향에서
+  const up = norm(sub(P.neck, P.pelvis));
+  const across = norm(sub(P.shL, P.shR));
+  const front = norm(cross(up, across)); // 카메라 쪽 (z−)
+  const chest = add(lerp(P.pelvis, P.neck, 0.72), mul(front, 0.02));
+  const capTop = add(P.head, add(mul(up, 0.045), mul(front, -0.01)));
+  const brim = add(P.head, add(mul(up, 0.04), mul(front, 0.1)));
+  const eye = (side: number) =>
+    add(
+      P.head,
+      add(add(mul(across, side * 0.046), mul(up, -0.01)), mul(front, 0.112))
+    );
+  const prims: Prim[] = [
+    // 다리: 허벅지·무릎 (통 넓은 유니폼 바지) → 정강이 아래 (파란 양말) → 신발 (발끝이 앞으로)
+    cap(P.hipR, P.knR, 0.1, 0.085, 'uniD'),
+    cap(P.knR, lerp(P.knR, P.ftR, 0.45), 0.085, 0.07, 'uniD'),
+    cap(lerp(P.knR, P.ftR, 0.45), P.ftR, 0.062, 0.05, 'sock'),
+    cap(
+      add(P.ftR, [0, -0.03, 0.04]),
+      add(P.ftR, [0, -0.03, -0.13]),
+      0.048,
+      0.054,
+      'shoe'
+    ),
+    cap(P.hipL, P.knL, 0.1, 0.085, 'uni'),
+    cap(P.knL, lerp(P.knL, P.ftL, 0.45), 0.085, 0.07, 'uni'),
+    cap(lerp(P.knL, P.ftL, 0.45), P.ftL, 0.062, 0.05, 'sock'),
+    cap(
+      add(P.ftL, [0, -0.03, 0.04]),
+      add(P.ftL, [0, -0.03, -0.13]),
+      0.048,
+      0.054,
+      'shoe'
+    ),
+    // 몸통: 골반 → 가슴 (어깨 쪽이 넓음), 허리띠, 가슴 로고
+    sph(P.pelvis, 0.16, 'uniD'),
+    cap(P.pelvis, chest, 0.17, 0.22, 'uni'),
+    cap(chest, P.neck, 0.22, 0.13, 'uni'),
+    cap(
+      add(P.pelvis, mul(across, -0.13)),
+      add(P.pelvis, mul(across, 0.13)),
+      0.11,
+      0.11,
+      'belt'
+    ),
+    sph(add(chest, add(mul(front, 0.17), mul(across, 0.07))), 0.035, 'logo'),
+    // 어깨 (둥글게)
+    sph(P.shR, 0.09, 'uni'),
+    sph(P.shL, 0.09, 'uni'),
+    // 팔: 윗팔 (유니폼 반소매) → 아랫팔 (긴소매 언더셔츠) → 손
+    cap(P.shR, P.elR, 0.07, 0.058, 'uni'),
+    cap(P.elR, P.haR, 0.048, 0.038, 'sleeve'),
+    sph(P.haR, 0.048, 'skin'),
+    cap(P.shL, P.elL, 0.07, 0.058, 'uni'),
+    cap(P.elL, P.haL, 0.048, 0.038, 'sleeve'),
+    sph(P.haL, 0.1, 'glove'),
+    sph(add(P.haL, mul(front, 0.06)), 0.06, 'gloveIn'),
+    // 목·머리·눈·모자 (챙은 앞으로)
+    cap(P.neck, P.head, 0.055, 0.055, 'skin'),
+    sph(P.head, 0.125, 'skin'),
+    sph(eye(-1), 0.016, 'eye'),
+    sph(eye(1), 0.016, 'eye'),
+    sph(capTop, 0.13, 'cap'),
+    cap(
+      add(brim, mul(across, -0.075)),
+      add(brim, mul(across, 0.075)),
+      0.03,
+      0.03,
+      'cap'
+    ),
+  ];
+  return render(prims, `pitcher${step}`);
+}
+
+/* ---------- 배트 (앞쪽 타자의 손과 배트) ---------- */
+/** 배트: 높이 (0 위 · 1 가운데 · 2 아래), 휘두름 k (−1 기다림, 0~1 휘두름), 20단계 */
+export function batAt(aim: number, k: number) {
+  const step = k < 0 ? -1 : Math.round(Math.min(1, k) * 20);
+  const kk = step < 0 ? -1 : step / 20;
+  const y = ROW_Y(aim);
+  // 손: 타석 (왼쪽)에서 앞으로 나오며 휘두름
+  const e = kk < 0 ? 0 : kk < 0.5 ? 2 * kk * kk : 1 - (-2 * kk + 2) ** 2 / 2;
+  const hand: V = lerp([-0.62, y + 0.34, 0.22], [-0.4, y + 0.02, 0.06], e);
+  // 배트 방향: 기다림 (어깨 위로 비스듬히 세움) → 존을 가로지름 (수평, 1루 쪽) → 마무리 (앞으로 휘감음)
+  const idle: V = norm([0.1, 0.82, 0.52]);
+  const hitDir: V = norm([1, 0.02, 0.06]);
+  const finish: V = norm([0.1, 0.42, -0.9]);
+  const dir =
+    kk < 0
+      ? idle
+      : kk < 0.55
+        ? norm(lerp(idle, hitDir, kk / 0.55))
+        : norm(lerp(hitDir, finish, (kk - 0.55) / 0.45));
+  const knob = add(hand, mul(dir, -0.06));
+  const barrel = add(hand, mul(dir, 0.78));
+  const mid = add(hand, mul(dir, 0.36));
+  const prims: Prim[] = [
+    // 실제 배트: 길이 84cm, 손잡이 지름 약 2.5cm → 배럴 최대 6.6cm (끝에서 조금 안쪽이 가장 굵음)
+    {
+      k: 'c',
+      a: knob,
+      b: add(hand, mul(dir, 0.16)),
+      ra: 0.013,
+      rb: 0.013,
+      m: 'grip',
+    },
+    {
+      k: 'c',
+      a: add(hand, mul(dir, 0.16)),
+      b: mid,
+      ra: 0.013,
+      rb: 0.024,
+      m: 'wood',
+    },
+    {
+      k: 'c',
+      a: mid,
+      b: add(hand, mul(dir, 0.72)),
+      ra: 0.024,
+      rb: 0.033,
+      m: 'wood',
+    },
+    {
+      k: 'c',
+      a: add(hand, mul(dir, 0.72)),
+      b: barrel,
+      ra: 0.033,
+      rb: 0.03,
+      m: 'wood',
+    },
+    { k: 's', c: knob, r: 0.021, m: 'grip' },
+    // 장갑 낀 두 손
+    { k: 's', c: hand, r: 0.05, m: 'batGlove' },
+    { k: 's', c: add(hand, mul(dir, 0.08)), r: 0.05, m: 'batGlove' },
+  ];
+  return render(prims, `bat${aim}:${step}`);
+}
+
+/** 배트 그림을 미리 만들어 둠 (처음 휘두를 때 끊기지 않게), 조금씩 나눠서 */
+export function warm(onDone?: () => void) {
+  const jobs: (() => void)[] = [];
+  for (let s = 0; s <= 32; s++) jobs.push(() => pitcherAt(s / 32));
+  for (let a = 0; a < 3; a++) {
+    jobs.push(() => batAt(a, -1));
+    for (let s = 0; s <= 20; s++) jobs.push(() => batAt(a, s / 20));
+  }
+  let alive = true;
+  const run = () => {
+    if (!alive) return;
+    const t0 = performance.now();
+    while (jobs.length && performance.now() - t0 < 12) jobs.shift()!();
+    if (jobs.length) setTimeout(run, 16);
+    else onDone?.();
+  };
+  setTimeout(run, 30);
+  return () => {
+    alive = false;
+  };
+}
+
+/* ---------- 공 ---------- */
+/**
+ * 공 (화면 반지름 r): 빛 받은 명암 + 회전하는 실밥 (spin: 0 직구 역회전 · 1 커브 앞회전 · 2 슬라이더 옆회전, a: 돈 각)
+ */
+export function drawBall(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  spin = -1,
+  a = 0
+) {
+  const R = Math.max(0.8, r);
+  const x0 = Math.floor(x - R - 1);
+  const y0 = Math.floor(y - R - 1);
+  const n = Math.ceil(R * 2 + 3);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const dx = x0 + i + 0.5 - x;
+      const dy = y0 + j + 0.5 - y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > (R + 0.9) * (R + 0.9)) continue;
+      if (d2 > R * R) {
+        g.fillStyle = OUTLINE;
+        g.fillRect(x0 + i, y0 + j, 1, 1);
+        continue;
+      }
+      const nz = Math.sqrt(Math.max(0, 1 - d2 / (R * R)));
+      const nx = dx / R;
+      const ny = dy / R;
+      const lam = Math.max(0, -nx * 0.55 - ny * 0.6 + nz * 0.58);
+      let col =
+        lam > 0.75
+          ? '#ffffff'
+          : lam > 0.45
+            ? '#e8f2fa'
+            : lam > 0.2
+              ? '#c4d6e8'
+              : '#93aac4';
+      if (R > 2.4 && spin >= 0) {
+        // 실밥: 공 표면의 두 곡선 (회전 축에 따라 돌아감)
+        let u: number;
+        if (spin === 2) u = Math.atan2(ny, nz) + a;
+        else
+          u =
+            Math.atan2(nx, nz) * 0 +
+            Math.atan2(ny * (spin === 0 ? -1 : 1), nz) +
+            a;
+        const v = spin === 2 ? nx : nx;
+        const seam = Math.abs(Math.sin(u * 2) * 0.55 - v);
+        if (seam < 0.12 && nz > 0.2) col = (i + j) % 2 ? '#e04050' : '#b02a3c';
+      }
+      g.fillStyle = col;
+      g.fillRect(x0 + i, y0 + j, 1, 1);
+    }
+}
+
+/** 땅 그림자 (공 바로 아래 땅) */
+export function shadowOf(p: V) {
+  const s = project([p[0], 0, p[2]]);
+  return { x: s.x, y: s.y, w: Math.max(2, 0.08 * s.s) };
+}

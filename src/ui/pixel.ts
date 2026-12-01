@@ -260,8 +260,11 @@ export function drawGlint(
 }
 
 /** 화면 칸에 쓰는 작은 돌 그림 (데이터 주소) */
+const stoneIcons = new Map<Stone, string>();
 export function stoneIcon(s: Stone) {
-  return discSprite(s, 11, 0.6).toDataURL();
+  let v = stoneIcons.get(s);
+  if (!v) stoneIcons.set(s, (v = discSprite(s, 11, 0.6).toDataURL()));
+  return v;
 }
 
 /**

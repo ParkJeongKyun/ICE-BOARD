@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { decode, encode } from '../src/net/code';
-import { parse } from '../src/net/protocol';
+import { decode, encode, isLanIp } from '../src/net/code';
+import { CHAT_MAX, parse } from '../src/net/protocol';
 
 const SDP =
   'v=0\r\no=- 46117317 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\na=ice-ufrag:abcd\r\na=ice-pwd:efghijklmnopqrstuvwxyz12\r\na=fingerprint:sha-256 ' +
@@ -72,6 +72,24 @@ describe('접속 코드', () => {
     expect(back.cands.length).toBeLessThanOrEqual(10);
   });
 
+  it('같은 와이파이용 IP를 넣으면 mDNS 후보와 같은 포트로 그 IP 후보가 담김', async () => {
+    expect(isLanIp('192.168.0.12')).toBe(true);
+    expect(isLanIp('10.1.2.3')).toBe(true);
+    expect(isLanIp('172.20.0.5')).toBe(true);
+    expect(isLanIp('172.40.0.5')).toBe(false);
+    expect(isLanIp('8.8.8.8')).toBe(false);
+    expect(isLanIp('192.168.0.300')).toBe(false);
+    const back = keyOf(
+      await decode('answer', await encode('answer', REAL, '192.168.0.12'))
+    );
+    expect(back.cands).toContain('192.168.0.12 64062 host');
+    // 이상한 IP는 무시
+    const plain = keyOf(
+      await decode('answer', await encode('answer', REAL, '8.8.8.8'))
+    );
+    expect(plain.cands.some((c) => c.startsWith('8.8.8.8'))).toBe(false);
+  });
+
   it('담을 수 없는 SDP는 예전 방식 (전체 압축)으로', async () => {
     const odd = SDP.replace('sha-256', 'sha-1');
     const code = await encode('invite', odd);
@@ -109,11 +127,65 @@ describe('메시지 확인', () => {
     expect(
       parse('{"t":"sync","moves":[1,2,"x"],"guestBlack":true,"round":1}')
     ).toBeNull();
-    expect(parse('{"t":"emote","id":"GG"}')).toEqual({ t: 'emote', id: 'GG' });
-    expect(parse('{"t":"emote","id":"<script>"}')).toBeNull();
+    expect(parse('{"t":"emote","id":"GG"}')).toBeNull();
     expect(parse('not json')).toBeNull();
     expect(
       parse('{"t":"hello","v":1,"name":"' + 'a'.repeat(50) + '"}')
     ).toEqual({ t: 'hello', v: 1, name: 'a'.repeat(16) });
+  });
+});
+
+describe('채팅 메시지', () => {
+  it('글만 받고, 제어 문자·빈 글은 걸러내고, 길이는 자름', () => {
+    expect(parse('{"t":"chat","text":"안녕 👋"}')).toEqual({
+      t: 'chat',
+      text: '안녕 👋',
+    });
+    expect(parse('{"t":"chat","text":"  a\\nb  "}')).toEqual({
+      t: 'chat',
+      text: 'a b',
+    });
+    expect(parse('{"t":"chat","text":"   "}')).toBeNull();
+    expect(parse('{"t":"chat","text":5}')).toBeNull();
+    const long = parse(JSON.stringify({ t: 'chat', text: 'x'.repeat(500) }));
+    expect(long && long.t === 'chat' && long.text.length).toBe(CHAT_MAX);
+  });
+  it('세션: 보낸 글·받은 글이 기록에 쌓이고 최근 30줄만', async () => {
+    const { act, newSession, receive } = await import('../src/net/session');
+    let s = newSession('host', 'omok');
+    const out = act(s, { t: 'chat', text: ' 안녕 ' });
+    expect(out.send).toEqual([{ t: 'chat', text: '안녕' }]);
+    s = out.s;
+    expect(act(s, { t: 'chat', text: '   ' }).send).toEqual([]);
+    for (let k = 0; k < 40; k++)
+      s = receive(s, { t: 'chat', text: `글 ${k}` }).s;
+    expect(s.chat).toHaveLength(30);
+    expect(s.chat.at(-1)).toMatchObject({ text: '글 39', by: 'peer' });
+  });
+});
+
+describe('게임 바꾸기 메시지', () => {
+  it('새 판 요청에 아는 게임만 실림 (모르는 게임이면 버림)', () => {
+    const base = { t: 'ask', what: 'rematch', r: 1, n: 0, e: 0 };
+    expect(parse(JSON.stringify({ ...base, game: 'chess' }))).toEqual({
+      ...base,
+      game: 'chess',
+    });
+    expect(parse(JSON.stringify(base))).toEqual(base);
+    expect(parse(JSON.stringify({ ...base, game: 'tetris' }))).toBeNull();
+    expect(parse(JSON.stringify({ ...base, game: 3 }))).toBeNull();
+  });
+});
+
+describe('게임마다 수 상한 < 온라인 기록 상한', () => {
+  it('어느 게임도 온라인 기록 상한 (MAX_MOVES)을 넘기 전에 끝남 (넘으면 수·판 맞추기가 거절돼 판이 멈춤)', async () => {
+    const { MAX_MOVES } = await import('../src/net/protocol');
+    const caps = [
+      (await import('../src/games/chess')).MAX_PLIES,
+      (await import('../src/games/janggi')).MAX_PLIES + 2, // 상차림 2수
+      (await import('../src/games/baseball')).MAX_PLIES,
+      (await import('../src/games/onecard')).MAX_MOVES,
+    ];
+    for (const c of caps) expect(c).toBeLessThan(MAX_MOVES);
   });
 });

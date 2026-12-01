@@ -1,0 +1,1001 @@
+// 실제 브라우저 점검 (도커 브라우저 컨테이너에서): dist를 띄우고
+// 1) 방 번호 연결 (PeerJS 공개 서버, 링크로 들어가기) + 수 주고받기
+// 2) 장기: 졸을 고른 뒤 바로 앞 자리 (졸 그림이 덮는 자리)를 마우스로 눌러 둬지는지
+// 3) 규칙 창
+// 실행 (ice-board에서 npm run build 뒤): docker run --rm -v "$PWD:/work" ice-board-nat-host sh -c 'cp /work/nat-lab/smoke.mjs /app/ && node /app/smoke.mjs'
+import { chromium } from 'playwright-core';
+import http from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+
+const DIST = '/work/dist';
+const TYPES = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.woff2': 'font/woff2',
+};
+const server = http
+  .createServer(async (req, res) => {
+    let p = decodeURIComponent((req.url ?? '/').split('?')[0]).replace(
+      /^\/0x1ce/,
+      ''
+    );
+    if (p.endsWith('/')) p += 'index.html';
+    const file = normalize(join(DIST, p));
+    try {
+      res.writeHead(200, {
+        'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+      });
+      res.end(await readFile(file));
+    } catch {
+      res.writeHead(404).end();
+    }
+  })
+  .listen(8080);
+const URL = 'http://localhost:8080/0x1ce/';
+await mkdir('/work/nat-lab/shots', { recursive: true });
+const shot = (page, name) =>
+  page.screenshot({ path: `/work/nat-lab/shots/${name}.png` });
+const log = (...a) => console.log('·', ...a);
+const browser = await chromium.launch();
+// 앱은 기기 말로 처음 언어를 고름: 이 점검은 한국어 화면 기준 (영어는 맨 끝에 따로)
+{
+  const np = browser.newPage.bind(browser);
+  const nc = browser.newContext.bind(browser);
+  browser.newPage = async (o = {}) => watch(await np({ locale: 'ko-KR', ...o }));
+  browser.newContext = async (o = {}) => {
+    const c = await nc({ locale: 'ko-KR', ...o });
+    c.on('page', watch);
+    return c;
+  };
+}
+/** 화면에서 난 예외 (잡히지 않은 오류·React 오류): 끝에 하나라도 있으면 실패 */
+const pageErrors = [];
+function watch(page) {
+  page.on('pageerror', (e) => pageErrors.push(`${page.url()} ${e.message}`));
+  page.on('console', (m) => {
+    // 일부러 막은 파일 받기 실패·네트워크 오류는 빼고 앱 오류만
+    if (m.type() === 'error' && !/Failed to load resource|net::ERR|peer|ERR_FAILED|WebSocket/i.test(m.text()))
+      pageErrors.push(`console: ${m.text().slice(0, 200)}`);
+  });
+  return page;
+}
+let fail = 0;
+const check = (ok, what) => {
+  log(ok ? 'OK  ' : 'FAIL', what);
+  if (!ok) fail++;
+};
+
+try {
+  // 1) 방 번호 연결
+  const ctx = await browser.newContext({
+    viewport: { width: 1100, height: 850 },
+  });
+  // 연결을 일부러 끊어 보는 시험용 (room.ts가 여기에 연결을 넣어 둠)
+  await ctx.addInitScript(() => (window.__iceLinks = []));
+  const a = await ctx.newPage();
+  await a.goto(URL);
+  await a
+    .getByRole('button', { name: '온라인 방 만들기', exact: true })
+    .click();
+  await a.waitForFunction(
+    () =>
+      /^[A-Z0-9]{6}$/.test(
+        document.querySelector('[aria-label="방 번호"]')?.textContent ?? ''
+      ),
+    null,
+    { timeout: 20000 }
+  );
+  const room = (await a.locator('[aria-label="방 번호"]').textContent()).trim();
+  log('room', room);
+  const b = await ctx.newPage();
+  const t0 = Date.now();
+  await b.goto(URL + '#room=' + room);
+  await a.waitForSelector('.status', { timeout: 30000 });
+  await b.waitForSelector('.status', { timeout: 30000 });
+  check(true, `방 번호 연결 ${((Date.now() - t0) / 1000).toFixed(1)}초`);
+  await a.waitForFunction(
+    () => document.querySelector('.status')?.textContent?.startsWith('내 차례'),
+    null,
+    { timeout: 10000 }
+  );
+  await a.locator('canvas[role=grid]').focus();
+  await a.keyboard.press('Enter'); // 커서 보이기
+  await a.keyboard.press('Enter'); // 두기
+  await b.waitForFunction(
+    () => document.querySelector('.status')?.textContent?.startsWith('내 차례'),
+    null,
+    { timeout: 10000 }
+  );
+  check(true, '수 주고받기 (방장 → 상대)');
+  // 연결된 길 표시: 같은 기기·같은 망이면 '같은 와이파이' + 왕복 ms
+  await a.waitForFunction(() => /같은 와이파이/.test(document.querySelector('.title small')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
+  const routeA = await a.locator('.title small').textContent();
+  check(/같은 와이파이( \d+ms)?/.test(routeA), `연결된 길 표시: '${routeA}'`);
+  // 채팅: 상대가 보내면 방장 채팅 창에 보임
+  await b.getByRole('button', { name: /^채팅/ }).click();
+  await b
+    .getByRole('textbox', { name: '채팅 메시지' })
+    .fill('안녕하세요 한 판 해요');
+  await b.getByRole('button', { name: '보내기', exact: true }).click();
+  await a.waitForFunction(
+    () => document.body.textContent?.includes('안녕하세요 한 판'),
+    null,
+    { timeout: 5000 }
+  );
+  const badge = await a
+    .locator('.badge')
+    .textContent()
+    .catch(() => '');
+  await a.getByRole('button', { name: /^채팅/ }).click();
+  const seen = await a.locator('[aria-label="채팅 글"]').textContent();
+  check(
+    seen.includes('안녕하세요 한 판 해요') && badge === '1',
+    `채팅: 상대 글이 방장에게 (새 글 표시 ${badge})`
+  );
+  await shot(a, 'chat');
+  await a.keyboard.press('Escape');
+  await b.keyboard.press('Escape');
+  // 1-1) 대전 중 끊김 → 저절로 다시 이음 (상대가 같은 방 번호로 다시 두드림), 이어진 뒤 판 그대로 계속
+  const statusOf = (p) => p.locator('.status').textContent();
+  await b.evaluate(() => window.__iceLinks.at(-1).conn.close());
+  await a
+    .waitForFunction(
+      () =>
+        document
+          .querySelector('.status')
+          ?.textContent?.includes('다시 잇는 중'),
+      null,
+      { timeout: 8000 }
+    )
+    .catch(() => {});
+  const mid = await statusOf(a);
+  const t1 = Date.now();
+  await b
+    .waitForFunction(
+      () =>
+        document.querySelector('.status')?.textContent?.startsWith('내 차례'),
+      null,
+      { timeout: 30000 }
+    )
+    .catch(() => {});
+  const back = await statusOf(b);
+  check(
+    mid.includes('다시 잇는 중') && back.startsWith('내 차례'),
+    `끊김 → 저절로 다시 이음 ${((Date.now() - t1) / 1000).toFixed(1)}초 (방장: '${mid}' → 상대: '${back}')`
+  );
+  await b.locator('canvas[role=grid]').focus();
+  await b.keyboard.press('Enter');
+  await b.keyboard.press('ArrowRight');
+  await b.keyboard.press('Enter');
+  const movedBack = await a
+    .waitForFunction(
+      () =>
+        document.querySelector('.status')?.textContent?.startsWith('내 차례'),
+      null,
+      { timeout: 10000 }
+    )
+    .then(
+      () => true,
+      () => false
+    );
+  check(movedBack, '다시 이은 뒤 수 주고받기 (상대 → 방장)');
+  // 1-1b) 끊겼는데 방장이 잠깐 서버에서도 떨어져 있음 → 상대는 간격을 두고 다시 두드리다가 (쉬지 않고 두드리지 않음), 방장이 돌아오면 이어짐
+  // (방장의 저절로 다시 붙기를 잠깐 막아 오래 떨어진 것처럼)
+  await a.evaluate(() => {
+    const p = window.__iceLinks.at(-1).peer;
+    window.__rec = p.reconnect.bind(p);
+    p.reconnect = () => {};
+    p.disconnect();
+  });
+  await b.evaluate(() => {
+    const l = window.__iceLinks.at(-1);
+    l.__dials = 0;
+    const dial = l.dial.bind(l);
+    l.dial = () => (l.__dials++, dial());
+    l.conn.close();
+  });
+  await b.waitForTimeout(6000);
+  const dials = await b.evaluate(() => window.__iceLinks.at(-1).__dials);
+  await a.evaluate(() => {
+    const p = window.__iceLinks.at(-1).peer;
+    p.reconnect = window.__rec;
+    p.reconnect();
+  });
+  const t3 = Date.now();
+  const back2 = await b.waitForFunction(() => !document.querySelector('.status')?.textContent?.includes('다시 잇는 중'), null, { timeout: 30000 }).then(() => true, () => false);
+  check(dials <= 5 && back2, `방장이 서버에서 잠깐 떨어진 동안 다시 두드림 ${dials}번 (6초), 돌아오자 ${((Date.now() - t3) / 1000).toFixed(1)}초 만에 이어짐`);
+  // 1-2) 일부러 나가면 작별: 상대는 3분 기다리지 않고 바로 끊김
+  await b.getByRole('button', { name: '나가기', exact: true }).click();
+  await b
+    .locator('[role=alertdialog]')
+    .getByRole('button', { name: '나가기', exact: true })
+    .click();
+  const t2 = Date.now();
+  const gone = await a
+    .waitForFunction(
+      () =>
+        document.querySelector('.status')?.textContent === '연결이 끊겼어요',
+      null,
+      { timeout: 8000 }
+    )
+    .then(
+      () => true,
+      () => false
+    );
+  check(
+    gone,
+    `상대가 나가면 바로 '연결이 끊겼어요' (${((Date.now() - t2) / 1000).toFixed(1)}초)`
+  );
+  await ctx.close();
+
+  // 2) 장기: 졸을 마우스로 고르고 바로 앞 자리를 누름 (3D, 졸 그림이 그 자리를 덮음)
+  const c = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  await c.goto(URL);
+  await c.getByRole('radio', { name: '장기' }).click();
+  await c
+    .getByRole('button', { name: '한 화면에서 둘이', exact: true })
+    .click();
+  await c.getByRole('button', { name: '마상마상', exact: true }).click();
+  await c.getByRole('button', { name: '마상마상', exact: true }).click();
+  await c.waitForTimeout(500);
+  // 교차점 화면 자리: 캔버스를 키보드 커서로 옮겨 커서가 그려진 곳을 찾는 대신, 판 그림의 줄 간격으로 계산
+  // (3D 원근이라 정확한 자리는 앱 안 계산과 같아야 함 → 키보드로 고른 뒤 그 칸을 마우스로 누르는 방식)
+  const canvas = c.locator('canvas[role=grid]');
+  await canvas.focus();
+  const grab = () =>
+    c.evaluate(() => {
+      const cv = document.querySelector('canvas[role=grid]');
+      return Array.from(
+        cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data
+      );
+    });
+  // 커서 (8,4) 궁에서 위로 둘 → (6,4) 졸
+  await c.keyboard.press('ArrowUp');
+  await c.keyboard.press('ArrowUp');
+  await c.waitForTimeout(200);
+  const before = await grab();
+  await c.keyboard.press('Enter');
+  await c.waitForTimeout(300);
+  const after = await grab();
+  // 고른 뒤 새로 생긴 갈 곳 점 (짙은 파랑) 중 가장 위 무리 = 바로 앞 (5,4)
+  const spot = await c.evaluate(
+    ([before, after]) => {
+      const cv = document.querySelector('canvas[role=grid]');
+      const { width: w, height: h } = cv;
+      const pts = [];
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const changed =
+            Math.abs(after[i] - before[i]) +
+              Math.abs(after[i + 2] - before[i + 2]) >
+            60;
+          const dark =
+            after[i] < 100 &&
+            after[i + 2] > 120 &&
+            after[i + 2] - after[i] > 60;
+          if (changed && dark) pts.push([x, y]);
+        }
+      if (!pts.length) return null;
+      const top = Math.min(...pts.map((p) => p[1]));
+      const near = pts.filter((p) => p[1] <= top + 4);
+      const mx = near.reduce((a, p) => a + p[0], 0) / near.length;
+      const my = near.reduce((a, p) => a + p[1], 0) / near.length;
+      const rect = cv.getBoundingClientRect();
+      return {
+        x: rect.left + ((mx + 0.5) / w) * rect.width,
+        y: rect.top + ((my + 0.5) / h) * rect.height,
+        n: near.length,
+      };
+    },
+    [before, after]
+  );
+  log('target spot', JSON.stringify(spot));
+  if (!spot) check(false, '장기 갈 곳 점을 찾지 못함');
+  else {
+    await c.mouse.click(spot.x, spot.y);
+    await c.waitForTimeout(400);
+    const status = await c.locator('.status').textContent();
+    check(
+      status.includes('한 차례'),
+      `장기: 졸을 고르고 바로 앞 자리를 눌러 둠 (상태: ${status})`
+    );
+  }
+  // 2-1) 끌어 옮기기: 한 졸 (3,4)을 골라 점 자리를 찾은 뒤 (옆 두 점의 가운데 = 졸, 아래 점 = 앞), 고르기를 풀고 마우스로 끌어다 놓음
+  // 초점을 다시 받으면 커서는 초 궁 (8,4)에서: 위로 다섯 → (3,4) 한 졸
+  await c.evaluate(() => document.activeElement?.blur());
+  await canvas.focus();
+  await c.keyboard.press('Escape');
+  for (let k = 0; k < 5; k++) await c.keyboard.press('ArrowUp');
+  await c.waitForTimeout(200);
+  const b2 = await grab();
+  await c.keyboard.press('Enter');
+  await c.waitForTimeout(300);
+  const a2 = await grab();
+  await shot(c, 'janggi-sel');
+  await c.keyboard.press('Escape');
+  const spots = await c.evaluate(
+    ([before, after]) => {
+      const cv = document.querySelector('canvas[role=grid]');
+      const { width: w, height: h } = cv;
+      const pts = [];
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const changed =
+            Math.abs(after[i] - before[i]) +
+              Math.abs(after[i + 2] - before[i + 2]) >
+            60;
+          const dark =
+            after[i] < 100 &&
+            after[i + 2] > 120 &&
+            after[i + 2] - after[i] > 60;
+          if (changed && dark) pts.push([x, y]);
+        }
+      if (!pts.length) return null;
+      const r = cv.getBoundingClientRect();
+      const screen = (ps) => ({
+        x:
+          r.left +
+          ((ps.reduce((a, p) => a + p[0], 0) / ps.length + 0.5) / w) * r.width,
+        y:
+          r.top +
+          ((ps.reduce((a, p) => a + p[1], 0) / ps.length + 0.5) / h) * r.height,
+      });
+      // 아래 점 = 앞 (4,4), 그와 x가 떨어진 점들 = 옆 (3,3)·(3,5) → 그 가운데가 졸 자리 (고른 졸의 빛은 x가 앞 점과 같아 빠짐)
+      const bottom = Math.max(...pts.map((p) => p[1]));
+      const ahead = pts.filter((p) => p[1] >= bottom - 4);
+      const ax = ahead.reduce((a, p) => a + p[0], 0) / ahead.length;
+      const side = pts.filter(
+        (p) => p[1] < bottom - 8 && Math.abs(p[0] - ax) > 6
+      );
+      return { from: screen(side), to: screen(ahead) };
+    },
+    [b2, a2]
+  );
+  log('drag', JSON.stringify(spots));
+  if (!spots) check(false, '장기 끌기: 점을 찾지 못함');
+  else {
+    await c.mouse.move(spots.from.x, spots.from.y);
+    await c.mouse.down();
+    for (let k = 1; k <= 8; k++)
+      await c.mouse.move(
+        spots.from.x + ((spots.to.x - spots.from.x) * k) / 8,
+        spots.from.y + ((spots.to.y - spots.from.y) * k) / 8
+      );
+    await shot(c, 'janggi-drag');
+    await c.mouse.up();
+    await c.waitForTimeout(400);
+    const status = await c.locator('.status').textContent();
+    check(
+      status.includes('초 차례'),
+      `장기: 졸을 끌어다 놓아 둠 (상태: ${status})`
+    );
+  }
+  await shot(c, 'janggi');
+
+  // 2-2) 체스 3D 끌어 놓기: 마우스는 커서가 가리키는 칸에, 손가락은 기물 발밑 (손가락 위) 칸에 놓임
+  const ch = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  await ch.goto(URL);
+  await ch.getByRole('radio', { name: '체스' }).click();
+  await ch.getByRole('button', { name: '한 화면에서 둘이', exact: true }).click();
+  await ch.waitForTimeout(500);
+  const ccv = ch.locator('canvas[role=grid]');
+  const grabC = () => ch.evaluate(() => { const cv = document.querySelector('canvas[role=grid]'); return Array.from(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data); });
+  /** 키보드로 기물을 골라 생긴 갈 칸 점 무리 (위→아래 차례, 화면 자리) */
+  const dotGroups = async (keys) => {
+    await ch.evaluate(() => document.activeElement?.blur());
+    await ccv.focus();
+    await ch.keyboard.press('Escape');
+    for (const k of keys) await ch.keyboard.press(k);
+    await ch.waitForTimeout(150);
+    const before = await grabC();
+    await ch.keyboard.press('Enter');
+    await ch.waitForTimeout(300);
+    const after = await grabC();
+    await ch.keyboard.press('Escape');
+    await ch.evaluate(() => document.activeElement?.blur());
+    return ch.evaluate(([before, after]) => {
+      const cv = document.querySelector('canvas[role=grid]');
+      const { width: w, height: h } = cv;
+      const pts = [];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const changed = Math.abs(after[i] - before[i]) + Math.abs(after[i + 2] - before[i + 2]) > 50;
+        const dark = after[i] < 100 && after[i + 2] > 110 && after[i + 2] - after[i] > 50;
+        if (changed && dark) pts.push([x, y]);
+      }
+      const groups = [];
+      for (const p of pts.sort((a, b) => a[1] - b[1])) {
+        const g = groups.find((g) => Math.abs(g.y - p[1]) <= 3 && Math.abs(g.x - p[0]) <= 8);
+        if (g) { g.n++; g.sx += p[0]; g.sy += p[1]; g.x = g.sx / g.n; g.y = g.sy / g.n; }
+        else groups.push({ x: p[0], y: p[1], sx: p[0], sy: p[1], n: 1 });
+      }
+      const r = cv.getBoundingClientRect();
+      // 키보드 커서 (노란 테두리) = 고른 기물 칸
+      let x0 = w, x1 = 0, y0 = h, y1 = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (after[i] > 240 && after[i + 1] > 210 && after[i + 1] < 240 && after[i + 2] < 150) {
+          x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        }
+      }
+      const toScreen = (x, y) => ({ x: r.left + (x + 0.5) * (r.width / w), y: r.top + (y + 0.5) * (r.height / h) });
+      return {
+        k: r.width / w,
+        list: groups.filter((g) => g.n >= 3).map((g) => toScreen(g.x, g.y)),
+        cell: x1 > x0 ? toScreen((x0 + x1) / 2, y0 + (y1 - y0) * 0.62) : null,
+      };
+    }, [before, after]);
+  };
+  // 백 e2 (커서 처음 자리): 점 e3 (아래)·e4 (위) → e2 자리 ≈ e3 + (e3 − e4)
+  const w1 = await dotGroups(['Enter']);
+  // 고른 폰이 들썩이며 바로 앞 점 (e3)을 가릴 수 있어, 폰 칸은 커서 테두리로, 갈 곳은 가장 먼 점 (e4)
+  if (!w1.list.length || !w1.cell) check(false, `체스 3D: 갈 칸 점을 못 찾음 (${w1.list.length})`);
+  else {
+    const e4 = w1.list[0];
+    const e2 = w1.cell;
+    // 앞줄 킹이 폰 발밑을 가리니 사람처럼 폰 머리를 쥠 (발밑보다 위), 쥔 만큼 위를 가리켜 놓음
+    const head = (e2.y - e4.y) * 0.45;
+    await ch.mouse.move(e2.x, e2.y - head);
+    await ch.mouse.down();
+    await ch.waitForTimeout(100);
+    await shot(ch, 'chess-drag-down');
+    for (let k = 1; k <= 8; k++) await ch.mouse.move(e2.x + ((e4.x - e2.x) * k) / 8, e2.y - head + ((e4.y - e2.y) * k) / 8);
+    await shot(ch, 'chess-drag-mouse');
+    await ch.mouse.up();
+    await ch.waitForTimeout(400);
+    const moved = await ch.evaluate(() => document.querySelector('canvas[role=grid]').getAttribute('aria-label'));
+    const st = await ch.locator('.status').textContent();
+    check(st.includes('흑 차례'), `체스 3D: 마우스로 e2 폰 머리를 쥐고 끌어, 폰 발밑이 닿은 e4에 둠 (상태: ${st})`);
+    void moved;
+  }
+  // 흑 e7: 커서를 위로 다섯 → 점 e6 (위)·e5 (아래), 손가락으로 끌어 기물 발밑이 e5에 닿게 (손가락은 그보다 아래)
+  const b1 = await dotGroups(['Enter', ...Array(5).fill('ArrowUp')]);
+  if (!b1.list.length || !b1.cell) check(false, `체스 3D 손가락: 갈 칸 점을 못 찾음 (${b1.list.length})`);
+  else {
+    // 흑 폰 칸은 커서 테두리, 갈 곳은 가장 아래 점 (e5)
+    const e5 = b1.list.at(-1);
+    const e7 = b1.cell;
+    const touch = async (type, x, y) =>
+      ch.evaluate(([type, x, y]) => {
+        const cv = document.querySelector('canvas[role=grid]');
+        cv.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0 }));
+      }, [type, x, y]);
+    const bhead = (e5.y - e7.y) * 0.25;
+    await touch('pointerdown', e7.x, e7.y - bhead);
+    // 손가락을 e5보다 아래로 (기물은 손가락 위에 그려져 발밑이 e5 근처): 발밑 칸이 e5일 때 놓음
+    let ok = false;
+    for (const extra of [0, 4, 8, 12, 16, 20, 25, 30, 35, 40, 46, 52]) {
+      await touch('pointermove', e5.x, e5.y - bhead + extra);
+      await ch.waitForTimeout(60);
+      // 놓일 칸 강조 (노랑)가 e5 점 자리에 있으면
+      const hl = await ch.evaluate(([x, y]) => {
+        const cv = document.querySelector('canvas[role=grid]');
+        const r = cv.getBoundingClientRect();
+        const px = cv.getContext('2d').getImageData(Math.round(((x - r.left) / r.width) * cv.width) + 3, Math.round(((y - r.top) / r.height) * cv.height), 1, 1).data;
+        return px[0] > 200 && px[1] > 180 && px[2] < 170;
+      }, [e5.x, e5.y]);
+      if (hl) { ok = true; break; }
+    }
+    await shot(ch, 'chess-drag-touch');
+    await touch('pointerup', e5.x, e5.y - bhead + 52);
+    await ch.waitForTimeout(400);
+    const st = await ch.locator('.status').textContent();
+    check(ok && st.includes('백 차례'), `체스 3D: 손가락으로 끌면 발밑 칸 (노란 표시) e5에 놓임 (상태: ${st})`);
+  }
+
+
+  // 3) 규칙 창
+  await c.getByRole('button', { name: '규칙', exact: true }).click();
+  const rules = await c.locator('[role=dialog]').textContent();
+  check(rules.includes('꼭 하나를 넘어서'), '규칙 창 (장기)');
+  await shot(c, 'rules');
+
+  // 4) 원카드: 컴퓨터와 몇 수 (낼 수 있는 카드를 내거나 받기)
+  const d = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  await d.goto(URL);
+  await d.getByRole('radio', { name: '원카드' }).click();
+  await d.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await d.waitForSelector('[aria-label="내 패"] button', { timeout: 10000 });
+  let plays = 0;
+  for (let k = 0; k < 12; k++) {
+    await d
+      .waitForFunction(
+        () =>
+          document
+            .querySelector('.status')
+            ?.textContent?.startsWith('내 차례') ||
+          document.querySelector('[role=dialog]'),
+        null,
+        { timeout: 15000 }
+      )
+      .catch(() => null);
+    if (await d.locator('[role=dialog]').count()) break;
+    const ok = d.locator('[aria-label="내 패"] button[data-ok="true"]');
+    if (await ok.count()) {
+      await ok.first().click();
+      // 7이면 무늬 고르기
+      if (await d.locator('[aria-label="바꿀 무늬"]').count())
+        await d.locator('[aria-label="바꿀 무늬"] button').first().click();
+      plays++;
+    } else await d.getByRole('button', { name: /카드 받기|공격 받기/ }).click();
+    await d.waitForTimeout(500);
+  }
+  check(plays > 0, `원카드: 컴퓨터와 ${plays}장 냄`);
+  // 컴퓨터와도 채팅 창 (화면을 온라인과 같게): 판이 끝나 결과 창이 떠 있으면 먼저 닫음
+  // 결과 창이 떠 있으면 X로 닫음
+  const resultX = d.locator('[aria-modal="true"] button[aria-label="닫기"]');
+  if (await resultX.count()) await resultX.click();
+  await d.getByRole('button', { name: /^채팅/ }).click();
+  await d.getByRole('textbox', { name: '채팅 메시지' }).fill('좋은 판!');
+  await d.getByRole('button', { name: '보내기', exact: true }).click();
+  check(
+    (await d.locator('[aria-label="채팅 글"]').textContent()).includes(
+      '좋은 판!'
+    ),
+    '컴퓨터와도 채팅 (보낸 글이 보임)'
+  );
+  await shot(d, 'onecard');
+
+  // 5) 원카드 온라인 (방 번호)
+  const ctx2 = await browser.newContext({
+    viewport: { width: 1000, height: 850 },
+  });
+  const h = await ctx2.newPage();
+  await h.goto(URL);
+  await h.getByRole('radio', { name: '원카드' }).click();
+  await h
+    .getByRole('button', { name: '온라인 방 만들기', exact: true })
+    .click();
+  await h.waitForFunction(
+    () =>
+      /^[A-Z0-9]{6}$/.test(
+        document.querySelector('[aria-label="방 번호"]')?.textContent ?? ''
+      ),
+    null,
+    { timeout: 20000 }
+  );
+  const room2 = (
+    await h.locator('[aria-label="방 번호"]').textContent()
+  ).trim();
+  const gpage = await ctx2.newPage();
+  await gpage.goto(URL + '#room=' + room2);
+  await h.waitForSelector('[aria-label="내 패"] button', { timeout: 30000 });
+  await gpage.waitForSelector('[aria-label="내 패"] button', {
+    timeout: 30000,
+  });
+  const n1 = await h.locator('[aria-label="내 패"] button').count();
+  const n2 = await gpage.locator('[aria-label="내 패"] button').count();
+  const opp = await gpage.locator('.opp small').textContent();
+  check(
+    n1 === 7 && n2 === 7,
+    `원카드 온라인: 양쪽 7장씩 (${n1}·${n2}), 상대 표시 '${opp}'`
+  );
+  // 서로 다른 패인지 (같은 판을 나눠 가짐)
+  const handOf = (p) =>
+    p
+      .locator('[aria-label="내 패"] button')
+      .evaluateAll((bs) =>
+        bs.map((b) => b.getAttribute('aria-label')).join(',')
+      );
+  check(
+    (await handOf(h)) !== (await handOf(gpage)),
+    '원카드 온라인: 두 패가 다름'
+  );
+  await shot(gpage, 'onecard-online');
+  // 같은 방에서 게임 바꾸기: 상대가 [게임 바꾸기] → 오목 → (진행 중이라 한 번 더 묻고) 청함 → 방장이 받으면 둘 다 오목 새 판
+  await gpage.getByRole('button', { name: '다른 게임', exact: true }).click();
+  await gpage.getByRole('dialog', { name: '게임 바꾸기' }).getByRole('button', { name: '오목' }).click();
+  await gpage.getByRole('button', { name: '바꾸자고 청하기', exact: true }).click();
+  const req = h.getByRole('alertdialog', { name: '상대의 요청' });
+  await req.waitFor({ timeout: 10000 });
+  const reqText = await req.textContent();
+  await req.getByRole('button', { name: '받기', exact: true }).click();
+  const titleOf = (p) => p.locator('main .title b').first().textContent();
+  await h.waitForFunction(() => document.querySelector('main .title b')?.textContent === '오목', null, { timeout: 10000 });
+  await gpage.waitForFunction(() => document.querySelector('main .title b')?.textContent === '오목', null, { timeout: 10000 });
+  await shot(gpage, 'switch-omok');
+  check(
+    /오목/.test(reqText) && (await titleOf(h)) === '오목' && (await titleOf(gpage)) === '오목',
+    `같은 방에서 게임 바꾸기: 원카드 → 오목 (요청: '${reqText.trim().slice(0, 30)}…', 둘 다 오목)`
+  );
+  await ctx2.close();
+
+  // 6) 새 첫 화면·설정·규칙 (말 그림) 화면
+  const e = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+  await e.goto(URL);
+  await e.waitForTimeout(600);
+  await shot(e, 'home');
+  await e.getByRole('button', { name: '설정', exact: true }).click();
+  check(
+    await e.locator('[aria-label="설정"]').isVisible(),
+    '설정 창 (첫 화면)'
+  );
+  await shot(e, 'settings');
+  await e.keyboard.press('Escape');
+  await e.getByRole('radio', { name: '체스' }).click();
+  await e.getByRole('button', { name: '규칙', exact: true }).click();
+  check(
+    (await e.locator('[role=dialog] img').count()) >= 12,
+    '체스 규칙에 말 그림'
+  );
+  await shot(e, 'rules-chess');
+  await e.keyboard.press('Escape');
+  await e.getByRole('radio', { name: '장기' }).click();
+  await e.getByRole('button', { name: '규칙', exact: true }).click();
+  await e.waitForTimeout(400);
+  check(
+    (await e.locator('[role=dialog] img').count()) >= 14,
+    '장기 규칙에 말 그림'
+  );
+  await shot(e, 'rules-janggi');
+  await e.keyboard.press('Escape');
+  const ph = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+  });
+  await ph.goto(URL);
+  await ph.waitForTimeout(500);
+  await shot(ph, 'home-phone');
+  await ph.getByRole('radio', { name: '원카드' }).click();
+  await ph.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await ph.waitForSelector('[aria-label="내 패"] button', { timeout: 10000 });
+  await ph.waitForTimeout(800);
+  await shot(ph, 'onecard-phone');
+  // 대전 화면의 설정 (진동)
+  await ph.getByRole('button', { name: '설정', exact: true }).click();
+  check(
+    await ph.locator('[aria-label="설정"]').isVisible(),
+    '설정 창 (대전 중)'
+  );
+
+  // 7) 오셀로: 컴퓨터와 마우스로 몇 수 (둘 수 있는 칸 = 화면의 점은 캔버스라, 키보드 커서로 둘 수 있는 칸을 찾아 둠)
+  const o = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+  await o.goto(URL);
+  await o.getByRole('radio', { name: '오셀로' }).click();
+  // 내 쪽 고르기: 백 (나중) → 컴퓨터 (흑)가 먼저 둠
+  await o.getByRole('radio', { name: '백', exact: true }).click();
+  await o.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await o.waitForTimeout(1500);
+  const sideLabel = await o.locator('text=나 (백)').count();
+  check(sideLabel === 1, '쪽 고르기: 오셀로 백으로 시작 (컴퓨터가 흑)');
+  await o.waitForSelector('canvas[role=grid]');
+  const oc = o.locator('canvas[role=grid]');
+  let placedO = 0;
+  for (let turn = 0; turn < 4; turn++) {
+    await o.waitForFunction(
+      () =>
+        document.querySelector('.status')?.textContent?.startsWith('내 차례'),
+      null,
+      { timeout: 15000 }
+    );
+    const before = await o.evaluate(
+      () => document.querySelector('.status')?.textContent
+    );
+    // 커서를 판 전체로 옮기며 Enter (둘 수 없는 칸이면 아무 일 없음)
+    await oc.focus();
+    await o.keyboard.press('Enter');
+    let done = false;
+    for (let r = 0; r < 8 && !done; r++)
+      for (let c = 0; c < 8 && !done; c++) {
+        await o.evaluate(() =>
+          document.querySelector('canvas[role=grid]').blur()
+        );
+        await oc.focus();
+        await o.keyboard.press('Enter'); // 커서 (3,3)
+        for (let k = 0; k < 3; k++) await o.keyboard.press('ArrowUp');
+        for (let k = 0; k < 3; k++) await o.keyboard.press('ArrowLeft');
+        for (let k = 0; k < r; k++) await o.keyboard.press('ArrowDown');
+        for (let k = 0; k < c; k++) await o.keyboard.press('ArrowRight');
+        await o.keyboard.press('Enter');
+        await o.waitForTimeout(60);
+        const now = await o.evaluate(
+          () => document.querySelector('.status')?.textContent
+        );
+        if (now !== before) done = true;
+      }
+    if (done) placedO++;
+  }
+  check(placedO >= 3, `오셀로: 컴퓨터와 ${placedO}수 둠`);
+  await o.waitForTimeout(700);
+  await shot(o, 'othello');
+
+  // 8) 배틀십: 배치 확정 → 상대 바다 몇 칸 쏘기
+  const bs = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  await bs.goto(URL);
+  await bs.getByRole('radio', { name: '배틀십' }).click();
+  check(
+    (await bs
+      .getByRole('button', { name: '한 화면에서 둘이', exact: true })
+      .count()) === 0,
+    '배틀십엔 한 화면 둘이 없음'
+  );
+  await bs.getByRole('radio', { name: '선공', exact: true }).click();
+  await bs.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await bs.getByRole('button', { name: '다시 섞기', exact: true }).click();
+  await shot(bs, 'battle-place');
+  await bs.getByRole('button', { name: '이대로 확정', exact: true }).click();
+  let shotsB = 0;
+  const sea = bs.locator('canvas[aria-label^="상대 바다"]');
+  for (let k = 0; k < 8; k++) {
+    await bs.waitForFunction(
+      () =>
+        document.querySelector('.status')?.textContent?.startsWith('내 차례'),
+      null,
+      { timeout: 15000 }
+    );
+    await sea.focus();
+    await bs.keyboard.press('Enter'); // 커서 (4,4)
+    // 칸마다 다른 곳: 위로 4, 왼쪽 4 뒤 k칸 오른쪽·k칸 아래
+    for (let j = 0; j < 4; j++) await bs.keyboard.press('ArrowUp');
+    for (let j = 0; j < 4; j++) await bs.keyboard.press('ArrowLeft');
+    for (let j = 0; j < k; j++) await bs.keyboard.press('ArrowRight');
+    for (let j = 0; j < k; j++) await bs.keyboard.press('ArrowDown');
+    await bs.keyboard.press('Enter');
+    await bs.waitForFunction(
+      () =>
+        !document.querySelector('.status')?.textContent?.startsWith('내 차례'),
+      null,
+      { timeout: 5000 }
+    );
+    shotsB++;
+    await bs.evaluate(() => document.activeElement?.blur());
+  }
+  check(shotsB === 8, `배틀십: 8발 쏨 (컴퓨터도 차례마다 쏨)`);
+  await bs.waitForTimeout(900);
+  await shot(bs, 'battle');
+  const bp = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+  });
+  await bp.goto(URL);
+  await bp.waitForTimeout(400);
+  await shot(bp, 'home-phone');
+
+  // 8) 야구: 컴퓨터와 (홈 = 먼저 던짐) 공 셋 던지기 → 원정 (먼저 침)으로 바꿔 공 하나 치기
+  const bb = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+  await bb.goto(URL);
+  await bb.getByRole('radio', { name: '야구' }).click();
+  check(await bb.getByRole('button', { name: /한 화면에서 둘이/ }).isDisabled(), '야구엔 한 화면 둘이 없음');
+  await bb.getByRole('radio', { name: '홈 (먼저 던짐)' }).click();
+  await bb.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  // 투수: 키보드로 구종 (1·2·3)·코스 (방향키)·던지기 (Space)
+  let thrown = 0;
+  const keys = [['1'], ['2', 'ArrowDown', 'ArrowRight'], ['3', 'ArrowUp', 'ArrowUp']];
+  for (let k = 0; k < 3; k++) {
+    const ok = await bb.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+    if (!ok) break;
+    for (const key of keys[k]) await bb.keyboard.press(key);
+    const picked = await bb.getByRole('radio', { checked: true }).textContent();
+    await bb.keyboard.press('Space');
+    thrown++;
+    log('pitch', picked);
+    await bb.waitForTimeout(2800); // 컴퓨터 타격 + 다시 보기
+  }
+  const count = await bb.locator('[aria-label="점수판"]').textContent();
+  check(thrown === 3, `야구: 투수로 키보드로 공 ${thrown}개 던짐 (점수판: ${count})`);
+  await shot(bb, 'baseball-pitch');
+  // 타자: 컴퓨터가 잇달아 던지는지 (두 번째 공에서 멈추던 버그), 키보드로 높이 맞추고 Space로 침
+  await bb.evaluate(() => localStorage.clear());
+  await bb.goto(URL + '?' + Math.random());
+  await bb.getByRole('radio', { name: '야구' }).click();
+  await bb.getByRole('radio', { name: '원정 (먼저 침)' }).click();
+  await bb.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  const movesNow = () => bb.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
+  let swung = 0;
+  for (let k = 0; k < 4; k++) {
+    // 컴퓨터가 던지면 (기록 홀수, 2~5초 생각) 와인드업 1초 + 날아옴 0.47~0.69초쯤에 Space
+    await bb.waitForFunction(() => (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0) % 2 === 1, null, { timeout: 12000 }).catch(() => {});
+    await bb.keyboard.press(k % 2 ? 'ArrowUp' : 'ArrowDown');
+    await bb.waitForTimeout(1520);
+    if (k === 0) await shot(bb, 'baseball-bat');
+    await bb.keyboard.press('Space');
+    swung++;
+    await bb.waitForTimeout(1600);
+  }
+  const n = await movesNow();
+  check(n >= 8, `야구: 타자로 공 ${swung}개 상대 (컴퓨터가 잇달아 던짐, 기록 ${n}수)`);
+  // 무르기 뒤에도 멈추지 않음 (예전엔 공이 다시 안 오고 지켜보기도 안 넘어감): 무르고 3초 기다리면 기록이 다시 늘어남
+  await bb.waitForFunction(() => (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0) % 2 === 1, null, { timeout: 8000 }).catch(() => {});
+  await bb.getByRole('button', { name: '무르기', exact: true }).click();
+  const afterUndo = await movesNow();
+  await bb.waitForTimeout(7000); // 컴퓨터 투수는 2~5초 생각하고 던짐
+  const later = await movesNow();
+  check(later > afterUndo, `야구: 무르기 뒤에도 승부가 이어짐 (${afterUndo} → ${later}수)`);
+
+  // 8-1) 컴퓨터 투수는 바로 던지지 않고 2초 넘게 생각 · 피치 클락: 2분 안에 안 던지면 볼 하나 (시계를 빨리 돌려 봄)
+  {
+    const cp = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+    await cp.goto(URL);
+    await cp.getByRole('radio', { name: '야구' }).click();
+    await cp.getByRole('radio', { name: '원정 (먼저 침)' }).click();
+    await cp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+    const aiMoves = () => cp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
+    await cp.waitForTimeout(1500);
+    const early = await aiMoves();
+    const shown = await cp.locator('[aria-label^="피치 클락"]').textContent();
+    await cp.waitForFunction(() => (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0) === 1, null, { timeout: 8000 }).catch(() => {});
+    check(early === 0 && (await aiMoves()) === 1 && /2:00|1:5\d/.test(shown ?? ''), `야구: 컴퓨터 투수는 생각한 뒤 던짐 (1.5초에 ${early}수), 피치 클락 표시 '${shown?.trim()}'`);
+    await cp.close();
+
+    const pc = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+    await pc.clock.install();
+    await pc.goto(URL);
+    await pc.getByRole('radio', { name: '야구' }).click();
+    await pc.getByRole('radio', { name: '홈 (먼저 던짐)' }).click();
+    await pc.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+    await pc.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 });
+    await pc.clock.fastForward(5_000);
+    await pc.clock.runFor(1_000);
+    await pc.clock.fastForward(110_000);
+    await pc.clock.runFor(500);
+    const hurry = await pc.locator('[aria-label^="피치 클락"]').getAttribute('data-hurry');
+    await pc.clock.fastForward(11_000);
+    await pc.clock.runFor(500);
+    const ball = await pc.locator('.dots[data-tone="ball"] i[data-on="true"]').count();
+    const saved = await pc.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
+    check(hurry === 'true' && ball === 1 && saved[0] === 99, `야구 피치 클락: 10초 남으면 빨갛게, 2분이 지나면 볼 하나 (볼 ${ball}, 기록 ${JSON.stringify(saved)})`);
+    await pc.close();
+  }
+
+  // 9) 테트리스 (혼자 하기): 시작 → 이동·회전·바로 떨어뜨리기로 점수 → 일시정지·계속
+  const tt = await browser.newPage({ viewport: { width: 1000, height: 900 } });
+  await tt.goto(URL);
+  await tt.getByRole('radio', { name: '테트리스' }).click();
+  await tt.getByRole('button', { name: '테트리스 시작', exact: true }).click();
+  await tt.waitForSelector('canvas[role=img]');
+  for (let k = 0; k < 8; k++) {
+    await tt.keyboard.press(k % 2 ? 'ArrowLeft' : 'ArrowRight');
+    if (k % 3 === 0) await tt.keyboard.press('ArrowUp');
+    await tt.keyboard.press('Space');
+    await tt.waitForTimeout(80);
+  }
+  await tt.keyboard.press('c');
+  await tt.waitForTimeout(300);
+  await shot(tt, 'tetris');
+  const score = await tt.locator('main span:has-text("점수") b').first().textContent();
+  await tt.keyboard.press('p');
+  const paused = await tt.getByRole('dialog', { name: '일시정지' }).count();
+  await tt.getByRole('button', { name: '계속', exact: true }).click();
+  check(+score.replace(/,/g, '') > 0 && paused === 1, `테트리스: 바로 떨어뜨리기 8번 점수 ${score}, 일시정지·계속`);
+
+  // 9-1) 테트리스 휴대폰: 단추 없이 손가락 — 판 아래 빈 곳에서 아래로 빠르게 쓸면 바로 떨어뜨리기 (점수 오름)
+  {
+    const tc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'ko-KR' });
+    const tp = await tc.newPage();
+    await tp.goto(URL);
+    await tp.getByRole('radio', { name: '테트리스' }).click();
+    await tp.getByRole('button', { name: '테트리스 시작', exact: true }).click();
+    await tp.waitForSelector('canvas[role=img]');
+    const scoreNow = async () => +(await tp.locator('header span:has-text("점수") b').first().textContent()).replace(/,/g, '');
+    const s0 = await scoreNow();
+    const swipe = (x, y0, y1) => tp.evaluate(async ([x, y0, y1]) => {
+      const el = document.querySelector('.touch');
+      const ev = (type, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, isPrimary: true }));
+      ev('pointerdown', y0);
+      for (let k = 1; k <= 4; k++) {
+        await new Promise((r) => setTimeout(r, 16));
+        ev('pointermove', y0 + ((y1 - y0) * k) / 4);
+      }
+      ev('pointerup', y1);
+    }, [x, y0, y1]);
+    const box = await tp.locator('.touch').boundingBox();
+    await swipe(box.x + 30, box.y + box.height - 160, box.y + box.height - 20);
+    await tp.waitForTimeout(200);
+    const s1 = await scoreNow();
+    const pads = await tp.locator('button[aria-label="회전"]').count();
+    await shot(tp, 'tetris-phone');
+    check(s1 >= s0 + 20 && pads === 0, `테트리스 휴대폰: 단추 없음, 판 옆 빈 곳에서 아래로 쓸어 바로 떨어뜨리기 (점수 ${s0} → ${s1})`);
+    await tc.close();
+  }
+
+  // 9-2) 화면 파일을 못 받으면 (새 판본 배포로 옛 파일이 사라짐 등): 한 번 새로 고침, 그래도 안 되면 하얀 화면 대신 안내
+  {
+    const fc = await browser.newContext({ viewport: { width: 1000, height: 850 }, locale: 'ko-KR' });
+    const fp = await fc.newPage();
+    await fp.route(/OthelloBoard-[^/]*\.js$/, (r) => r.abort());
+    let loads = 0;
+    fp.on('load', () => loads++);
+    await fp.goto(URL);
+    await fp.getByRole('radio', { name: '오셀로' }).click();
+    await fp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+    const alert = fp.getByRole('alert').filter({ hasText: '화면을 불러오지 못했어요' });
+    await alert.waitFor({ timeout: 15000 });
+    check(loads >= 2 && (await alert.getByRole('button', { name: '새로 고침' }).count()) === 1,
+      `화면 파일 받기 실패: 한 번 새로 고침 뒤 안내 화면 (불러온 횟수 ${loads})`);
+    await fc.close();
+  }
+
+  // 채팅 화면: 팝업 (넓은 화면은 오른쪽 아래 작은 창, 휴대폰은 아래 시트), 열고 닫아도 판은 그대로
+  const w = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  await w.goto(URL);
+  await w.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await w.waitForTimeout(400);
+  const boardBox = () => w.locator('canvas[role=grid]').boundingBox();
+  const before2 = JSON.stringify(await boardBox());
+  await w.getByRole('button', { name: /^채팅/ }).click();
+  await w.getByRole('textbox', { name: '채팅 메시지' }).fill('넓은 화면 채팅');
+  await w.keyboard.press('Enter');
+  const popup = w.locator('[role=dialog][aria-label="채팅"]');
+  check(
+    (await popup.textContent()).includes('넓은 화면 채팅'),
+    '채팅: 넓은 화면 팝업, Enter로 보냄'
+  );
+  check(
+    JSON.stringify(await boardBox()) === before2,
+    '채팅: 팝업을 열어도 판 자리 그대로'
+  );
+  await shot(w, 'chat-wide');
+  await w.keyboard.press('Escape');
+  check(
+    (await popup.count()) === 0 && JSON.stringify(await boardBox()) === before2,
+    '채팅: Esc로 닫음, 판 자리 그대로'
+  );
+  // 새 판: 진행 중이면 확인 팝업 (취소하면 판 그대로)
+  const cv2 = w.locator('canvas[role=grid]');
+  await cv2.focus();
+  await w.keyboard.press('Enter');
+  await w.keyboard.press('Enter');
+  await w.waitForFunction(
+    () => document.querySelector('.status')?.textContent?.startsWith('내 차례'),
+    null,
+    { timeout: 8000 }
+  );
+  await w.getByRole('button', { name: '새 판', exact: true }).click();
+  const confirm = w.locator('[role=alertdialog]');
+  check((await confirm.count()) === 1, '새 판: 진행 중이면 한 번 더 물음');
+  await shot(w, 'confirm-new');
+  await w.keyboard.press('Escape');
+  check(
+    !(await w.getByRole('button', { name: '새 판', exact: true }).isDisabled()),
+    '새 판: 취소하면 판 그대로'
+  );
+  await w.getByRole('button', { name: '새 판', exact: true }).click();
+  await confirm.getByRole('button', { name: '새 판', exact: true }).click();
+  await w.waitForTimeout(300);
+  check(
+    await w.getByRole('button', { name: '새 판', exact: true }).isDisabled(),
+    '새 판: 확인하면 새로 시작'
+  );
+  const ph2 = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+  });
+  await ph2.goto(URL);
+  await ph2.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await ph2.getByRole('button', { name: /^채팅/ }).click();
+  await ph2.keyboard.type('휴대폰 채팅');
+  await ph2.keyboard.press('Enter');
+  check(
+    (
+      await ph2.locator('[role=dialog][aria-label="채팅"]').textContent()
+    ).includes('휴대폰 채팅'),
+    '채팅: 휴대폰은 열면 바로 입력, 보낸 뒤 이어 쓰기'
+  );
+  await shot(ph2, 'chat-phone');
+  // 9) 영어: 기기 말이 영어면 영어로, [설정]에서 한국어로 바꾸면 바로 바뀜 (판은 그대로)
+  const en = await browser.newPage({ locale: 'en-US', viewport: { width: 1000, height: 900 } });
+  await en.goto(URL);
+  await en.waitForSelector('h1');
+  const lang = await en.evaluate(() => document.documentElement.lang);
+  const enOk = await en.getByRole('button', { name: /computer/i }).count();
+  await shot(en, 'home-en');
+  await en.getByRole('button', { name: 'Settings', exact: true }).click();
+  await en.getByRole('radio', { name: '한국어' }).click();
+  await en.keyboard.press('Escape');
+  const koOk = await en.getByRole('button', { name: '컴퓨터와 하기', exact: true }).count();
+  check(lang === 'en' && enOk > 0 && koOk === 1, `영어: 기기 말이 영어면 영어 화면 (lang=${lang}), 설정에서 한국어로 바꾸면 바로 바뀜`);
+} catch (e) {
+  console.log('ERROR', e.message);
+  fail++;
+}
+// 화면 파일 받기 실패 시험의 의도한 오류 (안내 화면으로 잡힘)는 빼고
+const real = pageErrors.filter((e) => !/OthelloBoard|dynamically imported module|Importing a module script failed/.test(e));
+real.slice(0, 10).forEach((e) => log('page error:', e));
+check(real.length === 0, `화면 오류 없음 (잡히지 않은 예외·콘솔 오류 ${real.length}개)`);
+await browser.close();
+server.close();
+console.log(fail ? `${fail} FAILED` : 'ALL OK');
+process.exit(fail ? 1 : 0);

@@ -1,0 +1,336 @@
+/*
+ * 게임 등록표 (화면 쪽): 게임마다 다른 것을 한곳에 모음 (규칙은 games/rules.ts의 RULES)
+ * 대전 화면 (Match)·첫 화면 (Home)·App은 이것만 보고 게임 이름으로 갈라 쓰지 않음
+ * 게임을 새로 넣으면: games/ 에 규칙, rules.ts의 RULES에 한 줄, 여기에 한 칸
+ */
+import type { ReactNode } from 'react';
+import { captured, inCheck, type Chess, type Kind } from '../games/chess';
+import type { Omok } from '../games/omok';
+import type { Level } from '../games/omokAi';
+import { count as othelloCount, type Othello } from '../games/othello';
+import { placing as battlePlacing, type Battle } from '../games/battleship';
+import type { OneCard } from '../games/onecard';
+import {
+  PASS as JANGGI_PASS,
+  VALUE as JVALUE,
+  captured as janggiCaptured,
+  inCheck as janggiCheck,
+  settingUp,
+  type Janggi,
+  type Kind as JKind,
+  type Piece as JPiece,
+} from '../games/janggi';
+import { RULES, type AnyGame, type GameId, type Side } from '../games/rules';
+import { L, tr } from './i18n';
+import { lazyLoad } from './lazyLoad';
+// 판 화면은 그 게임을 열 때 불러옴 (첫 화면은 이름·아이콘만)
+const Board = lazyLoad(() => import('./Board'));
+const BattleBoard = lazyLoad(() => import('./BattleBoard'));
+import CardBoard, { cardBackIcon } from './CardBoard';
+const ChessBoard = lazyLoad(() => import('./ChessBoard'));
+const JanggiBoard = lazyLoad(() => import('./JanggiBoard'));
+const OthelloBoard = lazyLoad(() => import('./OthelloBoard'));
+const BaseballBoard = lazyLoad(() => import('./BaseballBoard'));
+/** 판 화면 미리 받기 (첫 화면이 뜬 뒤 쉬는 틈에) */
+export const preloadBoards = () =>
+  [
+    Board,
+    BattleBoard,
+    ChessBoard,
+    JanggiBoard,
+    OthelloBoard,
+    BaseballBoard,
+  ].forEach((b) => b.preload());
+import type { Baseball } from '../games/baseball';
+import { kingIcon, pieceIcon } from './chessPixel';
+import { janggiIcon } from './janggiPixel';
+import { stoneIcon } from './pixel';
+
+/** 게임 이름 (지금 말) */
+const NAME_EN: Record<GameId, string> = {
+  omok: 'Gomoku',
+  othello: 'Othello',
+  chess: 'Chess',
+  janggi: 'Janggi',
+  onecard: 'One Card',
+  battle: 'Battleship',
+  baseball: 'Baseball',
+};
+export const gameName = (kind: PickId) =>
+  kind === 'tetris'
+    ? L('테트리스', 'Tetris')
+    : L(RULES[kind].name, NAME_EN[kind]);
+
+/** 첫 화면에서 고를 수 있는 것: 1대1 게임 + 혼자 하는 게임 (테트리스: 규칙 틀 RULES 밖, 실시간) */
+export type PickId = GameId | 'tetris';
+
+/** 쪽 이름 (지금 말): 흑·백, 백·흑, 초·한, 선공·후공 */
+const SIDE_EN: Record<string, string> = {
+  흑: 'Black',
+  백: 'White',
+  초: 'Cho',
+  한: 'Han',
+  선공: '1st',
+  후공: '2nd',
+  홈: 'Home',
+  원정: 'Away',
+};
+export const sideName = (kind: GameId, side: Side) => {
+  const ko = RULES[kind].sides[side];
+  return L(ko, SIDE_EN[ko] ?? ko);
+};
+
+/** 첫 화면에 놓는 차례 */
+export const GAME_ORDER: GameId[] = [
+  'omok',
+  'othello',
+  'chess',
+  'janggi',
+  'onecard',
+  'battle',
+  'baseball',
+];
+/** 첫 화면 줄: 1대1 게임들 뒤에 혼자 하는 게임 */
+export const PICK_ORDER: PickId[] = [...GAME_ORDER, 'tetris'];
+
+/** 컴퓨터 수준 이름 (고르는 차례대로) */
+export const LEVEL_NAME: Record<Level, string> = {
+  easy: '쉬움',
+  normal: '보통',
+  hard: '어려움',
+};
+const LEVEL_EN: Record<Level, string> = {
+  easy: 'Easy',
+  normal: 'Normal',
+  hard: 'Hard',
+};
+/** 컴퓨터 수준 이름 (지금 말) */
+export const levelName = (level: Level) =>
+  L(LEVEL_NAME[level], LEVEL_EN[level]);
+
+/** 모든 판이 받는 것 (게임마다 판 컴포넌트에 맞게 바꿔 넘김) */
+export type BoardProps = {
+  game: AnyGame;
+  /** 지금 둘 수 있는지 (내 차례·연결됨) */
+  playable: boolean;
+  /** 내 쪽 (판 방향·고를 수 있는 기물), 한 화면 둘이면 0 */
+  me: Side;
+  /** 한 화면 둘이: 지금 차례인 쪽 기물을 고름 (판은 선공 쪽이 아래로 고정) */
+  hotSeat: boolean;
+  /** 위에서 보기 (평면) */
+  flat: boolean;
+  onMove: (m: number) => void;
+};
+
+/** 체스·장기: 이 쪽이 잡은 기물 그림 (비싼 것부터)과 점수 차 (앞설 때만) */
+export type Took = { took?: string[]; lead?: number };
+
+export type GameUi = {
+  /** 이름표 옆 쪽 그림 */
+  icon: (side: Side) => string;
+  Board: (p: BoardProps) => ReactNode;
+  /** 판을 기울여·위에서 볼 수 있음 (카드·배틀십은 화면 요소라 없음) */
+  views3d: boolean;
+  /** 한 화면에서 둘이 둘 수 있음 (서로 패·배치를 숨기는 게임은 없음) */
+  hotSeat: boolean;
+  /** 상태 글 뒤에 붙는 말 (체크!·장군!·점수·상차림 …), 없으면 '' */
+  note: (g: AnyGame) => string;
+  /** 판이 끝난 까닭 (결과 창 아래 글) */
+  reason: (g: AnyGame) => string;
+  took?: (g: AnyGame, side: Side) => Took;
+  /** 컴퓨터가 두기 전 기다림 (ms, 생각하는 듯) */
+  cpuDelay: (g: AnyGame) => number;
+  /** 판 밖 단추로 두는 수 (장기 한수쉼): 둘 수 있을 때만 눌림 */
+  extra?: { label: string; move: number };
+};
+
+const lead = (mine: number, theirs: number) =>
+  mine > theirs ? mine - theirs : undefined;
+
+const WORTH: Record<Kind, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+const stones = (side: Side) => stoneIcon(side === 0 ? 'black' : 'white');
+const discs = (o: Othello) => {
+  const b = othelloCount(o, 'black');
+  const w = othelloCount(o, 'white');
+  return L(`흑 ${b} : 백 ${w}`, `Black ${b} : White ${w}`);
+};
+
+export const GAMES: Record<GameId, GameUi> = {
+  omok: {
+    icon: stones,
+    Board: ({ game, playable, flat, onMove }) => (
+      <Board
+        game={game as Omok}
+        playable={playable}
+        onPlace={onMove}
+        flat={flat}
+      />
+    ),
+    views3d: true,
+    hotSeat: true,
+    note: () => '',
+    reason: (g) =>
+      (g as Omok).result === 'draw'
+        ? L('판이 가득 찼어요', 'Board is full')
+        : L('다섯 줄 완성', 'Five in a row'),
+    cpuDelay: () => 380 + Math.random() * 320,
+  },
+  othello: {
+    icon: stones,
+    Board: ({ game, playable, flat, onMove }) => (
+      <OthelloBoard
+        game={game as Othello}
+        playable={playable}
+        onMove={onMove}
+        flat={flat}
+      />
+    ),
+    views3d: true,
+    hotSeat: true,
+    note: (g) => ` · ${discs(g as Othello)}`,
+    reason: (g) => discs(g as Othello),
+    cpuDelay: () => 300,
+  },
+  chess: {
+    icon: (side) => kingIcon(side === 0 ? 'w' : 'b'),
+    Board: ({ game, playable, me, hotSeat, flat, onMove }) => (
+      <ChessBoard
+        game={game as Chess}
+        playable={playable}
+        me={hotSeat ? (game as Chess).turn : me === 0 ? 'w' : 'b'}
+        onMove={onMove}
+        flat={flat}
+        flip={!hotSeat && me === 1}
+      />
+    ),
+    views3d: true,
+    hotSeat: true,
+    note: (g) =>
+      !(g as Chess).result && inCheck(g as Chess)
+        ? L(' · 체크!', ' · Check!')
+        : '',
+    reason: (g) => tr((g as Chess).reason ?? ''),
+    took: (g, side) => {
+      const lost = captured(g as Chess);
+      const mine = side === 0 ? lost.b : lost.w;
+      const theirs = side === 0 ? lost.w : lost.b;
+      const sum = (l: Kind[]) => l.reduce((a, k) => a + WORTH[k], 0);
+      return {
+        took: mine.map((k) => pieceIcon(side === 0 ? 'b' : 'w', k)),
+        lead: lead(sum(mine), sum(theirs)),
+      };
+    },
+    cpuDelay: () => 300,
+  },
+  janggi: {
+    icon: (side) => janggiIcon(side === 0 ? 'K' : 'k'),
+    Board: ({ game, playable, me, hotSeat, flat, onMove }) => (
+      <JanggiBoard
+        game={game as Janggi}
+        playable={playable}
+        me={hotSeat ? (game as Janggi).turn : me === 0 ? 'c' : 'h'}
+        onMove={onMove}
+        flat={flat}
+        flip={!hotSeat && me === 1}
+      />
+    ),
+    views3d: true,
+    hotSeat: true,
+    note: (g) => {
+      const j = g as Janggi;
+      if (settingUp(j)) return L(' · 상차림', ' · Setup');
+      return !j.result && janggiCheck(j) ? L(' · 장군!', ' · Check!') : '';
+    },
+    reason: (g) => {
+      const j = g as Janggi;
+      const why = tr(j.reason ?? '');
+      return j.score
+        ? L(
+            `${why} · 초 ${j.score[0]} : 한 ${j.score[1]}`,
+            `${why} · Cho ${j.score[0]} : Han ${j.score[1]}`
+          )
+        : why;
+    },
+    took: (g, side) => {
+      const lost = janggiCaptured(g as Janggi);
+      const mine = side === 0 ? lost.h : lost.c;
+      const theirs = side === 0 ? lost.c : lost.h;
+      const sum = (l: JKind[]) => l.reduce((a, k) => a + JVALUE[k], 0);
+      return {
+        took: mine.map((k) =>
+          janggiIcon((side === 0 ? k : k.toUpperCase()) as JPiece)
+        ),
+        lead: lead(sum(mine), sum(theirs)),
+      };
+    },
+    cpuDelay: () => 300,
+    extra: { label: '한수쉼', move: JANGGI_PASS },
+  },
+  onecard: {
+    icon: cardBackIcon,
+    Board: ({ game, playable, me, onMove }) => (
+      <CardBoard
+        game={game as OneCard}
+        playable={playable}
+        me={me}
+        onMove={onMove}
+      />
+    ),
+    views3d: false,
+    hotSeat: false,
+    // 공격·무늬는 판 가운데 표시로 보임
+    note: () => '',
+    reason: (g) => tr((g as OneCard).reason ?? ''),
+    cpuDelay: () => 450,
+  },
+  battle: {
+    icon: cardBackIcon,
+    Board: ({ game, playable, me, onMove }) => (
+      <BattleBoard
+        game={game as Battle}
+        playable={playable}
+        me={me}
+        onMove={onMove}
+      />
+    ),
+    views3d: false,
+    hotSeat: false,
+    note: (g) =>
+      battlePlacing(g as Battle) ? L(' · 배 놓기', ' · Placing ships') : '',
+    reason: () => L('배를 모두 가라앉혔어요', 'All ships sunk'),
+    cpuDelay: () => 420,
+  },
+  baseball: {
+    icon: cardBackIcon,
+    Board: ({ game, playable, me, onMove }) => (
+      <BaseballBoard
+        game={game as Baseball}
+        playable={playable}
+        me={me}
+        onMove={onMove}
+      />
+    ),
+    views3d: false,
+    // 투수가 고른 공을 타자가 같은 화면에서 보게 되니 한 화면 둘이는 없음
+    hotSeat: false,
+    note: (g) => {
+      const b = g as Baseball;
+      if (b.result !== null) return '';
+      return L(
+        ` · ${b.inning + 1}회 ${b.half === 0 ? '초' : '말'} · ${b.outs}아웃`,
+        ` · ${b.half === 0 ? 'Top' : 'Bot'} ${b.inning + 1} · ${b.outs} out`
+      );
+    },
+    reason: (g) => {
+      const b = g as Baseball;
+      return L(
+        `${tr(b.reason ?? '')} · 원정 ${b.runs[1]} : 홈 ${b.runs[0]}`,
+        `${tr(b.reason ?? '')} · Away ${b.runs[1]} : Home ${b.runs[0]}`
+      );
+    },
+    // 투수는 사인을 보며 잠깐 생각한 뒤 던짐 (2~5초: 너무 빨리 오면 숨 돌릴 틈이 없음), 타자는 바로
+    cpuDelay: (g) =>
+      (g as Baseball).pending === null ? 2200 + Math.random() * 2800 : 550,
+  },
+};

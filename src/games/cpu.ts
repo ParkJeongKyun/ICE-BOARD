@@ -5,9 +5,17 @@
 import { chessMove } from './chessAi';
 import type { Chess } from './chess';
 import { janggiMove } from './janggiAi';
+import { othelloMove } from './othelloAi';
+import type { Othello } from './othello';
 import type { Janggi } from './janggi';
 import type { Omok } from './omok';
 import { aiMove, type Level } from './omokAi';
+import { onecardMove } from './onecardAi';
+import { battleMove } from './battleshipAi';
+import type { Battle } from './battleship';
+import type { OneCard } from './onecard';
+import { baseballMove } from './baseballAi';
+import type { Baseball } from './baseball';
 import type { AnyGame, GameId } from './rules';
 
 let worker: Worker | null = null;
@@ -19,7 +27,9 @@ const jobs = new Map<number, { kind: GameId; game: AnyGame; level: Level }>();
 const direct = (kind: GameId, g: AnyGame, level: Level) =>
   kind === 'janggi'
     ? janggiMove(g as Janggi, level)
-    : chessMove(g as Chess, level);
+    : kind === 'othello'
+      ? othelloMove(g as Othello, level)
+      : chessMove(g as Chess, level);
 let seq = 0;
 const waiting = new Map<number, (m: number) => void>();
 
@@ -51,8 +61,25 @@ function chessWorker(): Worker | null {
   return worker;
 }
 
+/**
+ * 읽던 것을 버림 (컴퓨터가 생각하는 사이 무르기·새 판·나가기): 일꾼을 끝내 다음 생각이 옛 계산 뒤에 줄 서지 않게
+ * 기다리던 것은 답이 오지 않음 (부른 쪽은 이미 그 답을 버리기로 함)
+ */
+export function stopThinking() {
+  if (!worker || !waiting.size) return;
+  worker.terminate();
+  worker = null;
+  waiting.clear();
+  jobs.clear();
+}
+
 export function think(kind: GameId, g: AnyGame, level: Level): Promise<number> {
   if (kind === 'omok') return Promise.resolve(aiMove(g as Omok, level));
+  if (kind === 'onecard')
+    return Promise.resolve(onecardMove(g as OneCard, level));
+  if (kind === 'battle') return Promise.resolve(battleMove(g as Battle, level));
+  if (kind === 'baseball')
+    return Promise.resolve(baseballMove(g as Baseball, level));
   const w = chessWorker();
   if (!w) return Promise.resolve(direct(kind, g, level));
   const id = ++seq;

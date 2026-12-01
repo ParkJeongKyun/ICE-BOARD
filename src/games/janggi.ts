@@ -66,7 +66,7 @@ export const DUM = 1.5;
 
 /** 상차림 (자기 쪽에서 보아 왼쪽부터 바깥 마·상 자리 넷) */
 export const SETUPS = ['마상마상', '상마상마', '마상상마', '상마마상'] as const;
-const SETUP_KINDS: Kind[][] = [
+export const SETUP_KINDS: Kind[][] = [
   ['h', 'e', 'h', 'e'],
   ['e', 'h', 'e', 'h'],
   ['h', 'e', 'e', 'h'],
@@ -82,16 +82,6 @@ export const VALUE: Record<Kind, number> = {
   c: 7,
   p: 2,
 };
-export const KIND_NAME: Record<Kind, string> = {
-  k: '궁',
-  a: '사',
-  e: '상',
-  h: '마',
-  r: '차',
-  c: '포',
-  p: '졸',
-};
-
 export const sideOf = (p: Piece): Side => (p === p.toUpperCase() ? 'c' : 'h');
 export const kindOf = (p: Piece) => p.toLowerCase() as Kind;
 export const other = (s: Side): Side => (s === 'c' ? 'h' : 'c');
