@@ -77,7 +77,7 @@ export default function invitePages() {
         '</title>',
         `</title>\n    ${meta({
           title: 'ICE BOARD · 얼음 도트 보드게임',
-          desc: '오목·오셀로·체스·장기·원카드·배틀십·야구를 친구와 1대1로, 테트리스는 혼자. 방 번호만 보내면 바로 대결 (설치 없음)',
+          desc: '야구·체스·오목·오셀로·장기·원카드·배틀십을 친구와 1대1로, 테트리스는 혼자. 방 번호만 보내면 바로 대결 (설치 없음)',
           image: `${SITE}og/home.png`,
           url: SITE,
         })}`

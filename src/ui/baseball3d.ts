@@ -109,20 +109,52 @@ export function zoneAt(sx: number, sy: number, clamp = false) {
  * - 슬라이더 (0.5초): 옆으로 도는 회전 → 처음엔 몸쪽으로 오다가 끝에서 바깥쪽 (1루 쪽, x+)으로 크게 휨 + 조금 떨어짐
  * - 체인지업 (0.47초): 직구처럼 던지지만 느리고, 팔 쪽 (3루 쪽, x−)으로 흐르며 떨어짐 (타자 타이밍을 뺏음)
  * - 커터 (0.43초): 직구처럼 빠르다가 끝에서 살짝 글러브 쪽 (x+)으로 꺾임
+ * 투구 폼마다 같은 구종도 다르게 (팔 각도가 회전축을 바꿈):
+ * - 오버핸드: 위에서 내리꽂음 → 세로 움직임이 큼 (직구는 덜 떨어지고, 커브·체인지업은 더 떨어짐, 옆으로는 덜 휨)
+ * - 스리쿼터: 비스듬히 위에서 → 세로·가로가 고루 (기본 자세)
+ * - 사이드암: 옆에서 → 가로 움직임이 큼 (직구가 팔 쪽으로 흐르며 가라앉음, 슬라이더는 옆으로 크게 쓸고 나감)
+ * - 언더핸드: 아래에서 떠오르듯 → 직구·커브가 덜 떨어지고 (밑에서 솟는 듯), 옆으로 흐름
  * (오른손 투수 기준: 왼손 투수는 좌우가 반대 → x를 뒤집음)
  */
 export const FLIGHT_S = [0.41, 0.6, 0.5, 0.47, 0.43];
-const ACC: V[] = [
-  [0, -3.2, 0],
-  [1.2, -14, 0],
-  [16, -12, 0],
-  [-7, -12, 0],
-  [7, -4.5, 0],
+const ACC: V[][] = [
+  // 오버핸드
+  [
+    [0, -2.2, 0],
+    [0.6, -16, 0],
+    [12, -14, 0],
+    [-5, -14, 0],
+    [6, -5.5, 0],
+  ],
+  // 스리쿼터 (비스듬히 위에서: 세로·가로가 고루)
+  [
+    [-2, -3.2, 0],
+    [1.2, -14, 0],
+    [16, -12, 0],
+    [-7, -12, 0],
+    [7, -4.5, 0],
+  ],
+  // 사이드암
+  [
+    [-7, -6, 0],
+    [9, -9, 0],
+    [21, -6, 0],
+    [-11, -9, 0],
+    [9, -3, 0],
+  ],
+  // 언더핸드
+  [
+    [-6, 1.2, 0],
+    [6, -6, 0],
+    [16, -3, 0],
+    [-10, -6, 0],
+    [8, -0.5, 0],
+  ],
 ];
-/** 공을 놓는 곳: 던지는 순간 투수 손 (투수판 앞 약 1.5m, 높이 약 1.85m: 스리쿼터), 왼손 투수는 좌우 반대 */
-let released: V | null = null;
-export const releasePoint = (hand = 0): V => {
-  const r = (released ??= poseAt(RELEASE_PHASE).haR);
+/** 공을 놓는 곳: 던지는 순간 투수 손 (투수판 앞 약 1.5m, 높이는 폼마다: 오버핸드 가장 높게 · 스리쿼터 약 1.85m · 사이드암 옆으로 넓게 · 언더핸드 낮게), 왼손 투수는 좌우 반대 */
+const released: (V | undefined)[] = [];
+export const releasePoint = (hand = 0, slot = 0): V => {
+  const r = (released[slot] ??= poseAt(RELEASE_PHASE, slot).haR);
   return hand ? [-r[0], r[1], r[2]] : r;
 };
 /**
@@ -139,11 +171,13 @@ export function pitchAt(
   zone: number,
   t: number,
   T: number = FLIGHT_S[type],
-  hand = 0
+  hand = 0,
+  slot = 0
 ): V {
-  const a: V = hand ? [-ACC[type][0], ACC[type][1], ACC[type][2]] : ACC[type];
+  const acc = ACC[slot][type];
+  const a: V = hand ? [-acc[0], acc[1], acc[2]] : acc;
   const to = targetOf(zone);
-  const from = releasePoint(hand);
+  const from = releasePoint(hand, slot);
   const v0 = mul(sub(sub(to, from), mul(a, 0.5 * T * T)), 1 / T);
   return add(add(from, mul(v0, t)), mul(a, 0.5 * t * t));
 }
@@ -647,7 +681,28 @@ const KEYS: [number, Pose][] = [
 /** 던지는 순간 (동작 단계) */
 export const RELEASE_PHASE = 0.78;
 
-function poseAt(p: number): Pose {
+/**
+ * 투구 폼: 던지는 팔 (어깨 → 팔꿈치·손)을 앞뒤 축으로 돌리는 각 (도, 기본 자세 스리쿼터에서 −는 위로 세움 · +는 옆·아래로 내림)
+ * 과 상체를 숙여 낮추는 정도 (m). 팔을 뒤로 뺀 뒤부터 놓을 때까지 바뀌고, 마무리에서 기본 자세로 돌아옴
+ */
+const SLOT_TURN = [-26, 0, 48, 110];
+const SLOT_DIP = [0, 0, 0.08, 0.34];
+const ramp = (p: number, a: number, b: number) => {
+  const k = Math.max(0, Math.min(1, (p - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+const UPPER: (keyof Pose)[] = [
+  'head',
+  'neck',
+  'shR',
+  'elR',
+  'haR',
+  'shL',
+  'elL',
+  'haL',
+];
+
+function poseAt(p: number, slot = 0): Pose {
   let i = 0;
   while (i < KEYS.length - 2 && p > KEYS[i + 1][0]) i++;
   const [pa, A] = KEYS[i];
@@ -658,15 +713,42 @@ function poseAt(p: number): Pose {
   for (const n of Object.keys(A) as (keyof Pose)[]) {
     const r = lerp(A[n], B[n], k);
     if (r[2] < 0) r[2] *= STRIDE;
-    out[n] = add(MOUND_TOP, r);
+    out[n] = r;
   }
+  const w = ramp(p, 0.56, 0.7) * (1 - ramp(p, 0.82, 0.97));
+  if (slot && w > 0) {
+    // 상체를 숙여 낮춤 (골반은 반만큼)
+    const dip = SLOT_DIP[slot] * w;
+    for (const n of UPPER) out[n] = add(out[n], [0, -dip, 0]);
+    out.pelvis = add(out.pelvis, [0, -dip / 2, 0]);
+  }
+  if (w > 0) {
+    // 던지는 팔을 어깨를 축으로 돌림
+    const an = (SLOT_TURN[slot] * w * Math.PI) / 180;
+    const [c, sn] = [Math.cos(an), Math.sin(an)];
+    const turn = (q: V): V => {
+      const dx = q[0] - out.shR[0];
+      const dy = q[1] - out.shR[1];
+      return [
+        out.shR[0] + dx * c - dy * sn,
+        out.shR[1] + dx * sn + dy * c,
+        q[2],
+      ];
+    };
+    out.elR = turn(out.elR);
+    out.haR = turn(out.haR);
+  }
+  for (const n of Object.keys(out) as (keyof Pose)[])
+    out[n] = add(MOUND_TOP, out[n]);
   return out;
 }
 
-/** 투수 (동작 단계 0~1, 32단계로 나눠 그려 둠) */
-export function pitcherAt(phase: number) {
+/** 투수 (동작 단계 0~1, 32단계로 나눠 그려 둠, 투구 폼마다) */
+export function pitcherAt(phase: number, slot = 0) {
   const step = Math.round(Math.max(0, Math.min(1, phase)) * 32);
-  const P = poseAt(step / 32);
+  // 폼이 같은 앞뒤 동작 (팔을 빼기 전·마무리 끝)은 한 그림을 같이 씀
+  if (step / 32 <= 0.56 || step / 32 >= 0.97) slot = 0;
+  const P = poseAt(step / 32, slot);
   const cap = (a: V, b: V, ra: number, rb: number, m: Mat): Prim => ({
     k: 'c',
     a,
@@ -747,7 +829,7 @@ export function pitcherAt(phase: number) {
       'cap'
     ),
   ];
-  return render(prims, `pitcher${step}`);
+  return render(prims, `pitcher${slot}:${step}`);
 }
 
 /* ---------- 배트 (앞쪽 타자의 손과 배트) ---------- */
@@ -848,7 +930,10 @@ function runJobs(jobs: (() => void)[], onDone?: () => void) {
 /** 투수 동작·배트 (한가운데 칸의 휘두름 전부, 존 칸들의 기다리는 자세)를 미리 만들어 둠 (처음 휘두를 때 끊기지 않게) */
 export function warm(onDone?: () => void) {
   const jobs: (() => void)[] = [];
-  for (let s = 0; s <= 32; s++) jobs.push(() => pitcherAt(s / 32));
+  for (let a = 0; a < SLOT_TURN.length; a++)
+    for (let s = 0; s <= 32; s++)
+      if (a === 0 || (s / 32 > 0.56 && s / 32 < 0.97))
+        jobs.push(() => pitcherAt(s / 32, a));
   const mid = 4 * G + 4;
   for (let s = 0; s <= 20; s++) jobs.push(() => batAt(mid, s / 20));
   for (let r = 2; r <= 6; r++)

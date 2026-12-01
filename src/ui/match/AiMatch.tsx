@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { stopThinking, think } from '../../games/cpu';
+import { useHold } from './hold';
 import type { Level } from '../../games/omokAi';
 import {
   RULES,
@@ -58,7 +59,9 @@ export default function AiMatch({
     GAMES[kind].resultDelay
   );
   const myTurn = winner === null && R.toMove(game) === me;
-  const cpuTurn = winner === null && !myTurn;
+  // 판 그림이 멈춰 두면 (야구: 시작 전 선수 고르기) 기다림
+  const hold = useHold();
+  const cpuTurn = winner === null && !myTurn && !hold;
   const cpu = (1 - me) as Side;
 
   useEffect(() => saveAi({ kind, level, me, game }), [kind, level, me, game]);
@@ -134,9 +137,11 @@ export default function AiMatch({
       status={
         winner !== null
           ? L('판이 끝났어요', 'Game over')
-          : cpuTurn
-            ? L('컴퓨터가 생각하는 중…', 'Computer is thinking…')
-            : `${myTurnText(kind, R, me)}${UI.note(game)}`
+          : hold
+            ? L('내 선수를 고르는 중…', 'Choosing your player…')
+            : cpuTurn
+              ? L('컴퓨터가 생각하는 중…', 'Computer is thinking…')
+              : `${myTurnText(kind, R, me)}${UI.note(game)}`
       }
       board={
         <UI.Board

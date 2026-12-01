@@ -62,13 +62,12 @@ describe('야구 규칙', () => {
     expect(contact(pitchMove(0, 40), swingMove(31, 9))).toBe(3); // 한 줄 어긋남
     expect(contact(pitchMove(0, 40), swingMove(49, 9))).toBe(3);
     expect(contact(pitchMove(0, 31), swingMove(49, 9))).toBe(2); // 두 줄 어긋남: 빗맞음
-    expect(contact(pitchMove(0, 22), swingMove(49, 9))).toBe(1); // 세 줄: 겨우 스침
-    expect(contact(pitchMove(0, 13), swingMove(49, 9))).toBe(0); // 네 줄: 못 맞힘
+    expect(contact(pitchMove(0, 22), swingMove(49, 9))).toBe(0); // 세 줄: 못 맞힘
     expect(contact(pitchMove(0, 40), swingMove(40, 0))).toBe(0); // 180ms 이름
-    expect(contact(pitchMove(0, 43), perfectMid)).toBe(2); // 바깥쪽 볼에 배트가 가운데: 좌우 세 칸, 배트 끝 (볼이라 또 손해)
-    expect(contact(pitchMove(0, 44), perfectMid)).toBe(0); // 좌우 네 칸: 못 맞힘
+    expect(contact(pitchMove(0, 43), perfectMid)).toBe(0); // 바깥쪽 볼에 배트가 가운데: 좌우 세 칸, 못 맞힘
+    expect(contact(pitchMove(0, 42), perfectMid)).toBe(3); // 좌우 두 칸: 배트 끝 (한 단계 손해)
     expect(contact(pitchMove(0, 43), swingMove(43, 9))).toBe(3); // 배트를 바깥으로 옮기면 맞힘 (볼이라 한 단계 손해)
-    expect(contact(pitchMove(0, 42), perfectMid)).toBe(4); // 좌우 두 칸까지는 배트 안
+    expect(contact(pitchMove(0, 41), perfectMid)).toBe(4); // 좌우 한 칸까지는 배트 안
     expect(judge(pitchMove(0, 40), swingMove(40, 0), 5)).toBe('whiff');
   });
 
@@ -328,9 +327,24 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     expect([aimOf(s), timeOf(s), intentOf(s), batHandOf(s)]).toEqual([
       80, 18, 2, 1,
     ]);
-    // 통신 한도 안 (가장 큰 수 < 32768), 둘 수 있는 수엔 두 손 모두
+    // 투구 폼: 수에 담기고, 팔을 낮출수록 느림
+    const { slotOf, SWING } = await import('../src/games/baseball');
+    const under = pitchMove(4, 80, 4, 1, 3);
+    expect([
+      slotOf(under),
+      throwHandOf(under),
+      typeOf(under),
+      zoneOf(under),
+    ]).toEqual([3, 1, 4, 80]);
+    expect(isPitch(under)).toBe(true);
+    expect(pitchKmh(pitchMove(0, 40, 2, 0, 1))).toBe(147); // 스리쿼터
+    expect(pitchKmh(pitchMove(0, 40, 2, 0, 2))).toBe(144); // 사이드암
+    expect(pitchKmh(pitchMove(0, 40, 2, 0, 3))).toBe(134); // 언더핸드
+    expect(isPitch(SWING)).toBe(false);
+    // 통신 한도 안 (가장 큰 수 < 32768), 둘 수 있는 수엔 두 손·네 폼 모두
     expect(Math.max(...legal(newBaseball()))).toBeLessThan(32768);
-    expect(legal(newBaseball())).toContain(pitchMove(4, 80, 4, 1));
+    expect(legal(newBaseball())).toContain(under);
+    expect(swingMove(80, 18, 2, 1)).toBeLessThan(32768);
     // 좌타: 오른쪽 칸 (42)이 몸쪽이라 당겨침, 왼쪽 칸 (38)은 바깥쪽이라 밀어침
     expect(sprayOf(pitchMove(0, 42), swingMove(42, 9, 0, 1))).toBeGreaterThan(
       0.33
@@ -347,7 +361,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     let g = newBaseball();
     g = play(g, pitchMove(3, 49, 1, 1))!;
     g = play(g, swingMove(49, 9, 0, 1))!;
-    g = play(g, pitchMove(4, 31, 3, 1))!;
+    g = play(g, pitchMove(4, 31, 3, 1, 3))!;
     g = play(g, swingMove(31, 10, 2, 0))!;
     expect(replay(g.moves)).toEqual(g);
   });

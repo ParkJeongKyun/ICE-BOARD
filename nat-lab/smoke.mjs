@@ -38,6 +38,8 @@ await mkdir('/work/nat-lab/shots', { recursive: true });
 const shot = (page, name) =>
   page.screenshot({ path: `/work/nat-lab/shots/${name}.png` });
 const log = (...a) => console.log('·', ...a);
+/** 야구 판 시작: 내 선수 고르기 창에서 그대로 시작 */
+const playBall = (page) => page.getByRole('button', { name: '이 선수로 시작' }).click({ timeout: 10000 });
 const browser = await chromium.launch();
 // 앱은 기기 말로 처음 언어를 고름: 이 점검은 한국어 화면 기준 (영어는 맨 끝에 따로)
 {
@@ -760,12 +762,18 @@ try {
   await bb.goto(URL);
   await bb.getByRole('radio', { name: '야구' }).click();
   check(await bb.getByRole('button', { name: /한 화면에서 둘이/ }).isDisabled(), '야구엔 한 화면 둘이 없음');
-  // 내 선수: 좌투, 구종 커브 → 체인지업 (직구·슬라이더·체인지업: 3번 키가 체인지업)
-  await bb.getByRole('radio', { name: '좌투', exact: true }).click();
-  await bb.getByRole('checkbox', { name: '커브', exact: true }).click();
-  await bb.getByRole('checkbox', { name: '체인지업', exact: true }).click();
   await bb.getByRole('radio', { name: '홈 (먼저 던짐)' }).click();
   await bb.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  // 판 시작: 내 선수 고르기 (좌투·사이드암, 구종 커브 → 체인지업: 직구·슬라이더·체인지업, 3번 키가 체인지업), 고르는 동안 컴퓨터도 기다림
+  const pick = bb.getByRole('dialog', { name: '내 선수 고르기' });
+  await pick.waitFor({ timeout: 10000 });
+  await pick.getByRole('radio', { name: '좌투', exact: true }).click();
+  await pick.getByRole('radio', { name: '사이드암', exact: true }).click();
+  await pick.getByRole('checkbox', { name: '커브', exact: true }).click();
+  const halfPick = await pick.getByRole('button', { name: '구종을 3개 골라 주세요' }).isDisabled();
+  await pick.getByRole('checkbox', { name: '체인지업', exact: true }).click();
+  await pick.getByRole('button', { name: '이 선수로 시작' }).click();
+  check(halfPick && (await pick.count()) === 0, '야구 판 시작: 내 선수 고르기 (구종 3개를 다 골라야 시작)');
   // 투수: 키보드로 구종 (1·2·3)·코스 (방향키)·던지기 (Space)
   let thrown = 0;
   let maxBanners = 0;
@@ -787,14 +795,14 @@ try {
       maxBanners = Math.max(maxBanners, await bb.locator('.frame [role=status]').count());
     }
   }
-  // 투구 수 = 100 + ((손 × 5 + 구속) × 5 + 구종) × 96 + 코스
+  // 투구 수 = 100 + (((폼 × 2 + 손) × 5 + 구속) × 5 + 구종) × 96 + 코스
   const mine = await bb.evaluate(() =>
     (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? [])
-      .filter((m, i) => i % 2 === 0 && m >= 100 && m < 5000)
-      .map((m) => { const q = Math.floor((m - 100) / 96); return [Math.floor(q / 25), q % 5]; })
+      .filter((m, i) => i % 2 === 0 && m >= 100 && m < 20000)
+      .map((m) => { const q = Math.floor((m - 100) / 96); return [Math.floor(q / 50), Math.floor(q / 25) % 2, q % 5]; })
   );
-  check(mine.length >= 3 && mine.every(([h]) => h === 1) && mine.some(([, t]) => t === 3) && mine.every(([, t]) => t !== 1),
-    `야구 내 선수: 좌투로 던지고 고른 구종만 (손·구종 ${JSON.stringify(mine)})`);
+  check(mine.length >= 3 && mine.every(([s, h]) => s === 2 && h === 1) && mine.some(([, , t]) => t === 3) && mine.every(([, , t]) => t !== 1),
+    `야구 내 선수: 좌투 사이드암으로 던지고 고른 구종만 (폼·손·구종 ${JSON.stringify(mine)})`);
   const count = await bb.locator('[aria-label="점수판"]').textContent();
   check(thrown === 3 && maxBanners <= 1, `야구: 투수로 키보드로 공 ${thrown}개 던짐 (점수판: ${count}), 결과 글은 한 번에 ${maxBanners}개`);
   await shot(bb, 'baseball-pitch');
@@ -804,6 +812,7 @@ try {
   await bb.getByRole('radio', { name: '야구' }).click();
   await bb.getByRole('radio', { name: '원정 (먼저 침)' }).click();
   await bb.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await playBall(bb);
   const movesNow = () => bb.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
   let swung = 0;
   for (let k = 0; k < 4; k++) {
@@ -834,6 +843,11 @@ try {
     await cp.getByRole('radio', { name: '원정 (먼저 침)' }).click();
     await cp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
     const aiMoves = () => cp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
+    // 내 선수를 고르는 동안 컴퓨터는 안 던짐
+    await cp.waitForTimeout(6000);
+    const held = await aiMoves();
+    check(held === 0, `야구: 내 선수를 고르는 동안 컴퓨터 투수가 기다림 (6초에 ${held}수)`);
+    await playBall(cp);
     await cp.waitForTimeout(1500);
     const early = await aiMoves();
     const shown = await cp.locator('[aria-label^="피치 클락"]').textContent();
@@ -847,6 +861,7 @@ try {
     await pc.getByRole('radio', { name: '야구' }).click();
     await pc.getByRole('radio', { name: '홈 (먼저 던짐)' }).click();
     await pc.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+    await playBall(pc);
     await pc.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 });
     await pc.clock.fastForward(5_000);
     await pc.clock.runFor(1_000);
@@ -877,12 +892,16 @@ try {
     await mp.getByRole('radio', { name: '야구' }).click();
     await mp.getByRole('radio', { name: '원정 (먼저 침)' }).click();
     await mp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
-    const down = mp.getByRole('button', { name: '아래로' });
-    await down.waitFor({ timeout: 8000 });
-    // 아래로 두 칸 (누르고 떼기)
+    await playBall(mp);
+    // 조이스틱: 아래로 살짝 기울였다 놓기 두 번 → 두 칸 아래 (기울인 채 두면 되풀이)
+    const stick = mp.getByRole('group', { name: '배트 자리 조이스틱' });
+    await stick.waitFor({ timeout: 8000 });
+    const sb = await stick.boundingBox();
+    const [cx, cy] = [sb.x + sb.width / 2, sb.y + sb.height / 2];
     for (let k = 0; k < 2; k++) {
-      await down.dispatchEvent('pointerdown');
-      await down.dispatchEvent('pointerup');
+      await stick.dispatchEvent('pointerdown', { pointerId: 7, isPrimary: true, clientX: cx, clientY: cy + sb.height * 0.4 });
+      await mp.waitForTimeout(80);
+      await stick.dispatchEvent('pointerup', { pointerId: 7, isPrimary: true, clientX: cx, clientY: cy + sb.height * 0.4 });
     }
     const lowOn = 'true';
     const swingBtn = mp.getByRole('button', { name: '스윙', exact: true });
@@ -897,10 +916,66 @@ try {
     await mp.waitForTimeout(400);
     const n = await mp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
     await shot(mp, 'baseball-phone-bat');
-    // 스윙 수 = 5000 + ((타격 손 × 3 + 노림) × 81 + 배트 칸) × 20 + 타이밍: 배트 줄 = 칸 ÷ 9 (한가운데 4에서 두 칸 아래 → 6)
-    const row = n.length === 2 ? Math.floor((Math.floor((n[1] - 5000) / 20) % 81) / 9) : -1;
-    check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] >= 5000 && row === 6, `야구 휴대폰 타자: 던지기 전 화살표로 배트 두 칸 아래 (줄 ${row}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
+    // 스윙 수 = 20000 + ((타격 손 × 3 + 노림) × 81 + 배트 칸) × 20 + 타이밍: 배트 줄 = 칸 ÷ 9 (한가운데 4에서 두 칸 아래 → 6)
+    const row = n.length === 2 ? Math.floor((Math.floor((n[1] - 20000) / 20) % 81) / 9) : -1;
+    check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] >= 20000 && row === 6, `야구 휴대폰 타자: 던지기 전 조이스틱으로 배트 두 칸 아래 (줄 ${row}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
     await mc.close();
+  }
+
+  // 8-3) 야구 온라인 (방 번호): 둘 다 판 시작에 선수를 고름 · 투수가 먼저 던져도 타자가 고르는 중이면 답이 안 감 (고른 뒤 와인드업부터)
+  //       · 손·폼·타격 손이 수에 담겨 두 화면이 같은 기록
+  {
+    const hc = await browser.newContext({ viewport: { width: 1000, height: 900 }, locale: 'ko-KR' });
+    const gc = await browser.newContext({ viewport: { width: 1000, height: 900 }, locale: 'ko-KR' });
+    const hp = await hc.newPage();
+    await hp.goto(URL);
+    await hp.getByRole('radio', { name: '야구' }).click();
+    await hp.getByRole('button', { name: '온라인 방 만들기', exact: true }).click();
+    await hp.waitForFunction(() => /^[A-Z0-9]{6}$/.test(document.querySelector('[aria-label="방 번호"]')?.textContent ?? ''), null, { timeout: 20000 });
+    const room = (await hp.locator('[aria-label="방 번호"]').textContent()).trim();
+    const gp = await gc.newPage();
+    await gp.goto(URL + '#room=' + room);
+    const dlg = (p) => p.getByRole('dialog', { name: '내 선수 고르기' });
+    const movesOf = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/online') ?? 'null')?.moves ?? []);
+    let ok = await dlg(hp).waitFor({ timeout: 30000 }).then(() => true, () => false);
+    ok = ok && (await dlg(gp).waitFor({ timeout: 30000 }).then(() => true, () => false));
+    let waiting = [];
+    let pm = [];
+    let bm = [];
+    if (ok) {
+      for (const p of [hp, gp]) {
+        await dlg(p).getByRole('radio', { name: '좌투', exact: true }).click();
+        await dlg(p).getByRole('radio', { name: '언더핸드', exact: true }).click();
+        await dlg(p).getByRole('radio', { name: '좌타', exact: true }).click();
+      }
+      await shot(gp, 'baseball-online-pick');
+      // 먼저 던지는 쪽 (점수판 '내 수비')이 먼저 고르고 던짐, 타자는 아직 고르는 중
+      const hostPitches = /내 수비/.test(await hp.locator('[aria-label="점수판"]').textContent());
+      const [pp, bp] = hostPitches ? [hp, gp] : [gp, hp];
+      await playBall(pp);
+      await pp.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 });
+      await pp.keyboard.press('Space');
+      await pp.waitForTimeout(550);
+      await pp.keyboard.press('Space');
+      await pp.waitForTimeout(4500);
+      waiting = await movesOf(pp);
+      await playBall(bp);
+      // 와인드업 뒤 공이 올 즈음 스윙 (못 맞혀도 됨: 지나가면 지켜봄)
+      await bp.waitForTimeout(1500);
+      await bp.keyboard.press('Space');
+      await pp.waitForFunction(() => (JSON.parse(localStorage.getItem('ice-board/save/online') ?? 'null')?.moves?.length ?? 0) >= 2, null, { timeout: 15000 }).catch(() => {});
+      pm = await movesOf(pp);
+      bm = await movesOf(bp);
+    }
+    const q = pm.length ? Math.floor((pm[0] - 100) / 96) : -1;
+    const sw = pm[1];
+    const batHand = sw >= 20000 ? Math.floor(Math.floor((sw - 20000) / 20) / 243) : sw === 0 ? 'take' : -1;
+    check(
+      ok && waiting.length === 1 && Math.floor(q / 50) === 3 && Math.floor(q / 25) % 2 === 1 && (batHand === 1 || batHand === 'take') && JSON.stringify(pm.slice(0, 2)) === JSON.stringify(bm.slice(0, 2)),
+      `야구 온라인: 둘 다 선수 고르기 창 (${ok}), 타자가 고르는 동안 기록 ${waiting.length}수, 좌투 언더핸드 투구 (폼 ${Math.floor(q / 50)}·손 ${Math.floor(q / 25) % 2}), 타격 손 ${batHand}, 두 화면 기록 ${JSON.stringify(pm)} · ${JSON.stringify(bm)}`
+    );
+    await hc.close();
+    await gc.close();
   }
 
   // 9) 테트리스 (혼자 하기): 시작 → 이동·회전·바로 떨어뜨리기로 점수 → 일시정지·계속

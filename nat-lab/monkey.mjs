@@ -65,6 +65,14 @@ for (const [vname, opts] of Object.entries(VIEWS)) {
       runs++;
       let done = false;
       for (let step = 0; step < STEPS && !done; step++) {
+        // 야구 판 시작: 내 선수 고르기 (가끔 손·폼을 바꿔 보고) 시작
+        const pick = page.getByRole('dialog', { name: '내 선수 고르기' });
+        if (await pick.count()) {
+          const opts = pick.getByRole('radio');
+          if (rnd() < 0.7) await opts.nth(Math.floor(rnd() * (await opts.count()))).click({ timeout: 500 }).catch(() => {});
+          else await pick.getByRole('button', { name: '이 선수로 시작' }).click({ timeout: 500 }).catch(() => {});
+          continue;
+        }
         if (await page.getByRole('dialog').filter({ has: page.getByRole('heading') }).count()) {
           // 결과 창 (또는 다른 창): 결과면 끝
           const h = await page.locator('[role=dialog] h2').first().textContent().catch(() => '');

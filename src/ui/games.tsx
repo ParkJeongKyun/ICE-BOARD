@@ -82,13 +82,13 @@ export const sideName = (kind: GameId, side: Side) => {
 
 /** 첫 화면에 놓는 차례 */
 export const GAME_ORDER: GameId[] = [
+  'baseball',
+  'chess',
   'omok',
   'othello',
-  'chess',
   'janggi',
   'onecard',
   'battle',
-  'baseball',
 ];
 /** 첫 화면 줄: 1대1 게임들 뒤에 혼자 하는 게임 */
 export const PICK_ORDER: PickId[] = [...GAME_ORDER, 'tetris'];

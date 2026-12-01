@@ -29,7 +29,7 @@ describe('저장', () => {
   it('설정: 처음엔 기본값, 저장하면 그대로', () => {
     expect(store.loadName()).toBe('');
     expect(store.loadLevel()).toBe('normal');
-    expect(store.loadKind()).toBe('omok');
+    expect(store.loadKind()).toBe('baseball');
     expect(store.loadFlat()).toBe(false);
     store.saveName('얼음');
     store.saveLevel('hard');
@@ -48,7 +48,7 @@ describe('저장', () => {
     mem.setItem('ice-board/game', '{broken');
     mem.setItem('ice-board/name', '123');
     expect(store.loadLevel()).toBe('normal');
-    expect(store.loadKind()).toBe('omok');
+    expect(store.loadKind()).toBe('baseball');
     expect(store.loadName()).toBe('');
   });
 
