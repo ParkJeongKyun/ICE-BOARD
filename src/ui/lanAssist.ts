@@ -71,3 +71,38 @@ export async function restoreLan() {
     }
   return false;
 }
+
+/**
+ * 지금 이 브라우저가 연결 후보로 내놓는 내부 주소 (진단용): 숨기면 [] (xxxx.local 이름만)
+ * 같은 와이파이 연결을 켰는데도 []면 이 브라우저 (카카오톡 안 브라우저 등)가 권한을 줘도 숨기는 것
+ */
+export async function probeLocalIps(): Promise<string[]> {
+  if (typeof RTCPeerConnection === 'undefined') return [];
+  const pc = new RTCPeerConnection({ iceServers: [] });
+  const ips = new Set<string>();
+  try {
+    pc.createDataChannel('probe');
+    pc.onicecandidate = (e) => {
+      const m = e.candidate?.candidate.match(/ (\S+) \d+ typ host/);
+      if (m && !m[1].endsWith('.local')) ips.add(m[1]);
+    };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise<void>((done) => {
+      const t = setTimeout(done, 1500);
+      pc.onicegatheringstatechange = () => {
+        if (pc.iceGatheringState === 'complete') {
+          clearTimeout(t);
+          done();
+        }
+      };
+    });
+  } catch {
+    // 진단 실패는 숨김과 같게
+  } finally {
+    pc.close();
+  }
+  // IPv4 먼저 (사람이 알아보기 쉽게)
+  return [...ips].sort(
+    (a, b) => Number(a.includes(':')) - Number(b.includes(':'))
+  );
+}

@@ -20,7 +20,7 @@ import {
   openOutside,
 } from './Connect';
 import { hashLink, useWakeLock } from './links';
-import { lanUnlocked, restoreLan, unlockLan } from './lanAssist';
+import { lanUnlocked, probeLocalIps, restoreLan, unlockLan } from './lanAssist';
 import Qr from './Qr';
 import { gameName } from './games';
 import { L } from './i18n';
@@ -61,6 +61,16 @@ export default function Room({
   const linkRef = useRef<RoomLink | null>(null);
   /** 같은 와이파이 연결 (내부 IP 보이기) 켜짐 */
   const [lan, setLan] = useState(lanUnlocked);
+  /** 켠 뒤 이 브라우저가 실제로 내놓는 내부 주소 (진단: 비면 권한을 줘도 숨기는 브라우저) */
+  const [myIps, setMyIps] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!lan) return;
+    let alive = true;
+    void probeLocalIps().then((ips) => alive && setMyIps(ips));
+    return () => {
+      alive = false;
+    };
+  }, [lan]);
   const [lanAsk, setLanAsk] = useState<'idle' | 'busy' | 'denied' | 'none'>(
     'idle'
   );
@@ -350,12 +360,24 @@ export default function Room({
       </div>
       <LanBox data-on={lan}>
         {lan ? (
-          <p>
-            {L(
-              '✓ 같은 와이파이 연결 켜짐: 같은 와이파이면 내부 주소로 바로 이어져요',
-              '✓ Same Wi-Fi mode on: on the same Wi-Fi you connect directly by local address'
-            )}
-          </p>
+          myIps && myIps.length === 0 ? (
+            <p className="warn">
+              {L(
+                '⚠ 켰지만 이 브라우저가 내부 주소를 계속 숨겨요. 카카오톡 등 앱 안에서 열었다면 크롬·사파리로 다시 열거나, 상대가 켜 주세요',
+                '⚠ On, but this browser still hides its local address. If opened inside an app (KakaoTalk etc.), reopen in Chrome/Safari, or ask your opponent to turn it on'
+              )}
+            </p>
+          ) : (
+            <p>
+              {L('✓ 같은 와이파이 연결 켜짐', '✓ Same Wi-Fi mode on')}
+              {myIps?.length ? (
+                <small>
+                  {' '}
+                  · {L('내 내부 주소', 'My local address')} {myIps[0]}
+                </small>
+              ) : null}
+            </p>
+          )
         ) : (
           <>
             <p>
@@ -422,6 +444,9 @@ const LanBox = styled.div`
   }
   &[data-on='true'] p {
     color: #5fd39a;
+  }
+  &[data-on='true'] p.warn {
+    color: #ffd36b;
   }
 `;
 

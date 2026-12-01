@@ -597,6 +597,17 @@ export const openOutside = (url: string) =>
  * 연결이 안 된 까닭 짐작: 두 쪽 코드에 든 주소 후보 종류
  * 외부 주소가 없으면 STUN에 못 닿은 것, 둘 다 있는데 안 되면 네트워크 (휴대폰 데이터·회사 망)가 직접 연결을 막는 것
  */
+/** 진단용: 연결 정보 속 내부 주소 (진짜 IP는 그대로, 숨긴 이름은 '숨김') */
+function hostsOf(sdp = '') {
+  const all = [...sdp.matchAll(/ (\S+) \d+ typ host/g)].map((m) => m[1]);
+  const ips = [...new Set(all.filter((a) => !a.endsWith('.local')))];
+  const hidden = all.some((a) => a.endsWith('.local'));
+  if (!all.length) return L('없음', 'none');
+  return [...ips.slice(0, 2), ...(hidden ? [L('숨김', 'hidden')] : [])].join(
+    ', '
+  );
+}
+
 export function Why({
   pc,
   lan,
@@ -643,8 +654,8 @@ export function Why({
             )}
       <small>
         {L(
-          `내 주소 내부 ${mine.local} · 외부 ${mine.public} / 상대 주소 내부 ${theirs.local} · 외부 ${theirs.public}`,
-          `Mine: local ${mine.local} · public ${mine.public} / Theirs: local ${theirs.local} · public ${theirs.public}`
+          `나: 내부 ${hostsOf(pc?.localDescription?.sdp)} · 외부 ${mine.public} / 상대: 내부 ${hostsOf(pc?.remoteDescription?.sdp)} · 외부 ${theirs.public}${samePlace ? ' · 같은 공유기' : ''}`,
+          `Me: local ${hostsOf(pc?.localDescription?.sdp)} · public ${mine.public} / Them: local ${hostsOf(pc?.remoteDescription?.sdp)} · public ${theirs.public}${samePlace ? ' · same router' : ''}`
         )}
       </small>
     </p>

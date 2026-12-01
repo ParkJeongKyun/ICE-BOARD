@@ -7,6 +7,8 @@
  * - 공: 실제 물리 (중력 + 회전으로 생기는 힘)로 날아옴, 목표 지점·도착 시간에서 처음 속도를 거꾸로 구함
  *   직구는 떠오르는 힘으로 거의 일직선, 커브는 아래로 강한 힘 (위로 던져 크게 떨어짐), 슬라이더는 바깥쪽으로 휨
  */
+import { kmhOf, pitchKmh, typeOf } from '../games/baseball';
+
 export const W = 240;
 export const H = 180;
 
@@ -68,82 +70,67 @@ export const PLATE = 0.432;
 export const ZONE = { x: PLATE / 2, y0: 0.46, y1: 1.07, z: -0.1 };
 const RUBBER_Z = 18.44 - PLATE;
 const MOUND_C = RUBBER_Z - 0.46;
-const ROW_Y = (r: number) => ZONE.y1 - ((r + 0.5) * (ZONE.y1 - ZONE.y0)) / 3;
-export const aimY = ROW_Y;
-/** 존 밖 칸 (둘레 16칸)이 존 가장자리에서 떨어진 거리 (m): 옆은 공 두 개쯤, 위아래는 조금 더 */
-const OUT_X = 0.17;
-const OUT_Y = 0.2;
-/** 아래 볼 칸은 조금 가깝게 (땅에 닿지 않게, 화면 아래로 빠지지 않게) */
-const OUT_Y_LOW = 0.16;
-/** 코스 (5×5 칸, 가운데 3×3이 존) → 공이 존을 지나는 3D 자리 */
-export function targetOf(zone: number): V {
-  const r = Math.floor(zone / 5);
-  const c = zone % 5;
-  const x =
-    c === 0
-      ? -ZONE.x - OUT_X
-      : c === 4
-        ? ZONE.x + OUT_X
-        : -ZONE.x + ((c - 0.5) * 2 * ZONE.x) / 3;
-  const y =
-    r === 0 ? ZONE.y1 + OUT_Y : r === 4 ? ZONE.y0 - OUT_Y_LOW : ROW_Y(r - 1);
-  return [x, y, ZONE.z];
-}
-/** 화면 점 → 코스 (5×5 칸, 멀면 null) */
-export function zoneAt(sx: number, sy: number) {
-  const p = onPlane(sx, sy, ZONE.z);
-  const H = ZONE.y1 - ZONE.y0;
-  if (
-    Math.abs(p.x) > ZONE.x + OUT_X * 2 ||
-    p.y > ZONE.y1 + OUT_Y * 2 ||
-    p.y < Math.max(0.03, ZONE.y0 - OUT_Y_LOW * 2)
-  )
-    return null;
-  const c =
-    p.x < -ZONE.x
-      ? 0
-      : p.x > ZONE.x
-        ? 4
-        : 1 + Math.min(2, Math.floor(((p.x + ZONE.x) / (2 * ZONE.x)) * 3));
-  const r =
-    p.y > ZONE.y1
-      ? 0
-      : p.y < ZONE.y0
-        ? 4
-        : 1 + Math.min(2, Math.floor(((ZONE.y1 - p.y) / H) * 3));
-  return r * 5 + c;
-}
-/** 존 밖 칸까지 포함한 바깥 테두리 (그리기용) */
+/**
+ * 코스·배트 자리 칸: 9×9 (가운데 5×5가 존, 둘레 두 겹이 볼). 존을 5로 나눈 칸 크기 그대로 바깥으로 두 칸씩
+ * (옆 두 칸 ≈ 17cm, 위아래 두 칸 ≈ 24cm)
+ */
+const G = 9;
+const CW = (2 * ZONE.x) / 5;
+const CH = (ZONE.y1 - ZONE.y0) / 5;
+/** 칸 가운데 (m): 칸 0 왼쪽 · 8 오른쪽, 줄 0 위 · 8 아래 */
+export const cellX = (c: number) => -ZONE.x + (c - 2 + 0.5) * CW;
+export const cellY = (r: number) => ZONE.y1 - (r - 2 + 0.5) * CH;
+/** 9×9 바깥 테두리 (그리기용) */
 export const OUTER = {
-  x: ZONE.x + OUT_X * 2,
-  y0: ZONE.y0 - OUT_Y_LOW * 2,
-  y1: ZONE.y1 + OUT_Y * 2,
+  x: ZONE.x + 2 * CW,
+  y0: ZONE.y0 - 2 * CH,
+  y1: ZONE.y1 + 2 * CH,
 };
-/** 화면 y → 노릴 높이 (0 위 · 1 가운데 · 2 아래) */
-export function aimAt(sx: number, sy: number) {
-  const y = onPlane(sx, sy, ZONE.z).y;
-  return y > ROW_Y(0) - 0.1 ? 0 : y > ROW_Y(1) - 0.1 ? 1 : 2;
+/** 코스 (9×9 칸) → 공이 존을 지나는 3D 자리 */
+export function targetOf(zone: number): V {
+  return [cellX(zone % G), cellY(Math.floor(zone / G)), ZONE.z];
+}
+/** 화면 점 → 칸 (9×9, 멀면 null, clamp면 가장 가까운 칸) */
+export function zoneAt(sx: number, sy: number, clamp = false) {
+  const p = onPlane(sx, sy, ZONE.z);
+  const c = Math.floor((p.x + OUTER.x) / CW);
+  const r = Math.floor((OUTER.y1 - p.y) / CH);
+  if (!clamp && (c < 0 || c >= G || r < 0 || r >= G)) return null;
+  const k = (v: number) => Math.max(0, Math.min(G - 1, v));
+  return k(r) * G + k(c);
 }
 
 /* ---------- 공의 날아옴 (물리) ---------- */
 /**
  * 구종마다 도착 시간 (초)과 회전으로 생기는 가속 (중력 포함, m/s²): 실제보다 휨을 키워 화면에서 확실히 구별되게
  * - 직구 (0.41초): 역회전이 띄우는 힘으로 중력이 덜 먹어 거의 일직선, 가장 빠름
- * - 커브 (0.6초): 앞으로 도는 회전이 누름 → 처음엔 높이 떠오르다 끝에서 뚝 떨어짐 (곧은 길보다 가운데에서 약 0.7m 위)
+ * - 커브 (0.6초): 앞으로 도는 회전이 누름 → 처음엔 높이 떠오르다 끝에서 뚝 떨어짐 (곧은 길보다 가운데에서 약 0.6m 위, 관중석까지 솟지 않게)
  * - 슬라이더 (0.5초): 옆으로 도는 회전 → 처음엔 몸쪽으로 오다가 끝에서 바깥쪽 (1루 쪽, x+)으로 크게 휨 + 조금 떨어짐
  */
 export const FLIGHT_S = [0.41, 0.6, 0.5];
 const ACC: V[] = [
   [0, -3.2, 0],
-  [1.2, -19, 0],
+  [1.2, -14, 0],
   [16, -12, 0],
 ];
 /** 공을 놓는 곳: 던지는 순간 투수 손 (투수판 앞 약 1.5m, 높이 약 1.85m: 스리쿼터) */
 let released: V | null = null;
 export const releasePoint = () => (released ??= poseAt(RELEASE_PHASE).haR);
-/** t초 뒤 공 자리 (목표에 정확히 닿게 처음 속도를 거꾸로 구함) */
-export function pitchAt(type: number, zone: number, t: number): V {
-  const T = FLIGHT_S[type];
+/**
+ * 투구 하나가 날아오는 시간 (초): 구종의 가운데 구속일 때 FLIGHT_S, 빠를수록 짧게 (거리 같으니 구속에 반비례)
+ * 휘는 정도 (가속)는 같아서, 빠르면 덜 휘고 느리면 더 휨
+ */
+export function flightOf(pitch: number) {
+  const type = typeOf(pitch);
+  return (FLIGHT_S[type] * kmhOf(type, 2)) / pitchKmh(pitch);
+}
+/** t초 뒤 공 자리 (목표에 정확히 닿게 처음 속도를 거꾸로 구함), T: 날아오는 시간 (기본은 그 구종 가운데 구속) */
+export function pitchAt(
+  type: number,
+  zone: number,
+  t: number,
+  T: number = FLIGHT_S[type]
+): V {
   const a = ACC[type];
   const to = targetOf(zone);
   const from = releasePoint();
@@ -754,14 +741,22 @@ export function pitcherAt(phase: number) {
 }
 
 /* ---------- 배트 (앞쪽 타자의 손과 배트) ---------- */
-/** 배트: 높이 (0 위 · 1 가운데 · 2 아래), 휘두름 k (−1 기다림, 0~1 휘두름), 20단계 */
+/** 배트가 존을 가로지를 때 가장 잘 맞는 자리 (배럴, 손에서 0.62m)가 오는 x (손이 x = −0.49쯤일 때) */
+const SWEET_X = 0.13;
+/** 배트: 자리 (9×9 칸: 높이·좌우), 휘두름 k (−1 기다림, 0~1 휘두름), 20단계 */
 export function batAt(aim: number, k: number) {
   const step = k < 0 ? -1 : Math.round(Math.min(1, k) * 20);
   const kk = step < 0 ? -1 : step / 20;
-  const y = ROW_Y(aim);
+  const y = cellY(Math.floor(aim / G));
+  // 좌우: 배럴이 그 칸을 지나게 손·배트를 통째로 옮김
+  const dx = cellX(aim % G) - SWEET_X;
   // 손: 타석 (왼쪽)에서 앞으로 나오며 휘두름
   const e = kk < 0 ? 0 : kk < 0.5 ? 2 * kk * kk : 1 - (-2 * kk + 2) ** 2 / 2;
-  const hand: V = lerp([-0.62, y + 0.34, 0.22], [-0.4, y + 0.02, 0.06], e);
+  const hand: V = lerp(
+    [-0.62 + dx, y + 0.34, 0.22],
+    [-0.4 + dx, y + 0.02, 0.06],
+    e
+  );
   // 배트 방향: 기다림 (어깨 위로 비스듬히 세움) → 존을 가로지름 (수평, 1루 쪽) → 마무리 (앞으로 휘감음)
   const idle: V = norm([0.1, 0.82, 0.52]);
   const hitDir: V = norm([1, 0.02, 0.06]);
@@ -817,14 +812,8 @@ export function batAt(aim: number, k: number) {
   return render(prims, `bat${aim}:${step}`);
 }
 
-/** 배트 그림을 미리 만들어 둠 (처음 휘두를 때 끊기지 않게), 조금씩 나눠서 */
-export function warm(onDone?: () => void) {
-  const jobs: (() => void)[] = [];
-  for (let s = 0; s <= 32; s++) jobs.push(() => pitcherAt(s / 32));
-  for (let a = 0; a < 3; a++) {
-    jobs.push(() => batAt(a, -1));
-    for (let s = 0; s <= 20; s++) jobs.push(() => batAt(a, s / 20));
-  }
+/** 그림 일감을 조금씩 나눠서 (한 장면에 12ms까지) 돌림: 멈추기 함수를 돌려줌 */
+function runJobs(jobs: (() => void)[], onDone?: () => void) {
   let alive = true;
   const run = () => {
     if (!alive) return;
@@ -837,6 +826,24 @@ export function warm(onDone?: () => void) {
   return () => {
     alive = false;
   };
+}
+
+/** 투수 동작·배트 (한가운데 칸의 휘두름 전부, 존 칸들의 기다리는 자세)를 미리 만들어 둠 (처음 휘두를 때 끊기지 않게) */
+export function warm(onDone?: () => void) {
+  const jobs: (() => void)[] = [];
+  for (let s = 0; s <= 32; s++) jobs.push(() => pitcherAt(s / 32));
+  const mid = 4 * G + 4;
+  for (let s = 0; s <= 20; s++) jobs.push(() => batAt(mid, s / 20));
+  for (let r = 2; r <= 6; r++)
+    for (let c = 2; c <= 6; c++) jobs.push(() => batAt(r * G + c, -1));
+  return runJobs(jobs, onDone);
+}
+
+/** 배트를 다른 칸으로 옮기면 그 칸의 휘두름을 미리 (스윙 순간 끊기지 않게) */
+export function warmBat(aim: number) {
+  const jobs: (() => void)[] = [() => batAt(aim, -1)];
+  for (let s = 0; s <= 20; s++) jobs.push(() => batAt(aim, s / 20));
+  return runJobs(jobs);
 }
 
 /* ---------- 공 ---------- */

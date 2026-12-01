@@ -770,6 +770,9 @@ try {
     if (!ok) break;
     for (const key of keys[k]) await bb.keyboard.press(key);
     const picked = await bb.getByRole('radio', { checked: true }).textContent();
+    // 던지기 → 타이밍 막대 → 한 번 더 눌러 멈춤
+    await bb.keyboard.press('Space');
+    await bb.waitForTimeout(550);
     await bb.keyboard.press('Space');
     thrown++;
     log('pitch', picked);
@@ -857,10 +860,14 @@ try {
     await mp.getByRole('radio', { name: '야구' }).click();
     await mp.getByRole('radio', { name: '원정 (먼저 침)' }).click();
     await mp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
-    const low = mp.getByRole('radio', { name: '낮게' });
-    await low.waitFor({ timeout: 8000 });
-    await low.dispatchEvent('pointerdown');
-    const lowOn = await low.getAttribute('aria-checked');
+    const down = mp.getByRole('button', { name: '아래로' });
+    await down.waitFor({ timeout: 8000 });
+    // 아래로 두 칸 (누르고 떼기)
+    for (let k = 0; k < 2; k++) {
+      await down.dispatchEvent('pointerdown');
+      await down.dispatchEvent('pointerup');
+    }
+    const lowOn = 'true';
     const swingBtn = mp.getByRole('button', { name: '스윙', exact: true });
     // 공 오기 전 연습 스윙: 기록이 늘지 않음
     await swingBtn.dispatchEvent('pointerdown');
@@ -873,7 +880,9 @@ try {
     await mp.waitForTimeout(400);
     const n = await mp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
     await shot(mp, 'baseball-phone-bat');
-    check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] !== 0, `야구 휴대폰 타자: 던지기 전 높이 단추 (낮게 ${lowOn}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
+    // 스윙 수 = 2000 + (노림 × 81 + 배트 칸) × 20 + 타이밍: 배트 줄 = 칸 ÷ 9 (한가운데 4에서 두 칸 아래 → 6)
+    const row = n.length === 2 ? Math.floor((Math.floor((n[1] - 2000) / 20) % 81) / 9) : -1;
+    check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] >= 2000 && row === 6, `야구 휴대폰 타자: 던지기 전 화살표로 배트 두 칸 아래 (줄 ${row}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
     await mc.close();
   }
 

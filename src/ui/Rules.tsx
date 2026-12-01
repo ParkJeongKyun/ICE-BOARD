@@ -182,20 +182,20 @@ const text = (kind: GameId | 'tetris'): { title: string; items: Item[] } => {
             'Pitcher vs batter only, one inning (no fielding or running). Home pitches first, Away bats first.'
           ),
           L(
-            '투수: 구종 (직구 · 커브 · 슬라이더)과 코스 (5×5 칸: 가운데 존 9칸 + 둘레 볼 16칸)를 골라 던져요. 2분 안에 안 던지면 볼 하나 (피치 클락).',
-            'Pitcher: pick a pitch (Fastball · Curve · Slider) and a location (5×5: 9 zone cells + 16 ball cells around). No pitch within 2 minutes = a ball (pitch clock).'
+            '투수: 구종 (직구 · 커브 · 슬라이더)과 코스 (9×9 칸: 가운데 존 5×5 + 둘레 볼 두 겹)를 고르고, 좌우로 오가는 타이밍 막대를 가운데에서 멈춰 던져요. 잘 맞추면 빠르고 정확하게 (직구 최고 154km/h), 어긋날수록 느리고 노린 곳에서 빗나가요. 2분 안에 안 던지면 볼 하나 (피치 클락).',
+            'Pitcher: pick a pitch (Fastball · Curve · Slider) and a location (9×9: 5×5 zone + two rings of balls), then stop the timing bar in the middle. Good timing = faster and on target (fastball up to 154 km/h); the further off, the slower and wilder. No pitch within 2 minutes = a ball (pitch clock).'
           ),
           L(
             '직구는 빠르고 곧게, 커브는 느리게 떠올랐다 떨어지고, 슬라이더는 늦게 옆으로 휘어요.',
             'Fastballs are quick and straight, curves float then drop, sliders break sideways late.'
           ),
           L(
-            '타자: 공이 존에 닿는 순간 위·가운데·아래 중 노릴 높이를 눌러 쳐요. 안 누르면 지켜봐요.',
-            'Batter: tap high, middle or low as the ball reaches the zone. Do nothing to take the pitch.'
+            '타자: 배트를 위아래·좌우로 (존 밖까지) 옮겨 두고, 공이 존에 닿는 순간 스윙해요. 안 휘두르면 지켜봐요. 연습 스윙은 언제든. 노림을 고를 수 있어요: 당겨치기 (Q, 왼쪽·힘, 바깥쪽 공엔 손해) · 밀어치기 (E, 오른쪽·단타, 몸쪽 공엔 손해).',
+            'Batter: move the bat up/down/left/right (even outside the zone) and swing as the ball reaches the zone. Do nothing to take it. Practice swings anytime. Pick an approach: pull (Q, left and power, weak vs outside pitches) or opposite field (E, right and singles, weak vs inside pitches).'
           ),
           L(
-            '타이밍과 높이가 잘 맞을수록 장타·홈런, 빗나가면 파울·아웃·헛스윙. 볼을 치면 잘 맞기 어려워요.',
-            'Better timing and height means extra bases and homers; off means fouls, outs or whiffs. Swinging at balls is weaker.'
+            '타이밍과 배트 자리가 잘 맞을수록 장타·홈런, 빗나가면 파울·아웃·헛스윙. 볼을 치면 잘 맞기 어려워요. 일찍 치거나 몸쪽 공은 당겨치기 (힘이 실림), 늦거나 바깥쪽 공은 밀어치기 (단타 쪽), 너무 당기거나 밀리면 파울.',
+            'Better timing and bat position means extra bases and homers; off means fouls, outs or whiffs. Swinging at balls is weaker. Early or inside = pull (more power), late or outside = opposite field (more singles), too far = foul.'
           ),
           L(
             '안 친 공: 존 안은 스트라이크, 밖은 볼. 4볼 볼넷, 3스트라이크 삼진, 2스트라이크 뒤 파울은 그대로.',
