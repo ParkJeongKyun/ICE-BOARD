@@ -142,6 +142,8 @@ export type GameUi = {
   cpuDelay: (g: AnyGame) => number;
   /** 판이 끝난 뒤 결과 창까지 기다림 (ms, 없으면 1600): 마지막 수를 다시 보여 주는 게임 (야구)은 길게 */
   resultDelay?: number;
+  /** 상대가 둘 때 진동하지 않음 (야구: 공을 던질 때마다 울리면 거슬림, 판 그림이 공을 맞힌 순간에만 울림) */
+  quietMoves?: boolean;
   /** 판 밖 단추로 두는 수 (장기 한수쉼): 둘 수 있을 때만 눌림 */
   extra?: { label: string; move: number };
 };
@@ -328,7 +330,18 @@ export const GAMES: Record<GameId, GameUi> = {
       );
     },
     // 투수는 사인을 보며 잠깐 생각한 뒤 던짐 (2~5초: 너무 빨리 오면 숨 돌릴 틈이 없음), 타자는 바로
-    cpuDelay: (g) =>
-      (g as Baseball).pending === null ? 2200 + Math.random() * 2800 : 550,
+    //  3아웃 공수 교대 뒤엔 더 쉼 (앞 공격의 마지막 장면과 새 투수가 겹치지 않게)
+    quietMoves: true,
+    cpuDelay: (g) => {
+      const b = g as Baseball;
+      if (b.pending !== null) return 550;
+      const turn =
+        !!b.last &&
+        b.outs === 0 &&
+        b.balls === 0 &&
+        b.strikes === 0 &&
+        (b.last.outcome === 'out' || b.last.outcome === 'strikeout');
+      return 2200 + Math.random() * 2800 + (turn ? 2500 : 0);
+    },
   },
 };

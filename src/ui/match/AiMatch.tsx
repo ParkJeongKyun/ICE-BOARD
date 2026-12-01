@@ -81,7 +81,7 @@ export default function AiMatch({
           setGame((g) =>
             g === game ? (R.play(g, m) ?? R.play(g, R.legal(g)[0]) ?? g) : g
           );
-          buzz();
+          if (!UI.quietMoves) buzz();
         },
         Math.max(0, wait - (performance.now() - started))
       );

@@ -304,12 +304,24 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       zoneOf,
       legal,
     } = await import('../src/games/baseball');
-    expect(PITCH_NAMES).toHaveLength(5);
+    expect(PITCH_NAMES).toHaveLength(13);
     expect(pitchKmh(pitchMove(3, 40, 2))).toBe(130); // 체인지업
     expect(pitchKmh(pitchMove(4, 40, 2))).toBe(142); // 커터
+    expect(pitchKmh(pitchMove(5, 40, 2))).toBe(130); // 스위퍼
+    expect(pitchKmh(pitchMove(6, 40, 2))).toBe(82); // 아리랑볼
+    expect(pitchKmh(pitchMove(7, 40, 2))).toBe(132); // 포크볼
+    expect(pitchKmh(pitchMove(8, 40, 2))).toBe(145); // 투심
+    expect(pitchKmh(pitchMove(9, 40, 2))).toBe(110); // 너클볼
+    expect(pitchKmh(pitchMove(10, 40, 2))).toBe(140); // 스플리터
+    expect(pitchKmh(pitchMove(11, 40, 2))).toBe(124); // 슬러브
+    expect(pitchKmh(pitchMove(12, 40, 2))).toBe(124); // 너클 커브
     // 손·구종·구속·코스 되읽기 (가장 큰 수까지)
     for (const [type, zone, speed, hand] of [
       [4, 80, 4, 1],
+      [7, 80, 4, 1],
+      [12, 80, 4, 1],
+      [9, 13, 1, 0],
+      [6, 0, 0, 1],
       [3, 0, 0, 1],
       [0, 40, 2, 0],
     ]) {
@@ -329,22 +341,22 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     ]);
     // 투구 폼: 수에 담기고, 팔을 낮출수록 느림
     const { slotOf, SWING } = await import('../src/games/baseball');
-    const under = pitchMove(4, 80, 4, 1, 3);
+    const under = pitchMove(12, 80, 4, 1, 3);
     expect([
       slotOf(under),
       throwHandOf(under),
       typeOf(under),
       zoneOf(under),
-    ]).toEqual([3, 1, 4, 80]);
+    ]).toEqual([3, 1, 12, 80]);
     expect(isPitch(under)).toBe(true);
     expect(pitchKmh(pitchMove(0, 40, 2, 0, 1))).toBe(147); // 스리쿼터
     expect(pitchKmh(pitchMove(0, 40, 2, 0, 2))).toBe(144); // 사이드암
     expect(pitchKmh(pitchMove(0, 40, 2, 0, 3))).toBe(134); // 언더핸드
     expect(isPitch(SWING)).toBe(false);
-    // 통신 한도 안 (가장 큰 수 < 32768), 둘 수 있는 수엔 두 손·네 폼 모두
-    expect(Math.max(...legal(newBaseball()))).toBeLessThan(32768);
+    // 통신 한도 안 (가장 큰 수 < 65536), 둘 수 있는 수엔 두 손·네 폼 모두
+    expect(Math.max(...legal(newBaseball()))).toBeLessThan(65536);
     expect(legal(newBaseball())).toContain(under);
-    expect(swingMove(80, 18, 2, 1)).toBeLessThan(32768);
+    expect(swingMove(80, 18, 2, 1)).toBeLessThan(65536);
     // 좌타: 오른쪽 칸 (42)이 몸쪽이라 당겨침, 왼쪽 칸 (38)은 바깥쪽이라 밀어침
     expect(sprayOf(pitchMove(0, 42), swingMove(42, 9, 0, 1))).toBeGreaterThan(
       0.33
@@ -364,5 +376,24 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     g = play(g, pitchMove(4, 31, 3, 1, 3))!;
     g = play(g, swingMove(31, 10, 2, 0))!;
     expect(replay(g.moves)).toEqual(g);
+  });
+
+  it('너클볼: 손에서 나와 목표에 닿고, 가운데서 흔들림 (같은 공이면 늘 같게: 두 화면이 같음)', async () => {
+    const { pitchAt, releasePoint, targetOf, flightOf } =
+      await import('../src/ui/baseball3d');
+    const T = flightOf(pitchMove(9, 40));
+    const near = (a: number[], b: number[]) =>
+      a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+    expect(near(pitchAt(9, 40, 0, T), releasePoint())).toBe(true);
+    expect(near(pitchAt(9, 40, T, T), targetOf(40))).toBe(true);
+    // 같은 코스면 같은 길, 다른 코스면 다른 흔들림
+    expect(pitchAt(9, 40, T / 2, T)).toEqual(pitchAt(9, 40, T / 2, T));
+    const a = pitchAt(9, 40, T / 2, T);
+    const b = pitchAt(9, 41, T / 2, T);
+    const flat = pitchAt(0, 40, T / 2, T);
+    expect(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1])).toBeGreaterThan(0.05);
+    expect(Math.abs(a[0] - flat[0]) + Math.abs(a[1] - flat[1])).toBeGreaterThan(
+      0.05
+    );
   });
 });

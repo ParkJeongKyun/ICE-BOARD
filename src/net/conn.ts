@@ -2,6 +2,7 @@
  * 대전 화면이 쓰는 연결 (어떻게 이어졌는지는 모름): 방 번호 연결 (room.ts)·코드 연결 (link.ts)이 같은 모양
  */
 import type { Msg } from './protocol';
+import { lanSwitchedOff } from '../ui/lanAssist';
 
 /** 브라우저 연결 설정: 내 공인 주소 알아내기 (STUN, 둘 중 하나만 닿아도 됨) */
 export const RTC_CONFIG: RTCConfiguration = {
@@ -10,6 +11,69 @@ export const RTC_CONFIG: RTCConfiguration = {
     { urls: 'stun:stun.cloudflare.com:3478' },
   ],
 };
+
+/**
+ * 같은 와이파이 연결을 일부러 꺼 두었으면 진짜 내부 주소를 상대에게 보내지 않음:
+ * 마이크·카메라 권한이 남아 있으면 브라우저가 내부 IP를 그대로 후보에 넣는데, 끈 뒤엔 그 후보를 빼고
+ * 외부 주소 후보 (STUN)에 딸린 내부 주소 (raddr)도 0.0.0.0으로 (권한이 없을 때 브라우저가 하는 것과 같게)
+ * null이면 보내지 않음
+ */
+export function guardCandidate(c: string): string | null {
+  if (!lanSwitchedOff()) return c;
+  if (/ typ host/.test(c)) {
+    const addr = c.split(' ')[4] ?? '';
+    return addr.endsWith('.local') ? c : null;
+  }
+  return c.replace(/ raddr \S+ rport \d+/, ' raddr 0.0.0.0 rport 0');
+}
+/** SDP 안의 후보 줄에 같은 규칙 (코드 연결: 다 모은 연결 정보를 코드로 만들 때) */
+export const guardSdp = (sdp: string) =>
+  sdp
+    .split(/\r?\n/)
+    .flatMap((line) => {
+      if (!line.startsWith('a=candidate:')) return [line];
+      const c = guardCandidate(line.slice(2));
+      return c === null ? [] : ['a=' + c];
+    })
+    .join('\r\n');
+
+/**
+ * 브라우저 연결을 감싸 내보내는 후보를 거름 (방 번호 연결은 PeerJS가 onicecandidate로 받아 그대로 보내므로 여기서)
+ * 한 번만, 이 파일을 불러오는 순간 (연결을 만들기 전에)
+ */
+const Base = globalThis.RTCPeerConnection as
+  (typeof RTCPeerConnection & { guarded?: true }) | undefined;
+if (Base && !Base.guarded) {
+  class Guarded extends Base {
+    static guarded = true as const;
+    get onicecandidate() {
+      return super.onicecandidate;
+    }
+    set onicecandidate(fn: RTCPeerConnection['onicecandidate']) {
+      super.onicecandidate = fn
+        ? (e: RTCPeerConnectionIceEvent) => {
+            const c = e.candidate;
+            if (!c?.candidate) return fn.call(this, e);
+            const kept = guardCandidate(c.candidate);
+            if (kept === null) return;
+            if (kept === c.candidate) return fn.call(this, e);
+            fn.call(
+              this,
+              new RTCPeerConnectionIceEvent('icecandidate', {
+                candidate: new RTCIceCandidate({
+                  candidate: kept,
+                  sdpMid: c.sdpMid,
+                  sdpMLineIndex: c.sdpMLineIndex,
+                  usernameFragment: c.usernameFragment,
+                }),
+              })
+            );
+          }
+        : null;
+    }
+  }
+  globalThis.RTCPeerConnection = Guarded;
+}
 
 /** waiting·connecting: 연결 전, open: 연결됨, unstable: 잠깐 끊김 (저절로 돌아올 수 있음), closed·failed: 끊김 */
 export type LinkState =

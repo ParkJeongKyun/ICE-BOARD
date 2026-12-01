@@ -105,14 +105,15 @@ export default function OnlineMatch({
     };
   }, [link, name, run]);
 
-  // 상대가 두어 내 차례가 되면 짧게 진동 (휴대폰)
+  // 상대가 두어 내 차례가 되면 짧게 진동 (휴대폰), 야구는 판 그림이 맞힌 순간에만
+  const quiet = !!(s.kind && GAMES[s.kind].quietMoves);
   const mine = myTurn(s);
   const movesNow = s.game?.moves.length ?? 0;
   const lastBuzz = useRef(movesNow);
   useEffect(() => {
-    if (mine && movesNow > lastBuzz.current) buzz();
+    if (mine && movesNow > lastBuzz.current && !quiet) buzz();
     lastBuzz.current = movesNow;
-  }, [mine, movesNow]);
+  }, [mine, movesNow, quiet]);
 
   // 판이 바뀔 때마다 저장 (새로 고침·끊김 뒤 다시 연결해 이어 두기)
   useEffect(() => saveOnline(s), [s]);

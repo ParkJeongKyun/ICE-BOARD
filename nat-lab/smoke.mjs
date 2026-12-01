@@ -78,6 +78,8 @@ try {
   await ctx.addInitScript(() => (window.__iceLinks = []));
   const a = await ctx.newPage();
   await a.goto(URL);
+  // 처음 고른 게임은 야구: 오목으로 바꿔서
+  await a.getByRole('radio', { name: '오목' }).click();
   await a
     .getByRole('button', { name: '온라인 방 만들기', exact: true })
     .click();
@@ -795,11 +797,36 @@ try {
       maxBanners = Math.max(maxBanners, await bb.locator('.frame [role=status]').count());
     }
   }
-  // 투구 수 = 100 + (((폼 × 2 + 손) × 5 + 구속) × 5 + 구종) × 96 + 코스
+  // 연속 투구 막기: 승부가 끝난 바로 뒤 (컴퓨터가 막 침)엔 Space를 눌러도 안 던져짐 (결과를 볼 틈), 쉼이 끝나면 다시 던져짐
+  {
+    const len = () => bb.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
+    const throwKeys = async () => {
+      await bb.keyboard.press('Space');
+      await bb.waitForTimeout(500);
+      await bb.keyboard.press('Space');
+      await bb.waitForTimeout(200);
+    };
+    await bb.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 });
+    const n0 = await len();
+    await throwKeys();
+    // 컴퓨터가 친 바로 그때
+    await bb.waitForFunction((n) => (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0) === n + 2, n0, { timeout: 10000, polling: 30 }).catch(() => {});
+    const n1 = await len();
+    const resting = await bb.getByText(/다음 공 준비 중|공수 교대 중/).count();
+    await throwKeys();
+    const n2 = await len();
+    await bb.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 });
+    await throwKeys();
+    const n3 = await len();
+    check(n1 === n0 + 2 && resting > 0 && n2 === n1 && n3 === n1 + 1,
+      `야구: 승부 바로 뒤엔 못 던짐 (기록 ${n0} → 친 뒤 ${n1} → 바로 눌러도 ${n2}, 쉼 표시 ${resting}) · 쉼이 끝나면 던짐 (${n3})`);
+    await bb.waitForTimeout(3000);
+  }
+  // 투구 수 = 100 + (((폼 × 2 + 손) × 5 + 구속) × 13 + 구종) × 96 + 코스
   const mine = await bb.evaluate(() =>
     (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? [])
-      .filter((m, i) => i % 2 === 0 && m >= 100 && m < 20000)
-      .map((m) => { const q = Math.floor((m - 100) / 96); return [Math.floor(q / 50), Math.floor(q / 25) % 2, q % 5]; })
+      .filter((m, i) => i % 2 === 0 && m >= 100 && m < 50100)
+      .map((m) => { const q = Math.floor((m - 100) / 96); return [Math.floor(q / 130), Math.floor(q / 65) % 2, q % 13]; })
   );
   check(mine.length >= 3 && mine.every(([s, h]) => s === 2 && h === 1) && mine.some(([, , t]) => t === 3) && mine.every(([, , t]) => t !== 1),
     `야구 내 선수: 좌투 사이드암으로 던지고 고른 구종만 (폼·손·구종 ${JSON.stringify(mine)})`);
@@ -916,10 +943,40 @@ try {
     await mp.waitForTimeout(400);
     const n = await mp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
     await shot(mp, 'baseball-phone-bat');
-    // 스윙 수 = 20000 + ((타격 손 × 3 + 노림) × 81 + 배트 칸) × 20 + 타이밍: 배트 줄 = 칸 ÷ 9 (한가운데 4에서 두 칸 아래 → 6)
-    const row = n.length === 2 ? Math.floor((Math.floor((n[1] - 20000) / 20) % 81) / 9) : -1;
-    check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] >= 20000 && row === 6, `야구 휴대폰 타자: 던지기 전 조이스틱으로 배트 두 칸 아래 (줄 ${row}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
+    // 스윙 수 = 50100 + ((타격 손 × 3 + 노림) × 81 + 배트 칸) × 20 + 타이밍: 배트 줄 = 칸 ÷ 9 (한가운데 4에서 두 칸 아래 → 6)
+    const row = n.length === 2 ? Math.floor((Math.floor((n[1] - 50100) / 20) % 81) / 9) : -1;
+    check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] >= 50100 && row === 6, `야구 휴대폰 타자: 던지기 전 조이스틱으로 배트 두 칸 아래 (줄 ${row}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
     await mc.close();
+  }
+
+  // 8-2b) 야구 휴대폰 투수: 구종·던지기 단추가 판 아래에 (엄지 자리), 스위퍼를 골라 단추로 던짐
+  {
+    const pc2 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ko-KR' });
+    const pp = await pc2.newPage();
+    await pp.goto(URL);
+    await pp.getByRole('radio', { name: '야구' }).click();
+    await pp.getByRole('radio', { name: '홈 (먼저 던짐)' }).click();
+    await pp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+    const pick = pp.getByRole('dialog', { name: '내 선수 고르기' });
+    await pick.getByRole('checkbox', { name: '커브', exact: true }).click();
+    await pick.getByRole('checkbox', { name: '스위퍼', exact: true }).click();
+    await playBall(pp);
+    const pad = pp.getByRole('radiogroup', { name: '구종' });
+    await pad.getByRole('radio', { name: '스위퍼' }).click();
+    const throwBtn = pp.getByRole('button', { name: '던지기', exact: true });
+    await throwBtn.waitFor({ timeout: 8000 });
+    const tb = await throwBtn.boundingBox();
+    const board = await pp.locator('canvas').first().boundingBox();
+    await throwBtn.dispatchEvent('pointerdown');
+    await pp.waitForTimeout(550);
+    await pp.getByRole('button', { name: '멈춰 던지기', exact: true }).dispatchEvent('pointerdown');
+    await pp.waitForTimeout(300);
+    const m = await pp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
+    const t = m.length ? Math.floor((m[0] - 100) / 96) % 13 : -1;
+    await shot(pp, 'baseball-phone-pitch');
+    check(t === 5 && tb && board && tb.y > board.y + board.height,
+      `야구 휴대폰 투수: 판 아래 단추 (던지기 y ${Math.round(tb?.y)} > 판 아래 ${Math.round((board?.y ?? 0) + (board?.height ?? 0))}), 스위퍼로 던짐 (구종 ${t})`);
+    await pc2.close();
   }
 
   // 8-3) 야구 온라인 (방 번호): 둘 다 판 시작에 선수를 고름 · 투수가 먼저 던져도 타자가 고르는 중이면 답이 안 감 (고른 뒤 와인드업부터)
@@ -969,10 +1026,10 @@ try {
     }
     const q = pm.length ? Math.floor((pm[0] - 100) / 96) : -1;
     const sw = pm[1];
-    const batHand = sw >= 20000 ? Math.floor(Math.floor((sw - 20000) / 20) / 243) : sw === 0 ? 'take' : -1;
+    const batHand = sw >= 50100 ? Math.floor(Math.floor((sw - 50100) / 20) / 243) : sw === 0 ? 'take' : -1;
     check(
-      ok && waiting.length === 1 && Math.floor(q / 50) === 3 && Math.floor(q / 25) % 2 === 1 && (batHand === 1 || batHand === 'take') && JSON.stringify(pm.slice(0, 2)) === JSON.stringify(bm.slice(0, 2)),
-      `야구 온라인: 둘 다 선수 고르기 창 (${ok}), 타자가 고르는 동안 기록 ${waiting.length}수, 좌투 언더핸드 투구 (폼 ${Math.floor(q / 50)}·손 ${Math.floor(q / 25) % 2}), 타격 손 ${batHand}, 두 화면 기록 ${JSON.stringify(pm)} · ${JSON.stringify(bm)}`
+      ok && waiting.length === 1 && Math.floor(q / 130) === 3 && Math.floor(q / 65) % 2 === 1 && (batHand === 1 || batHand === 'take') && JSON.stringify(pm.slice(0, 2)) === JSON.stringify(bm.slice(0, 2)),
+      `야구 온라인: 둘 다 선수 고르기 창 (${ok}), 타자가 고르는 동안 기록 ${waiting.length}수, 좌투 언더핸드 투구 (폼 ${Math.floor(q / 130)}·손 ${Math.floor(q / 65) % 2}), 타격 손 ${batHand}, 두 화면 기록 ${JSON.stringify(pm)} · ${JSON.stringify(bm)}`
     );
     await hc.close();
     await gc.close();
@@ -1072,6 +1129,15 @@ try {
     await shot(lp, 'lan-on');
     check(before.every((a) => a.endsWith('.local')) && after.length > 0 && after.every((a) => !a.endsWith('.local')),
       `같은 와이파이 연결: 켜기 전 후보 ${JSON.stringify(before)} → 켠 뒤 ${JSON.stringify(after)} (내부 IP)`);
+    // 끄기: 마이크 권한이 남아 있어도 이 앱은 진짜 내부 주소 후보를 내보내지 않음, 새로 들어와도 꺼진 채
+    await lp.getByRole('switch', { name: '같은 와이파이 연결' }).click();
+    await lp.getByRole('button', { name: '같은 와이파이 연결 켜기' }).waitFor({ timeout: 5000 });
+    const off = await hosts();
+    await lp.reload();
+    await lp.getByRole('button', { name: '방 들어가기', exact: true }).click();
+    const stillOff = await lp.getByRole('button', { name: '같은 와이파이 연결 켜기' }).waitFor({ timeout: 5000 }).then(() => true, () => false);
+    check(off.every((a) => a.endsWith('.local')) && stillOff,
+      `같은 와이파이 연결 끄기: 끈 뒤 후보 ${JSON.stringify(off)} (내부 IP 없음), 새로 고쳐도 꺼짐 ${stillOff}`);
     await fb.close();
   }
 
@@ -1103,6 +1169,7 @@ try {
   // 채팅 화면: 팝업 (넓은 화면은 오른쪽 아래 작은 창, 휴대폰은 아래 시트), 열고 닫아도 판은 그대로
   const w = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   await w.goto(URL);
+  await w.getByRole('radio', { name: '오목' }).click();
   await w.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
   await w.waitForTimeout(400);
   const boardBox = () => w.locator('canvas[role=grid]').boundingBox();
@@ -1156,6 +1223,7 @@ try {
     deviceScaleFactor: 2,
   });
   await ph2.goto(URL);
+  await ph2.getByRole('radio', { name: '오목' }).click();
   await ph2.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
   await ph2.getByRole('button', { name: /^채팅/ }).click();
   await ph2.keyboard.type('휴대폰 채팅');

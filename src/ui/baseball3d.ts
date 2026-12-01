@@ -8,7 +8,7 @@
  *   직구는 떠오르는 힘으로 거의 일직선, 커브는 아래로 강한 힘 (위로 던져 크게 떨어짐), 슬라이더는 바깥쪽으로 휨,
  *   체인지업은 느리게 팔 쪽으로 가라앉고, 커터는 끝에서 살짝 꺾임 (왼손 투수는 좌우 거울)
  */
-import { kmhOf, pitchKmh, typeOf } from '../games/baseball';
+import { MIDDLE, kmhOf, pitchKmh, slotOf } from '../games/baseball';
 
 export const W = 240;
 export const H = 180;
@@ -103,52 +103,94 @@ export function zoneAt(sx: number, sy: number, clamp = false) {
 
 /* ---------- 공의 날아옴 (물리) ---------- */
 /**
- * 구종마다 도착 시간 (초)과 회전으로 생기는 가속 (중력 포함, m/s²): 실제보다 휨을 키워 화면에서 확실히 구별되게
- * - 직구 (0.41초): 역회전이 띄우는 힘으로 중력이 덜 먹어 거의 일직선, 가장 빠름
- * - 커브 (0.6초): 앞으로 도는 회전이 누름 → 처음엔 높이 떠오르다 끝에서 뚝 떨어짐 (곧은 길보다 가운데에서 약 0.6m 위, 관중석까지 솟지 않게)
- * - 슬라이더 (0.5초): 옆으로 도는 회전 → 처음엔 몸쪽으로 오다가 끝에서 바깥쪽 (1루 쪽, x+)으로 크게 휨 + 조금 떨어짐
- * - 체인지업 (0.47초): 직구처럼 던지지만 느리고, 팔 쪽 (3루 쪽, x−)으로 흐르며 떨어짐 (타자 타이밍을 뺏음)
- * - 커터 (0.43초): 직구처럼 빠르다가 끝에서 살짝 글러브 쪽 (x+)으로 꺾임
+ * 구종마다 구속 (도착 시간은 거리 ÷ 구속, 스리쿼터 기준)과 회전으로 생기는 가속 (중력 포함, m/s²): 실제보다 휨을 키워 화면에서 확실히 구별되게
+ * - 직구 (148km/h, 약 0.41초): 역회전이 띄우는 힘으로 중력이 덜 먹어 거의 일직선, 가장 빠름
+ * - 커브 (118km/h, 약 0.51초): 앞으로 도는 회전이 누름 → 처음엔 높이 떠오르다 끝에서 뚝 떨어짐 (관중석까지 솟지 않게)
+ * - 슬라이더 (134km/h, 약 0.45초): 옆으로 도는 회전 → 처음엔 몸쪽으로 오다가 끝에서 바깥쪽 (1루 쪽, x+)으로 크게 휨 + 조금 떨어짐
+ * - 체인지업 (130km/h, 약 0.46초): 직구처럼 던지지만 느리고, 팔 쪽 (3루 쪽, x−)으로 흐르며 떨어짐 (타자 타이밍을 뺏음)
+ * - 커터 (142km/h, 약 0.42초): 직구처럼 빠르다가 끝에서 살짝 글러브 쪽 (x+)으로 꺾임
+ * - 스위퍼 (130km/h, 약 0.46초): 슬라이더보다 느리고 옆으로 훨씬 크게 쓸고 나감 (떨어짐은 적음)
+ * - 아리랑볼 (82km/h, 약 0.73초): 아주 느리게 높이 떠서 무지개처럼 떨어짐 (회전이 거의 없어 중력만)
+ * - 포크볼 (132km/h, 약 0.45초): 직구처럼 오다가 회전이 적어 끝에서 뚝 떨어짐 (체인지업보다 세로로 크게)
+ * - 투심 (145km/h, 약 0.41초): 직구만큼 빠르지만 팔 쪽 (x−)으로 흐르며 가라앉음
+ * - 너클볼 (110km/h, 약 0.54초): 회전이 거의 없어 날아오는 동안 이리저리 흔들림 (흔들림은 그 공의 코스로 정해 두 화면이 같음)
+ * - 스플리터 (140km/h, 약 0.43초): 포크볼보다 빠르고 덜 떨어짐 (직구와 구별이 어려움)
+ * - 슬러브 (124km/h, 약 0.48초): 슬라이더와 커브 사이, 대각선으로 크게 휨
+ * - 너클 커브 (124km/h, 약 0.48초): 커브보다 빠르고 세로로 더 날카롭게 뚝
  * 투구 폼마다 같은 구종도 다르게 (팔 각도가 회전축을 바꿈):
- * - 오버핸드: 위에서 내리꽂음 → 세로 움직임이 큼 (직구는 덜 떨어지고, 커브·체인지업은 더 떨어짐, 옆으로는 덜 휨)
- * - 스리쿼터: 비스듬히 위에서 → 세로·가로가 고루 (기본 자세)
- * - 사이드암: 옆에서 → 가로 움직임이 큼 (직구가 팔 쪽으로 흐르며 가라앉음, 슬라이더는 옆으로 크게 쓸고 나감)
- * - 언더핸드: 아래에서 떠오르듯 → 직구·커브가 덜 떨어지고 (밑에서 솟는 듯), 옆으로 흐름
+ * - 오버핸드: 위에서 내리꽂음 → 세로 움직임이 큼 (직구는 덜 떨어지고, 커브·포크·체인지업은 더 떨어짐, 옆으로는 덜 휨)
+ * - 스리쿼터: 비스듬히 위에서 → 세로·가로가 고루 (커브도 대각선으로)
+ * - 사이드암: 옆에서 → 가로 움직임이 큼 (직구가 팔 쪽으로 흐르며 가라앉음, 슬라이더·스위퍼는 옆으로 크게 쓸고 나감)
+ * - 언더핸드: 아래에서 떠오르듯 → 직구·커터·스위퍼가 떠오르고, 커브는 위로 휘어 오르는 듯, 옆으로 흐름
  * (오른손 투수 기준: 왼손 투수는 좌우가 반대 → x를 뒤집음)
  */
-export const FLIGHT_S = [0.41, 0.6, 0.5, 0.47, 0.43];
+/** 너클볼 구종 번호 */
+const KNUCKLE = 9;
+/** 폼 × 구종 가속 (직구 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 아리랑볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브) */
 const ACC: V[][] = [
   // 오버핸드
   [
     [0, -2.2, 0],
-    [0.6, -16, 0],
-    [12, -14, 0],
-    [-5, -14, 0],
-    [6, -5.5, 0],
+    [0.5, -17, 0],
+    [10, -15, 0],
+    [-4, -14, 0],
+    [3, -8, 0],
+    [19, -10, 0],
+    [0, -10, 0],
+    [0, -20, 0],
+    [-5, -6, 0],
+    [0, -9, 0],
+    [-1, -15, 0],
+    [6, -16, 0],
+    [0, -22, 0],
   ],
-  // 스리쿼터 (비스듬히 위에서: 세로·가로가 고루)
+  // 스리쿼터
   [
-    [-2, -3.2, 0],
-    [1.2, -14, 0],
-    [16, -12, 0],
-    [-7, -12, 0],
-    [7, -4.5, 0],
+    [-5, -3.8, 0],
+    [6, -13, 0],
+    [16, -11, 0],
+    [-8, -11, 0],
+    [8, -4, 0],
+    [27, -6, 0],
+    [2, -10, 0],
+    [-3, -16, 0],
+    [-10, -7, 0],
+    [0, -9, 0],
+    [-5, -12, 0],
+    [11, -14, 0],
+    [3, -19, 0],
   ],
   // 사이드암
   [
-    [-7, -6, 0],
-    [9, -9, 0],
-    [21, -6, 0],
-    [-11, -9, 0],
-    [9, -3, 0],
+    [-8, -6.5, 0],
+    [13, -7, 0],
+    [22, -5, 0],
+    [-13, -8, 0],
+    [12, -1.5, 0],
+    [33, -2.5, 0],
+    [2.5, -9, 0],
+    [-6, -13, 0],
+    [-14, -9, 0],
+    [0, -9, 0],
+    [-6, -11, 0],
+    [17, -10, 0],
+    [8, -15, 0],
   ],
   // 언더핸드
   [
-    [-6, 1.2, 0],
-    [6, -6, 0],
-    [16, -3, 0],
-    [-10, -6, 0],
-    [8, -0.5, 0],
+    [-6, 1.5, 0],
+    [8, 2.5, 0],
+    [17, -1, 0],
+    [-11, -5, 0],
+    [9, 2, 0],
+    [27, 2.5, 0],
+    [2, -8, 0],
+    [-7, -10, 0],
+    [-12, -3, 0],
+    [0, -8, 0],
+    [-6, -8, 0],
+    [13, -2, 0],
+    [6, -3, 0],
   ],
 ];
 /** 공을 놓는 곳: 던지는 순간 투수 손 (투수판 앞 약 1.5m, 높이는 폼마다: 오버핸드 가장 높게 · 스리쿼터 약 1.85m · 사이드암 옆으로 넓게 · 언더핸드 낮게), 왼손 투수는 좌우 반대 */
@@ -158,28 +200,43 @@ export const releasePoint = (hand = 0, slot = 0): V => {
   return hand ? [-r[0], r[1], r[2]] : r;
 };
 /**
- * 투구 하나가 날아오는 시간 (초): 구종의 가운데 구속일 때 FLIGHT_S, 빠를수록 짧게 (거리 같으니 구속에 반비례)
+ * 날아오는 시간 (초): 놓는 곳에서 홈 (존 한가운데)까지 거리 ÷ 화면에 보이는 구속 (표시와 실제 빠르기가 같게)
  * 휘는 정도 (가속)는 같아서, 빠르면 덜 휘고 느리면 더 휨
  */
-export function flightOf(pitch: number) {
-  const type = typeOf(pitch);
-  return (FLIGHT_S[type] * kmhOf(type, 2)) / pitchKmh(pitch);
+export function flightTime(kmh: number, slot = 0) {
+  const from = releasePoint(0, slot);
+  const to = targetOf(MIDDLE);
+  return Math.hypot(...sub(to, from)) / (kmh / 3.6);
 }
-/** t초 뒤 공 자리 (목표에 정확히 닿게 처음 속도를 거꾸로 구함), T: 날아오는 시간 (기본은 그 구종 가운데 구속) */
+/** 투구 하나가 날아오는 시간 (초): 구종·구속·투구 폼 그대로 */
+export const flightOf = (pitch: number) =>
+  flightTime(pitchKmh(pitch), slotOf(pitch));
+/** t초 뒤 공 자리 (목표에 정확히 닿게 처음 속도를 거꾸로 구함), T: 날아오는 시간 (없으면 그 구종·폼의 가운데 구속) */
 export function pitchAt(
   type: number,
   zone: number,
   t: number,
-  T: number = FLIGHT_S[type],
+  T?: number,
   hand = 0,
   slot = 0
 ): V {
+  T ??= flightTime(kmhOf(type, 2, slot), slot);
   const acc = ACC[slot][type];
   const a: V = hand ? [-acc[0], acc[1], acc[2]] : acc;
   const to = targetOf(zone);
   const from = releasePoint(hand, slot);
   const v0 = mul(sub(sub(to, from), mul(a, 0.5 * T * T)), 1 / T);
-  return add(add(from, mul(v0, t)), mul(a, 0.5 * t * t));
+  const p = add(add(from, mul(v0, t)), mul(a, 0.5 * t * t));
+  if (type !== KNUCKLE) return p;
+  // 너클볼: 가운데쯤에서 가장 크게 흔들리고 처음·끝 (손·목표)은 그대로, 흔들림의 결은 코스로 정함
+  const u = Math.max(0, Math.min(1, t / T));
+  const env = 4 * u * (1 - u);
+  const ph = (zone * 0.618) % 1;
+  return add(p, [
+    0.2 * env * Math.sin(2 * Math.PI * (1.7 * u + ph)),
+    0.15 * env * Math.sin(2 * Math.PI * (2.3 * u + ph * 0.7 + 0.25)),
+    0,
+  ]);
 }
 
 /* ---------- 경기장 (한 번) ---------- */
@@ -540,12 +597,13 @@ const KEYS: [number, Pose][] = [
       head: [0, 1.74, 0],
       neck: [0, 1.56, 0],
       pelvis: [0, 1.0, 0],
+      // 사인을 볼 때: 글러브는 가슴 글러브 쪽, 공 든 손은 반대쪽 허리 옆 (타자가 좌·우투를 알아봄)
       shR: [-0.2, 1.48, 0],
-      elR: [-0.16, 1.24, -0.12],
-      haR: [0.0, 1.22, -0.2],
+      elR: [-0.27, 1.22, -0.02],
+      haR: [-0.28, 0.98, -0.06],
       shL: [0.2, 1.48, 0],
-      elL: [0.18, 1.24, -0.12],
-      haL: [0.04, 1.24, -0.22],
+      elL: [0.28, 1.2, -0.1],
+      haL: [0.14, 1.24, -0.22],
       hipR: [-0.11, 0.98, 0],
       knR: [-0.14, 0.52, -0.02],
       ftR: [-0.16, 0.06, 0],
@@ -682,11 +740,74 @@ const KEYS: [number, Pose][] = [
 export const RELEASE_PHASE = 0.78;
 
 /**
- * 투구 폼: 던지는 팔 (어깨 → 팔꿈치·손)을 앞뒤 축으로 돌리는 각 (도, 기본 자세 스리쿼터에서 −는 위로 세움 · +는 옆·아래로 내림)
- * 과 상체를 숙여 낮추는 정도 (m). 팔을 뒤로 뺀 뒤부터 놓을 때까지 바뀌고, 마무리에서 기본 자세로 돌아옴
+ * 투구 폼마다 자세 (팔을 뒤로 뺀 뒤부터 놓을 때까지 바뀌고, 마무리에서 기본 자세 스리쿼터로 돌아옴):
+ * - turn: 던지는 팔 (어깨 → 팔꿈치·손)을 앞뒤 축으로 돌리는 각 (도, −는 위로 세움)
+ * - lean: 허리를 앞으로 더 숙이는 각 (도), drop: 무릎을 굽혀 몸을 낮추는 정도 (m)
+ * - arm: 놓을 때 곧게 뻗은 팔의 방향 (어깨에서): 사이드암은 지면과 수평, 언더핸드 (잠수함)는 땅 가까이로 쓸어 올림
  */
-const SLOT_TURN = [-26, 0, 48, 110];
-const SLOT_DIP = [0, 0, 0.08, 0.34];
+const SLOT_POSE: {
+  turn: number;
+  lean: number;
+  drop: number;
+  arm?: V;
+  /** 와인드업: 손을 머리 위로 올리는 정도 (1 머리 위 끝까지 · 0 가슴에 둠) */
+  hands: number;
+  /** 다리 드는 높이 (m, 기본보다 +높게 · −낮게) */
+  kick: number;
+  /** 팔을 뒤로 뺄 때 손 자리 옮김 (m) */
+  back: V;
+  /** 몸을 낮추기 시작하는 동작 단계 (낮은 폼일수록 일찍) */
+  sink: number;
+  /** 몸을 낮추며 앞으로 더 내딛는 거리 (m): 팔을 낮게 쓰는 폼도 공을 앞에서 놓게 (익스텐션) */
+  fwd?: number;
+}[] = [
+  // 오버핸드: 두 손을 머리 위로 크게, 다리를 높이, 팔은 높이 뒤로
+  {
+    turn: -26,
+    lean: 0,
+    drop: 0,
+    hands: 1,
+    kick: 0.12,
+    back: [0.08, 0.16, 0],
+    sink: 0.56,
+  },
+  // 스리쿼터: 손은 머리 높이까지
+  {
+    turn: 0,
+    lean: 0,
+    drop: 0,
+    hands: 0.55,
+    kick: 0,
+    back: [0, 0, 0],
+    sink: 0.56,
+  },
+  // 사이드암: 손은 가슴에 둔 채 (세트), 다리는 낮게, 팔은 옆으로 낮고 넓게 뺌
+  {
+    turn: 0,
+    lean: 6,
+    drop: 0.08,
+    arm: norm([-0.7, 0, -0.71]),
+    hands: 0,
+    kick: -0.18,
+    back: [-0.14, -0.42, 0.06],
+    sink: 0.44,
+    fwd: 0.3,
+  },
+  // 언더핸드 (잠수함): 손은 가슴, 다리는 살짝, 일찍 웅크리며 팔을 아래 뒤로 크게 돌림
+  {
+    turn: 0,
+    lean: 35,
+    drop: 0.3,
+    arm: norm([-0.34, -0.8, -0.5]),
+    hands: 0,
+    kick: -0.3,
+    back: [0.04, -0.82, 0.12],
+    sink: 0.36,
+    fwd: 0.36,
+  },
+];
+/** 어깨에서 손까지 (곧게 뻗었을 때, m) */
+const ARM = 0.62;
 const ramp = (p: number, a: number, b: number) => {
   const k = Math.max(0, Math.min(1, (p - a) / (b - a)));
   return k * k * (3 - 2 * k);
@@ -715,16 +836,51 @@ function poseAt(p: number, slot = 0): Pose {
     if (r[2] < 0) r[2] *= STRIDE;
     out[n] = r;
   }
-  const w = ramp(p, 0.56, 0.7) * (1 - ramp(p, 0.82, 0.97));
-  if (slot && w > 0) {
-    // 상체를 숙여 낮춤 (골반은 반만큼)
-    const dip = SLOT_DIP[slot] * w;
-    for (const n of UPPER) out[n] = add(out[n], [0, -dip, 0]);
-    out.pelvis = add(out.pelvis, [0, -dip / 2, 0]);
+  const S = SLOT_POSE[slot];
+  // 와인드업 (폼마다): 손 올림 (0.2에 가장 높이) · 다리 들기 (0.44) · 팔 뒤로 빼기 (0.54)
+  const wHands = ramp(p, 0.02, 0.2) * (1 - ramp(p, 0.2, 0.44));
+  if (wHands > 0 && S.hands < 1) {
+    // 머리 위 (기본 열쇠 자세)에서 가슴 높이까지 덜 올림
+    const down = (1 - S.hands) * 0.76 * wHands;
+    for (const n of ['haR', 'haL', 'elR', 'elL'] as (keyof Pose)[])
+      out[n] = add(out[n], [0, n.startsWith('ha') ? -down : -down * 0.5, 0]);
   }
-  if (w > 0) {
+  const wKick = ramp(p, 0.2, 0.44) * (1 - ramp(p, 0.5, 0.66));
+  if (wKick > 0 && S.kick) {
+    out.knL = add(out.knL, [0, S.kick * wKick, 0]);
+    out.ftL = add(out.ftL, [0, S.kick * wKick, 0]);
+  }
+  const wBack = ramp(p, 0.44, 0.54) * (1 - ramp(p, 0.54, 0.68));
+  if (wBack > 0) {
+    out.haR = add(out.haR, mul(S.back, wBack));
+    out.elR = add(out.elR, mul(S.back, wBack * 0.5));
+  }
+  // 놓기 쪽 (팔 각도·곧게 뻗기)과 몸 낮추기 (낮은 폼은 더 일찍)
+  const w = ramp(p, 0.56, 0.7) * (1 - ramp(p, 0.82, 0.97));
+  const wBody = ramp(p, S.sink, 0.7) * (1 - ramp(p, 0.82, 0.97));
+  if (wBody > 0 && S.drop) {
+    // 무릎을 굽혀 몸 전체 (골반·엉덩이부터 위)를 낮춤
+    const drop = S.drop * wBody;
+    const fwd = (S.fwd ?? 0) * wBody;
+    // 몸 (골반부터 위)을 낮추며 앞 (z−)으로, 앞발도 그만큼 더 내디딤
+    for (const n of [...UPPER, 'pelvis', 'hipR', 'hipL'] as (keyof Pose)[])
+      out[n] = add(out[n], [0, -drop, -fwd]);
+    out.knL = add(out.knL, [0, 0, -fwd]);
+    out.ftL = add(out.ftL, [0, 0, -fwd]);
+  }
+  if (wBody > 0 && S.lean) {
+    // 골반을 축으로 상체를 앞 (포수 쪽, z−)으로 숙임
+    const an = (S.lean * wBody * Math.PI) / 180;
+    const [c, sn] = [Math.cos(an), Math.sin(an)];
+    const o = out.pelvis;
+    for (const n of UPPER) {
+      const [x, y, z] = sub(out[n], o);
+      out[n] = add(o, [x, y * c + z * sn, z * c - y * sn]);
+    }
+  }
+  if (w > 0 && S.turn) {
     // 던지는 팔을 어깨를 축으로 돌림
-    const an = (SLOT_TURN[slot] * w * Math.PI) / 180;
+    const an = (S.turn * w * Math.PI) / 180;
     const [c, sn] = [Math.cos(an), Math.sin(an)];
     const turn = (q: V): V => {
       const dx = q[0] - out.shR[0];
@@ -738,6 +894,13 @@ function poseAt(p: number, slot = 0): Pose {
     out.elR = turn(out.elR);
     out.haR = turn(out.haR);
   }
+  if (w > 0 && S.arm) {
+    // 팔을 그 방향으로 곧게 (팔꿈치는 가운데에서 살짝 굽힘)
+    const hand = add(out.shR, mul(S.arm, ARM));
+    const elbow = add(lerp(out.shR, hand, 0.5), [0, -0.03, 0.03]);
+    out.haR = lerp(out.haR, hand, w);
+    out.elR = lerp(out.elR, elbow, w);
+  }
   for (const n of Object.keys(out) as (keyof Pose)[])
     out[n] = add(MOUND_TOP, out[n]);
   return out;
@@ -746,8 +909,8 @@ function poseAt(p: number, slot = 0): Pose {
 /** 투수 (동작 단계 0~1, 32단계로 나눠 그려 둠, 투구 폼마다) */
 export function pitcherAt(phase: number, slot = 0) {
   const step = Math.round(Math.max(0, Math.min(1, phase)) * 32);
-  // 폼이 같은 앞뒤 동작 (팔을 빼기 전·마무리 끝)은 한 그림을 같이 씀
-  if (step / 32 <= 0.56 || step / 32 >= 0.97) slot = 0;
+  // 폼마다 다른 곳이 없는 때 (처음 선 자세·마무리 끝)는 한 그림을 같이 씀
+  if (step === 0 || step / 32 >= 0.97) slot = 0;
   const P = poseAt(step / 32, slot);
   const cap = (a: V, b: V, ra: number, rb: number, m: Mat): Prim => ({
     k: 'c',
@@ -813,8 +976,9 @@ export function pitcherAt(phase: number, slot = 0) {
     sph(P.haR, 0.048, 'skin'),
     cap(P.shL, P.elL, 0.07, 0.058, 'uni'),
     cap(P.elL, P.haL, 0.048, 0.038, 'sleeve'),
-    sph(P.haL, 0.1, 'glove'),
-    sph(add(P.haL, mul(front, 0.06)), 0.06, 'gloveIn'),
+    // 글러브: 크고 진한 갈색 (멀리서도 어느 손인지 보이게)
+    sph(P.haL, 0.125, 'glove'),
+    sph(add(P.haL, mul(front, 0.07)), 0.075, 'gloveIn'),
     // 목·머리·눈·모자 (챙은 앞으로)
     cap(P.neck, P.head, 0.055, 0.055, 'skin'),
     sph(P.head, 0.125, 'skin'),
@@ -930,9 +1094,9 @@ function runJobs(jobs: (() => void)[], onDone?: () => void) {
 /** 투수 동작·배트 (한가운데 칸의 휘두름 전부, 존 칸들의 기다리는 자세)를 미리 만들어 둠 (처음 휘두를 때 끊기지 않게) */
 export function warm(onDone?: () => void) {
   const jobs: (() => void)[] = [];
-  for (let a = 0; a < SLOT_TURN.length; a++)
+  for (let a = 0; a < SLOT_POSE.length; a++)
     for (let s = 0; s <= 32; s++)
-      if (a === 0 || (s / 32 > 0.56 && s / 32 < 0.97))
+      if (a === 0 || (s > 0 && s / 32 < 0.97))
         jobs.push(() => pitcherAt(s / 32, a));
   const mid = 4 * G + 4;
   for (let s = 0; s <= 20; s++) jobs.push(() => batAt(mid, s / 20));

@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { candidateKinds, encode, isLanIp } from '../net/code';
+import { guardSdp } from '../net/conn';
 import type { Conn } from '../net/conn';
 import type { LinkState } from '../net/conn';
 import { Link } from '../net/link';
@@ -171,8 +172,9 @@ export default function Connect({
   // 이 기기 IP를 넣으면 내 코드를 다시 만듦 (그 IP 후보를 담아)
   useEffect(() => {
     saveLan(lan);
-    const sdp = link?.pc.localDescription?.sdp;
-    if (!sdp) return;
+    const raw = link?.pc.localDescription?.sdp;
+    if (!raw) return;
+    const sdp = guardSdp(raw);
     let alive = true;
     void encode(
       role === 'host' ? 'invite' : 'answer',

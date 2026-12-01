@@ -9,7 +9,7 @@
 import { decode, encode } from './code';
 import { parse, type Msg } from './protocol';
 
-import { RTC_CONFIG, type Conn, type LinkState } from './conn';
+import { RTC_CONFIG, guardSdp, type Conn, type LinkState } from './conn';
 import { L } from '../ui/i18n';
 
 /** 주소 모으기를 이 이상 기다리지 않음 (모은 데까지로 코드를 만듦) */
@@ -104,7 +104,7 @@ export class Link implements Conn {
           }
         });
       });
-    return this.pc.localDescription!.sdp;
+    return guardSdp(this.pc.localDescription!.sdp);
   }
 
   /** 방장: 방을 만들고 초대 코드 */

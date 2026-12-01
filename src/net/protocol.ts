@@ -64,7 +64,7 @@ const isInt = (x: unknown, lo: number, hi: number): x is number =>
 const okGame = (x: unknown) => x === undefined || isGameId(x);
 const gameOf = (x: unknown) => (isGameId(x) ? { game: x } : {});
 /** 수 하나의 최대 값 (모든 게임의 수 번호가 이 안이어야 함: 규칙 적합성 시험에서 확인) */
-export const MAX_MOVE = 1 << 15;
+export const MAX_MOVE = 1 << 16;
 /** 판 하나의 최대 수 */
 export const MAX_MOVES = 2000;
 

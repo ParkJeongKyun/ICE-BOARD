@@ -2,12 +2,15 @@
  * 야구 컴퓨터
  * - 선수: 판마다 (첫 수에서) 투구·타격 손, 투구 폼, 구종 3가지 (직구 + 다른 둘)를 정함, 대개 오른손·오버핸드
  * - 투수: 볼카운트를 봄 (유리하면 존 가장자리·바로 옆 볼로 유인, 불리하면 존 안), 구종을 섞음 (같은 공을 잇달아 덜 던짐)
- *   쉬움은 대부분 가운데 근처, 어려움은 모서리·유인구를 많이. 커브·체인지업은 낮게, 슬라이더는 바깥쪽으로 흘러가는 자리에
+ *   쉬움은 대부분 가운데 근처, 어려움은 모서리·유인구를 많이. 커브·체인지업·포크볼·투심·스플리터·너클 커브는 낮게,
+ *   슬라이더·스위퍼·슬러브는 바깥쪽으로 흘러가는 자리에,
+ *   아리랑볼은 유리한 볼카운트에서 가끔
  *   사람처럼 투구 타이밍이 조금씩 어긋나 노린 곳에서 빗나감 (어려움일수록 정확)
  * - 타자: 던진 공 (구종·코스)을 실제로 보고 판단, 다만 수준마다 눈과 손이 다름 (사람처럼 틀림)
  *   존 가장자리·바로 옆 공일수록, 휘는 공 (커브·슬라이더)일수록, 같은 손 투수의 사이드암·언더핸드일수록 존 안팎을 잘못 봄
  *   배트는 공이 오는 자리 (위아래·좌우)로 옮기되 휘는 공은 더 자주 빗나감, 타이밍은 휘는 공에 늦거나 빠르게 흔들림
- *   (느린 커브·체인지업엔 일찍 나가고, 늦게 꺾이는 커터엔 조금 늦음)
+ *   (느린 커브·체인지업·포크볼·슬러브·너클 커브엔 일찍 나가고 아리랑볼·너클볼엔 훨씬 일찍, 늦게 꺾이는 커터·스위퍼엔 조금 늦음,
+ *   흔들리는 너클볼엔 배트 자리도 자주 놓침)
  *   몸쪽 공은 가끔 당겨치기, 바깥쪽 공은 밀어치기를 노림 (자기 타격 손 기준, 어려움일수록 코스에 맞춰 잘 고름)
  */
 import {
@@ -108,10 +111,15 @@ function pitchFor(g: Baseball, level: Level) {
   const me = playerFor(g);
   const lastType = g.last && g.last.pitch !== CLOCK ? typeOf(g.last.pitch) : -1;
   // 구종: 고른 셋 중에서, 같은 것을 잇달아 덜
-  const types = me.pitches.filter((t) => t !== lastType || Math.random() < 0.3);
-  const type = pick(types);
   const ahead = g.strikes > g.balls;
   const behind = g.balls >= 3 || g.balls > g.strikes + 1;
+  // 구종: 고른 셋 중에서, 같은 것을 잇달아 덜, 아리랑볼은 유리할 때 가끔만 (직구는 늘 있어 비지 않음)
+  const types = me.pitches.filter(
+    (t) =>
+      (t !== lastType || Math.random() < 0.3) &&
+      (t !== 6 || (ahead && Math.random() < 0.4))
+  );
+  const type = pick(types.length ? types : [0]);
   let zone: number;
   if (level === 'easy')
     zone = Math.random() < 0.75 ? pick([MIDDLE, ...HEART]) : pick(NEAR);
@@ -128,11 +136,11 @@ function pitchFor(g: Baseball, level: Level) {
         ? pick(NEAR)
         : pick([...CORNERS, ...EDGES, ...(level === 'hard' ? [] : HEART)]);
   // 커브·체인지업은 낮게 떨어지는 공이 어울림: 위쪽 칸 대신 아래쪽으로
-  if ((type === 1 || type === 3) && gridRow(zone) <= 3)
+  if ([1, 3, 7, 8, 10, 12].includes(type) && gridRow(zone) <= 3)
     zone = gridZone(8 - gridRow(zone), gridCol(zone));
-  // 슬라이더는 휘어 나가는 쪽 (우투는 오른쪽 칸, 좌투는 왼쪽 칸)으로 흘러 나가는 자리를 좋아함
+  // 슬라이더·스위퍼는 휘어 나가는 쪽 (우투는 오른쪽 칸, 좌투는 왼쪽 칸)으로 흘러 나가는 자리를 좋아함
   const glove = me.throws === 1 ? 8 - gridCol(zone) : gridCol(zone);
-  if (type === 2 && glove <= 3 && Math.random() < 0.6)
+  if ([2, 5, 11].includes(type) && glove <= 3 && Math.random() < 0.6)
     zone = gridZone(gridRow(zone), 8 - gridCol(zone));
   // 사람처럼 조금씩 빗나감
   const [lo, hi] = CONTROL[level];
@@ -187,7 +195,9 @@ function swingFor(g: Baseball, level: Level) {
   if (!swing || (g.balls === 3 && g.strikes < 2 && Math.random() < 0.35))
     return TAKE;
   // 배트 자리: 공이 오는 칸, 휘는 공은 빗나가기 쉬움 (위아래 한 칸·좌우 한두 칸)
-  const exact = Math.random() < eye.aim - (breaking ? 0.12 : 0);
+  // 너클볼은 흔들려서 배트 자리를 더 자주 놓침
+  const exact =
+    Math.random() < eye.aim - (breaking ? 0.12 : 0) - (type === 9 ? 0.15 : 0);
   const r = exact
     ? gridRow(zone)
     : clampG(gridRow(zone) + (Math.random() < 0.5 ? -1 : 1));
@@ -195,7 +205,7 @@ function swingFor(g: Baseball, level: Level) {
     ? gridCol(zone)
     : clampG(gridCol(zone) + Math.round(wobble(1)));
   // 타이밍: 느린 커브·체인지업엔 일찍 (앞으로 쏠림), 늦게 꺾이는 커터엔 조금 늦음, 슬라이더엔 흔들림이 큼
-  const bias = [0, -18, 0, -16, 8][type];
+  const bias = [0, -18, 0, -16, 8, 4, -45, -10, 0, -30, -6, -12, -10][type];
   // 빠른 공일수록 타이밍이 더 흔들림
   const sd = eye.sd * (breaking ? 1.3 : 1) * (1 + (speedOf(pitch) - 2) * 0.12);
   const time = Math.round(9 + (bias + wobble(sd)) / STEP_MS);

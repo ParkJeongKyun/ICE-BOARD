@@ -1,0 +1,103 @@
+/*
+ * 야구 공 궤적 (baseball3d.ts): 투구 폼 4 × 손 2 × 구종 13 모두
+ * - 날아오는 시간은 표시하는 구속 그대로 (거리 ÷ 시간 = 구속)
+ * - 땅에 닿거나 하늘로 솟지 않음, 늘 홈 쪽으로만 (뒤로 가지 않음), 끝은 노린 칸
+ * - 왼손은 오른손의 거울 (놓는 곳·높이·앞뒤 같고 좌우만 반대)
+ * - 휘는 쪽: 슬라이더·스위퍼·슬러브·커터는 글러브 쪽, 체인지업·투심은 팔 쪽 (오른손 투수: 글러브 쪽 x+)
+ * - 오버핸드는 세로, 사이드암은 가로가 큼 / 언더핸드 직구는 떠오름 / 팔을 낮게 써도 앞에서 놓음
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  flightOf,
+  pitchAt,
+  releasePoint,
+  targetOf,
+} from '../src/ui/baseball3d';
+import { TYPES, pitchKmh, pitchMove } from '../src/games/baseball';
+
+/** 처음 방향 그대로 갔을 때보다 도착이 얼마나 비켰나 (m): 타자 눈에 보이는 휨 */
+function breakOf(type: number, slot: number, hand = 0) {
+  const T = flightOf(pitchMove(type, 40, 2, hand, slot));
+  const a = pitchAt(type, 40, 0, T, hand, slot);
+  const b = pitchAt(type, 40, 1e-3, T, hand, slot);
+  const end = pitchAt(type, 40, T, T, hand, slot);
+  return end.map((v, i) => v - (a[i] + ((b[i] - a[i]) / 1e-3) * T));
+}
+
+describe('야구 공 궤적', () => {
+  it('모든 폼·손·구종: 구속대로 날아오고, 땅·하늘에 닿지 않고, 앞으로만, 노린 칸에 닿음', () => {
+    for (let slot = 0; slot < 4; slot++)
+      for (let hand = 0; hand < 2; hand++)
+        for (let t = 0; t < TYPES; t++)
+          for (const speed of [0, 4])
+            for (const zone of [0, 8, 40, 72, 80]) {
+              const m = pitchMove(t, zone, speed, hand, slot);
+              const T = flightOf(m);
+              const from = releasePoint(hand, slot);
+              const to = targetOf(zone);
+              const kmh =
+                (Math.hypot(...to.map((v, i) => v - from[i])) / T) * 3.6;
+              expect(Math.abs(kmh - pitchKmh(m)) / pitchKmh(m)).toBeLessThan(
+                0.05
+              );
+              let z = Infinity;
+              for (let k = 0; k <= 30; k++) {
+                const p = pitchAt(t, zone, (k / 30) * T, T, hand, slot);
+                expect(p[1]).toBeGreaterThan(0.05);
+                expect(p[1]).toBeLessThan(3.2);
+                expect(p[2]).toBeLessThanOrEqual(z + 1e-9);
+                z = p[2];
+              }
+              const end = pitchAt(t, zone, T, T, hand, slot);
+              end.forEach((v, i) => expect(v).toBeCloseTo(to[i], 6));
+            }
+  });
+
+  it('왼손은 오른손의 거울, 팔을 낮게 쓰는 폼도 오버핸드만큼 앞에서 놓음', () => {
+    const over = releasePoint(0, 0);
+    for (let slot = 0; slot < 4; slot++) {
+      const r = releasePoint(0, slot);
+      const l = releasePoint(1, slot);
+      expect(l).toEqual([-r[0], r[1], r[2]]);
+      expect(r[2]).toBeLessThanOrEqual(over[2] + 0.01);
+    }
+    // 놓는 높이: 오버핸드 > 스리쿼터 > 사이드암 > 언더핸드 (무릎 높이)
+    const ys = [0, 1, 2, 3].map((s) => releasePoint(0, s)[1]);
+    expect(ys[0]).toBeGreaterThan(ys[1]);
+    expect(ys[1]).toBeGreaterThan(ys[2]);
+    expect(ys[2]).toBeGreaterThan(ys[3]);
+    expect(ys[3]).toBeLessThan(0.6);
+  });
+
+  it('휘는 쪽: 글러브 쪽 (슬라이더·스위퍼·슬러브·커터), 팔 쪽 (체인지업·투심), 왼손은 반대', () => {
+    for (let slot = 0; slot < 4; slot++)
+      for (const hand of [0, 1]) {
+        const side = hand ? -1 : 1;
+        for (const t of [2, 5, 11, 4])
+          expect(breakOf(t, slot, hand)[0] * side).toBeGreaterThan(0.1);
+        for (const t of [3, 8])
+          expect(breakOf(t, slot, hand)[0] * side).toBeLessThan(-0.1);
+        // 스위퍼가 슬라이더보다 옆으로 더
+        expect(Math.abs(breakOf(5, slot, hand)[0])).toBeGreaterThan(
+          Math.abs(breakOf(2, slot, hand)[0])
+        );
+      }
+  });
+
+  it('폼마다: 오버핸드는 세로, 사이드암은 가로가 큼, 언더핸드 직구는 떠오름, 떨어지는 공은 직구보다 많이 떨어짐', () => {
+    const [ox, oy] = breakOf(1, 0); // 오버핸드 커브
+    expect(Math.abs(oy)).toBeGreaterThan(Math.abs(ox) * 3);
+    const [sx, sy] = breakOf(1, 2); // 사이드암 커브
+    expect(Math.abs(sx)).toBeGreaterThan(Math.abs(sy));
+    expect(breakOf(0, 3)[1]).toBeGreaterThan(0); // 언더핸드 직구
+    // 포크볼·스플리터·너클 커브 (오버핸드~사이드암), 커브 (오버핸드·스리쿼터: 사이드암 커브는 옆으로 휘는 원반 같은 공)
+    for (let slot = 0; slot < 3; slot++)
+      for (const t of slot < 2 ? [1, 7, 10, 12] : [7, 10, 12])
+        expect(breakOf(t, slot)[1]).toBeLessThan(breakOf(0, slot)[1] - 0.5);
+    // 너클 커브는 커브보다, 포크볼은 스플리터보다 더 떨어짐 (오버핸드·스리쿼터)
+    for (const slot of [0, 1]) {
+      expect(breakOf(12, slot)[1]).toBeLessThan(breakOf(1, slot)[1]);
+      expect(breakOf(7, slot)[1]).toBeLessThan(breakOf(10, slot)[1]);
+    }
+  });
+});
