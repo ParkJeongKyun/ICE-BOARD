@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import pkg from './package.json' with { type: 'json' };
+import invitePages from './scripts/invite-pages.mjs';
 
 /**
  * ICE BOARD: 어디에 올려도 열리도록 상대 경로로 빌드 (정적 파일만, 서버 없음)
@@ -8,6 +9,8 @@ import pkg from './package.json' with { type: 'json' };
  */
 export default defineConfig({
   base: './',
+  // 게임마다 초대 페이지 (링크 미리 보기 카드) + 첫 화면 og 태그
+  plugins: [invitePages()],
   server: { port: 3400 },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),

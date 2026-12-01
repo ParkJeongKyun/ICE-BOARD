@@ -36,12 +36,20 @@ export const newRoomCode = () =>
     (b) => ALPHA[b % ALPHA.length]
   ).join('');
 /** 넣은 글에서 방 번호만 (링크면 # 뒤, 소문자·빈칸 정리), 아니면 null */
-export function roomOf(text: string) {
-  const m = text.match(/#room=([A-Za-z0-9]+)/);
+/** loose: 공유한 글을 통째로 넣고 [들어가기]를 누름 → 글 속 여섯 자리 낱말도 찾음 (입력 중 저절로 들어가기엔 쓰지 않음) */
+export function roomOf(text: string, loose = false) {
+  const ok = (raw: string) =>
+    raw.length === ROOM_LEN && [...raw].every((c) => ALPHA.includes(c));
+  // 링크 뒤에 메신저가 글을 바로 붙여도 (…#room=K7Q2XMChess) 여섯 자리만
+  const m = text.match(new RegExp(`#room=([A-Za-z0-9]{${ROOM_LEN}})`));
   const raw = (m ? m[1] : text).replace(/[\s-]/g, '').toUpperCase();
-  return raw.length === ROOM_LEN && [...raw].every((c) => ALPHA.includes(c))
-    ? raw
-    : null;
+  if (ok(raw)) return raw;
+  // 초대·응답 코드 링크 (#join= #answer=)는 방 번호가 아님 (코드 속 여섯 글자를 방 번호로 읽지 않게)
+  if (!loose || /#(join|answer)=/.test(text)) return null;
+  // 공유한 글을 통째로 붙여 넣음 ('방 번호 K7Q2XM' 등): 글 속의 여섯 자리 낱말
+  for (const w of text.toUpperCase().match(/[A-Z0-9]+/g) ?? [])
+    if (ok(w)) return w;
+  return null;
 }
 
 /** 서버·방 문제를 사람 말로 */
@@ -102,6 +110,8 @@ export class RoomLink implements Conn {
   /** 서버·방 문제 (사람 말), 없으면 null */
   problem: string | null = null;
   private conn: DataConnection | null = null;
+  /** 마지막 브라우저 연결 (실패하면 PeerJS가 지워 버려서, 안 된 까닭을 보여 줄 수 있게 따로 쥠) */
+  private lastPc: RTCPeerConnection | null = null;
   private inbox: Msg[] = [];
   private handler: ((m: Msg) => void) | null = null;
   /** 한 번이라도 열렸는지 (그 뒤 끊기면 다시 잇기) */
@@ -181,7 +191,7 @@ export class RoomLink implements Conn {
   };
 
   get pc() {
-    return this.conn?.peerConnection ?? null;
+    return this.conn?.peerConnection ?? this.lastPc;
   }
 
   /** 방장: 방을 만들고 (번호가 겹치면 다른 번호로) 상대를 기다림 */
@@ -256,6 +266,11 @@ export class RoomLink implements Conn {
 
   private use(c: DataConnection) {
     this.conn = c;
+    const keep = () => {
+      if (c.peerConnection) this.lastPc = c.peerConnection;
+    };
+    keep();
+    c.on('iceStateChanged', keep);
     const resuming = this.opened;
     if (!resuming) this.set('connecting');
     clearTimeout(this.timer);

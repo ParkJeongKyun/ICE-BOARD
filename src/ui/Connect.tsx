@@ -11,11 +11,13 @@ import { candidateKinds, encode, isLanIp } from '../net/code';
 import type { Conn } from '../net/conn';
 import type { LinkState } from '../net/conn';
 import { Link } from '../net/link';
+import { gameName } from './games';
 import { L, tr } from './i18n';
 import { hashLink, useWakeLock } from './links';
 import Qr from './Qr';
 import QrScan from './QrScan';
 import { loadLan, saveLan } from './store';
+import type { GameId } from '../games/rules';
 import type { Role } from '../net/session';
 import { Button, C, Heading, PHONE, panel, pixelBox } from './theme';
 
@@ -50,7 +52,6 @@ const NO_RTC = () =>
   );
 
 /** 초대 링크: 열면 바로 참가 화면 */
-const inviteLink = (code: string) => hashLink('join', code);
 /** 응답 링크 (QR로 찍으면 열리는 주소): 연 창이 방장 화면으로 응답 코드를 넘겨줌 */
 const answerLink = (code: string) => hashLink('answer', code);
 /** 같은 브라우저의 창끼리 (응답 링크로 연 창 → 방장 화면) */
@@ -63,12 +64,15 @@ const codeOf = (text: string) => {
 
 export default function Connect({
   role,
+  kind = null,
   initial,
   resuming = false,
   onReady,
   onBack,
 }: {
   role: Role;
+  /** 방장이 고른 게임 (초대 링크 미리 보기에 씀) */
+  kind?: GameId | null;
   /** 초대 링크로 열었을 때의 초대 코드 */
   initial?: string;
   /** 끊긴 대국 다시 연결 (제목만 다름, 판은 연결된 뒤 방장 기록으로 이어 둠) */
@@ -76,6 +80,8 @@ export default function Connect({
   onReady: (link: Conn) => void;
   onBack: () => void;
 }) {
+  /** 초대 링크: 게임 초대 페이지 (메신저 미리 보기 카드) + #join=초대 코드 (열면 바로 참가 화면) */
+  const inviteLink = (code: string) => hashLink('join', code, kind);
   const [link, setLink] = useState<Link | null>(null);
   /** 내가 보낼 코드 (방장: 초대, 상대: 응답) */
   const [mine, setMine] = useState<string | null>(null);
@@ -209,7 +215,12 @@ export default function Connect({
       role === 'host'
         ? // 링크만 (안내 글을 같이 넘기면 메신저가 링크 바로 뒤에 붙여 코드가 깨짐)
           {
-            title: L('ICE BOARD 초대', 'ICE BOARD invite'),
+            title: kind
+              ? L(
+                  `ICE BOARD · ${gameName(kind)} 초대`,
+                  `ICE BOARD · ${gameName(kind)} invite`
+                )
+              : L('ICE BOARD 초대', 'ICE BOARD invite'),
             url: inviteLink(mine),
           }
         : {
@@ -586,21 +597,50 @@ export const openOutside = (url: string) =>
  * 연결이 안 된 까닭 짐작: 두 쪽 코드에 든 주소 후보 종류
  * 외부 주소가 없으면 STUN에 못 닿은 것, 둘 다 있는데 안 되면 네트워크 (휴대폰 데이터·회사 망)가 직접 연결을 막는 것
  */
-export function Why({ pc }: { pc: RTCPeerConnection | null }) {
+export function Why({
+  pc,
+  lan,
+}: {
+  pc: RTCPeerConnection | null;
+  /** 같은 와이파이 연결 단추: button 아래에 있음 · on 이미 켜짐 · 없으면 (코드 연결) IP 넣기 칸 */
+  lan?: 'button' | 'on';
+}) {
   const mine = candidateKinds(pc?.localDescription?.sdp ?? '');
   const theirs = candidateKinds(pc?.remoteDescription?.sdp ?? '');
   const noPublic = !mine.public || !theirs.public;
+  // 두 쪽 바깥 주소가 같음 = 같은 공유기 (같은 와이파이): 공유기가 안쪽 기기끼리 이어 주지 않는 경우 (헤어핀 없음·손님 와이파이·AP 격리)
+  const pubs = (sdp: string) =>
+    new Set([...sdp.matchAll(/ (\S+) \d+ typ srflx/g)].map((m) => m[1]));
+  const minePub = pubs(pc?.localDescription?.sdp ?? '');
+  const samePlace = [...pubs(pc?.remoteDescription?.sdp ?? '')].some((a) =>
+    minePub.has(a)
+  );
   return (
     <p className="why">
-      {noPublic
-        ? L(
-            '바깥 주소를 알아내지 못했어요. 와이파이·데이터가 켜져 있는지 확인하고 다시 해 주세요.',
-            "Couldn't find your public address. Check that Wi-Fi or mobile data is on and try again."
-          )
-        : L(
-            '두 네트워크가 서로 직접 닿지 않아요. 휴대폰 데이터·회사·학교 망에서 자주 생겨요. 한쪽을 와이파이로 바꿔 다시 해 보세요.',
-            "The two networks can't reach each other directly. This often happens on mobile data or work/school networks. Switch one side to Wi-Fi and try again."
-          )}
+      {samePlace
+        ? lan === 'button'
+          ? L(
+              '같은 와이파이라 내부 주소로 이어야 해요. 아래 [같은 와이파이 연결 켜기]를 눌러 주세요 (한 사람만). 그래도 안 되면 공유기가 기기끼리 연결을 막는 것 (손님 와이파이·AP 격리)이라 한 사람만 데이터 (LTE)로 들어와 주세요.',
+              "You're on the same Wi-Fi, so you need to connect by local address. Tap [Turn on same Wi-Fi mode] below (one of you). If it still fails, the router blocks devices from talking to each other (guest Wi-Fi / AP isolation): have one player join on mobile data."
+            )
+          : lan === 'on'
+            ? L(
+                '같은 와이파이 연결이 켜져 있는데도 안 이어져요. 공유기가 기기끼리 연결을 막는 것 (손님 와이파이·AP 격리)일 수 있어요. 한 사람만 데이터 (LTE)로 들어와 주세요.',
+                'Same Wi-Fi mode is on but it still failed. The router may block devices from talking to each other (guest Wi-Fi / AP isolation). Have one player join on mobile data.'
+              )
+            : L(
+                '같은 와이파이라 내부 주소로 이어야 해요. 아래 [같은 와이파이인데 연결이 안 되면]에 이 기기 IP를 넣거나 (한 사람만), 한 사람만 데이터 (LTE)로 들어와 주세요.',
+                "You're on the same Wi-Fi, so you need to connect by local address. Enter this device's IP under [Same Wi-Fi but can't connect?] below (one of you), or have one player join on mobile data."
+              )
+        : noPublic
+          ? L(
+              '바깥 주소를 알아내지 못했어요. 와이파이·데이터가 켜져 있는지 확인하고 다시 해 주세요.',
+              "Couldn't find your public address. Check that Wi-Fi or mobile data is on and try again."
+            )
+          : L(
+              '두 네트워크가 서로 직접 닿지 않아요. 휴대폰 데이터·회사·학교 망에서 자주 생겨요. 한쪽을 와이파이로 바꿔 다시 해 보세요.',
+              "The two networks can't reach each other directly. This often happens on mobile data or work/school networks. Switch one side to Wi-Fi and try again."
+            )}
       <small>
         {L(
           `내 주소 내부 ${mine.local} · 외부 ${mine.public} / 상대 주소 내부 ${theirs.local} · 외부 ${theirs.public}`,

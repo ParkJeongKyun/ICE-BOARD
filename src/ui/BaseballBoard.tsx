@@ -158,6 +158,8 @@ export default function BaseballBoard({
   const myTurn = playable && game.result === null && toMove(game) === me;
   const pitching = myTurn && game.pending === null;
   const batting = myTurn && game.pending !== null;
+  /** 내가 타자 쪽: 투수가 아직 안 던져도 배트 높이를 미리 맞춰 둘 수 있음 (스윙은 공이 왔을 때만) */
+  const readyBat = game.result === null && batter(game) === me;
   const [type, setType] = useState(0);
   const [zone, setZone] = useState(12);
   const [aim, setAim] = useState(1);
@@ -165,7 +167,7 @@ export default function BaseballBoard({
   /** 지금 보이는 승부 (그리기 고리가 읽음) */
   const anim = useRef<Anim | null>(null);
   const view = useRef({ pickZone: -1, aim: 1, bat: false });
-  view.current = { pickZone: pitching ? zone : -1, aim, bat: batting };
+  view.current = { pickZone: pitching ? zone : -1, aim, bat: readyBat };
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
 
@@ -250,10 +252,11 @@ export default function BaseballBoard({
       : CLOCK_MS;
   const fired = useRef(-1);
   useEffect(() => {
-    if (!pitching || clockLeft > 0 || fired.current === len) return;
-    fired.current = len;
+    // 이 시계 (투수 차례마다 새로 시작한 때)에서 한 번만: 무르기·새 판으로 같은 수 수에 돌아와도 다시 셈
+    if (!pitching || clockLeft > 0 || fired.current === clock.start) return;
+    fired.current = clock.start;
     moveRef.current(CLOCK);
-  }, [pitching, clockLeft, len]);
+  }, [pitching, clockLeft, clock.start]);
 
   // 공이 던져졌는데 내가 칠 차례가 아님 (내가 던짐·상대 타자가 치는 중): 바로 와인드업 → 공이 날아감을 보여 줌
   //  타자의 답이 오면 위 효과가 같은 던지는 때 그대로 결과를 이어 붙임 (컴퓨터가 일찍 답해도 공은 끝까지 날아감)
@@ -327,7 +330,10 @@ export default function BaseballBoard({
       drawZone(g, pickZone, bat ? aim : -1);
       if (a) drawPlay(g, a, now);
       // 배트: 칠 차례이거나 스윙을 보여 주는 중
-      const sw = a?.swing;
+      // 진짜 스윙 (공에 대고)이 보이는 중이 아니면 연습 스윙
+      const real = a?.swing;
+      const kr = real ? (now - real.at + SWING_PRE) / SWING_LEN : -1;
+      const sw = real && kr >= 0 && kr <= 1.8 ? real : practice.current;
       const k = sw ? (now - sw.at + SWING_PRE) / SWING_LEN : -1;
       const b =
         sw && k >= 0 && k <= 1.8
@@ -341,14 +347,30 @@ export default function BaseballBoard({
     return () => cancelAnimationFrame(raf);
   }, [bg]);
 
-  /** 스윙 (지금 때·높이): 살아 있는 공에만 */
+  /** 연습 스윙 (공이 없을 때·던지기 전·지나간 뒤): 배트만 휘두르고 수는 안 둠 */
+  const practice = useRef<{ at: number; aim: number } | null>(null);
+  /** 스윙 (지금 때·높이): 언제든 휘두를 수 있지만, 날아오는 공에 댄 첫 스윙만 수로 셈 */
   const swing = (h = aim) => {
+    if (!readyBat) return;
     const a = anim.current;
-    if (!batting || !a || !a.live || a.swing) return;
     const now = performance.now();
-    if (now < a.release) return; // 던지기 전엔 안 침
-    // 공이 이미 지나갔으면 (가장 늦은 칸보다 늦게) 스윙 안 받음: 볼을 늦은 헛스윙 스트라이크로 바꾸지 않게
-    if (now - (a.release + FLIGHT[typeOf(a.pitch)]) > 9 * STEP_MS) return;
+    const counts =
+      batting &&
+      a &&
+      a.live &&
+      !a.swing &&
+      // 던지기 전엔 연습 스윙
+      now >= a.release &&
+      // 공이 이미 지나갔으면 (가장 늦은 칸보다 늦게) 연습 스윙: 볼을 늦은 헛스윙 스트라이크로 바꾸지 않게
+      now - (a.release + FLIGHT[typeOf(a.pitch)]) <= 9 * STEP_MS;
+    if (!counts) {
+      // 휘두르는 중에 또 누르면 처음부터 다시 (끝나 가면)
+      const p = practice.current;
+      if (!p || now - p.at > SWING_LEN * 0.8)
+        practice.current = { at: now, aim: h };
+      setAim(h);
+      return;
+    }
     a.swing = { at: now, aim: h };
     setAim(h);
     const off = now - (a.release + FLIGHT[typeOf(a.pitch)]);
@@ -386,7 +408,7 @@ export default function BaseballBoard({
       else setZone(z);
       return;
     }
-    if (!batting) return;
+    if (!readyBat) return;
     if (e.pointerType !== 'mouse' && p.x < W * 0.4) {
       dragging.current = e.pointerId;
       setAim(aimFromY(p.y));
@@ -401,7 +423,7 @@ export default function BaseballBoard({
     swing(e.pointerType === 'mouse' ? aimFromY(p.y) : aim);
   };
   const onMoveP = (e: React.PointerEvent) => {
-    if (!batting) return;
+    if (!readyBat) return;
     if (e.pointerType === 'mouse' || dragging.current === e.pointerId)
       setAim(aimFromY(at(e).y));
   };
@@ -412,7 +434,7 @@ export default function BaseballBoard({
 
   // 키보드: 투수 (1·2·3 구종, 방향키 코스, Space/Enter 던지기), 타자 (↑↓ 높이, Space/Enter 스윙)
   useEffect(() => {
-    if (!pitching && !batting) return;
+    if (!pitching && !readyBat) return;
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       // 입력 칸·단추·고르기에 초점이 있으면 그쪽 키 (Enter·Space로 단추 누르기 등)
@@ -466,8 +488,8 @@ export default function BaseballBoard({
     : batting
       ? touch
         ? L(
-            '왼쪽 끌기: 배트 높이 · 오른쪽 누르기: 스윙',
-            'Drag left: bat height · Tap right: swing'
+            '아래 단추로 높이·스윙 (판 왼쪽 끌기·오른쪽 누르기도 돼요)',
+            'Buttons below: height & swing (or drag left / tap right)'
           )
         : L(
             '배트 높이: ↑↓·마우스 · 스윙: Space·클릭',
@@ -475,7 +497,12 @@ export default function BaseballBoard({
           )
       : game.result === null
         ? game.pending === null
-          ? L('투수가 공을 고르는 중…', 'Pitcher is choosing…')
+          ? readyBat
+            ? L(
+                '투수가 공을 고르는 중… 배트 높이를 미리 맞춰 두세요',
+                'Pitcher is choosing… set your bat height'
+              )
+            : L('투수가 공을 고르는 중…', 'Pitcher is choosing…')
           : L('타자가 치는 중…', 'Batter is up…')
         : '';
   return (
@@ -544,7 +571,7 @@ export default function BaseballBoard({
             style={{
               width: W * scale,
               height: H * scale,
-              cursor: pitching || batting ? 'crosshair' : 'default',
+              cursor: pitching || readyBat ? 'crosshair' : 'default',
               touchAction: 'none',
             }}
             role="img"
@@ -583,6 +610,44 @@ export default function BaseballBoard({
           {banner}
         </div>
       </BoardWrap>
+      {/* 손가락: 배트 높이·스윙 단추 (끌기보다 빠름, 누르는 순간 바로) */}
+      {touch && readyBat && (
+        <BatPad>
+          <div
+            className="aims"
+            role="radiogroup"
+            aria-label={L('배트 높이', 'Bat height')}
+          >
+            {[L('높게', 'High'), L('가운데', 'Middle'), L('낮게', 'Low')].map(
+              (name, k) => (
+                <button
+                  key={k}
+                  role="radio"
+                  aria-checked={aim === k}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    setAim(k);
+                  }}
+                  onContextMenu={(e) => e.preventDefault()}
+                >
+                  {name}
+                </button>
+              )
+            )}
+          </div>
+          <button
+            className="swing"
+            aria-label={L('스윙', 'Swing')}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              swing();
+            }}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {L('스윙', 'Swing')}
+          </button>
+        </BatPad>
+      )}
       {/* 판 아래에 (판 위에 띄우면 맨 아래 볼 칸을 가림) */}
       <p className="hint">{hint || '\u00a0'}</p>
     </Wrap>
@@ -863,6 +928,56 @@ const Types = styled.div`
     }
     kbd {
       display: none;
+    }
+  }
+`;
+
+/** 휴대폰 타자 단추: 왼쪽 높이 셋 (위에서 아래 순), 오른쪽 큰 스윙 */
+const BatPad = styled.div`
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.8em;
+  width: 100%;
+  max-width: 28rem;
+  padding: 0 0.3em;
+  button {
+    border: 0;
+    font: inherit;
+    color: ${C.text};
+    cursor: pointer;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+    background: ${C.panel};
+    ${pixelBox(C.lineStrong, C.panelDeep)}
+  }
+  .aims {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 42%;
+    button {
+      height: 44px;
+    }
+    button[aria-checked='true'] {
+      color: ${C.ink};
+      background: #ffe27a;
+    }
+  }
+  .swing {
+    flex: 1;
+    min-height: 144px;
+    font-size: 1.4em;
+    background: #1a3a66;
+    &:active:not(:disabled) {
+      color: ${C.ink};
+      background: ${C.ice};
+      transform: translateY(3px);
+    }
+    &:disabled {
+      opacity: 0.45;
     }
   }
 `;

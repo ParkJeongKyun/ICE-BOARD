@@ -17,7 +17,8 @@
     "publish:ice": "npm run build && node scripts/publish-ice.mjs",
     "smoke": "docker run --rm -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/smoke.mjs /app/ && node /app/smoke.mjs'",
     "tour": "docker run --rm -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/tour.mjs /app/ && node /app/tour.mjs'",
-    "monkey": "docker run --rm -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/monkey.mjs /app/ && node /app/monkey.mjs'"
+    "monkey": "docker run --rm -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/monkey.mjs /app/ && node /app/monkey.mjs'",
+    "og": "docker run --rm -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/og.mjs /app/ && node /app/og.mjs'"
   },
   "dependencies": {
     "jsqr": "^1.4.0",

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { Button, C, pixelBox } from './theme';
 import { L } from './i18n';
+import { markLanUnlocked } from './lanAssist';
 
 type Detector = {
   detect(src: CanvasImageSource): Promise<{ rawValue: string }[]>;
@@ -36,6 +37,8 @@ export default function QrScan({
         });
         // 권한을 묻는 사이 닫았으면 카메라를 바로 끔 (켜진 채 남지 않게)
         if (!alive) return stream.getTracks().forEach((t) => t.stop());
+        // 카메라 권한을 받았으니 내부 IP도 보임 (같은 와이파이 연결)
+        markLanUnlocked();
         const v = video.current!;
         v.srcObject = stream;
         await v.play();

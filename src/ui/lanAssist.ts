@@ -1,0 +1,72 @@
+/*
+ * 같은 와이파이 연결 돕기: 브라우저는 내부 IP를 숨기고 (연결 후보에 xxxx.local 이름만), 그 이름을 다른 기기가 못 찾으면
+ * 같은 와이파이끼리 연결이 안 됨. 마이크 권한을 한 번 받으면 브라우저가 진짜 내부 IP를 후보에 넣어 줌 (웹 표준 RFC 8828:
+ * 마이크·카메라를 허락받은 사이트는 내부 주소를 써도 됨)
+ * → 소리는 받지 않고 권한만 받고 바로 끔. 둘 중 한 사람만 켜도 됨 (그쪽 내부 IP로 상대가 두드리면 이어짐)
+ * - QR 찍기로 카메라를 쓴 적이 있으면 그것으로도 이미 켜진 것 (카메라 권한도 같은 효과)
+ * - 한 번 켜 두면 다음부터는 (권한이 남아 있으면) 묻지도 마이크를 켜지도 않고 저절로
+ * - 웹페이지가 권한을 스스로 지울 수는 없음 (지우면 다시 숨겨짐): 한 번만 쓰고 싶으면 권한 창에서 '이번만 허용'
+ */
+const KEY = 'ice-board/lan-unlock';
+/** 사파리 엔진 (맥 사파리·아이폰의 모든 브라우저) */
+const webkit =
+  typeof navigator !== 'undefined' &&
+  (/iP(hone|ad|od)/.test(navigator.userAgent) ||
+    (/Safari\//.test(navigator.userAgent) &&
+      !/Chrome|Chromium|Edg|Android/.test(navigator.userAgent)));
+let unlocked = false;
+
+export const lanUnlocked = () => unlocked;
+
+/** 카메라를 쓴 적이 있음 (QR 찍기 등): 이미 내부 IP가 보임 */
+export function markLanUnlocked() {
+  unlocked = true;
+  try {
+    localStorage.setItem(KEY, '1');
+  } catch {
+    // 저장이 막힌 브라우저
+  }
+}
+
+/** 마이크 권한을 받고 바로 끔: ok 켜짐 · denied 거절 · none 마이크가 없음 (또는 못 씀) */
+export async function unlockLan(): Promise<'ok' | 'denied' | 'none'> {
+  if (unlocked) return 'ok';
+  const md = navigator.mediaDevices;
+  if (!md?.getUserMedia) return 'none';
+  try {
+    const s = await md.getUserMedia({ audio: true });
+    s.getTracks().forEach((t) => t.stop());
+    markLanUnlocked();
+    return 'ok';
+  } catch (e) {
+    return (e as Error).name === 'NotAllowedError' ? 'denied' : 'none';
+  }
+}
+
+/** 전에 켜 두었고 권한이 아직 있으면 묻지 않고 다시 켬 */
+export async function restoreLan() {
+  if (unlocked) return true;
+  try {
+    if (localStorage.getItem(KEY) !== '1') return false;
+  } catch {
+    return false;
+  }
+  // 마이크 (같은 와이파이 단추) 또는 카메라 (QR 찍기) 권한이 남아 있으면
+  for (const name of ['microphone', 'camera'])
+    try {
+      const st = await navigator.permissions?.query({
+        name: name as PermissionName,
+      });
+      if (st?.state !== 'granted') continue;
+      // 크롬 계열: 권한이 남아 있으면 그것만으로 내부 IP가 보임 → 마이크를 다시 켜지 않음
+      // 사파리 (아이폰 브라우저는 모두 사파리 엔진): 이 페이지에서 한 번 켜야 보임 → 묻지 않고 잠깐 켰다 끔
+      if (!webkit) {
+        markLanUnlocked();
+        return true;
+      }
+      if (name === 'microphone') return (await unlockLan()) === 'ok';
+    } catch {
+      // 이 권한 이름을 모르는 브라우저
+    }
+  return false;
+}

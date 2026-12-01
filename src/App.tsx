@@ -6,7 +6,7 @@
  */
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import type { Level } from './games/omokAi';
-import type { AnyGame, GameId, Side } from './games/rules';
+import { isGameId, type AnyGame, type GameId, type Side } from './games/rules';
 import type { Conn } from './net/conn';
 import type { Role, Session } from './net/session';
 import { answerFromHash, joinFromHash, roomFromHash } from './ui/links';
@@ -35,6 +35,7 @@ import { useLang } from './ui/i18n';
 
 // 첫 화면에 없는 화면은 열 때 불러옴 (처음 받는 양을 줄임)
 const TetrisGame = lazyLoad(() => import('./ui/TetrisGame'));
+const OgCard = lazyLoad(() => import('./ui/OgCard'));
 const Room = lazyLoad(() => import('./ui/Room'));
 const Connect = lazyLoad(() => import('./ui/Connect'));
 const AnswerRelay = lazyLoad(() =>
@@ -70,6 +71,8 @@ type Screen =
       code?: string;
       resume?: Session | null;
     }
+  /** 링크 미리 보기 그림 찍는 숨은 화면 (#og=게임) */
+  | { t: 'og'; kind: GameId | 'home' }
   | {
       t: 'online';
       role: Role;
@@ -80,6 +83,8 @@ type Screen =
 
 /** 처음 화면: 초대 링크 > 새로 고침 전 판 > 첫 화면 */
 function firstScreen(): Screen {
+  const og = location.hash.match(/^#og=(\w+)$/)?.[1];
+  if (og && (og === 'home' || isGameId(og))) return { t: 'og', kind: og };
   const code = joinFromHash();
   if (code) return { t: 'connect', role: 'guest', kind: null, code };
   const room = roomFromHash();
@@ -245,12 +250,14 @@ export default function App() {
             />
           )}
           {screen.t === 'solo' && <TetrisGame onExit={home} />}
+          {screen.t === 'og' && <OgCard kind={screen.kind} />}
           {screen.t === 'relay' && (
             <AnswerRelay code={screen.code} onHome={home} />
           )}
           {screen.t === 'room' && (
             <Room
               role={screen.role}
+              kind={screen.kind}
               initial={screen.code}
               resuming={!!screen.resume}
               onReady={ready(screen.role, screen.kind, screen.resume)}
@@ -268,6 +275,7 @@ export default function App() {
           {screen.t === 'connect' && (
             <Connect
               role={screen.role}
+              kind={screen.kind}
               initial={screen.code}
               resuming={!!screen.resume}
               onReady={ready(screen.role, screen.kind, screen.resume)}

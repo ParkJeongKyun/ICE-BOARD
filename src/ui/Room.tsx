@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import type { Conn, LinkState } from '../net/conn';
 import { ROOM_LEN, RoomLink, roomOf } from '../net/room';
+import type { GameId } from '../games/rules';
 import type { Role } from '../net/session';
 import {
   Notice,
@@ -19,15 +20,17 @@ import {
   openOutside,
 } from './Connect';
 import { hashLink, useWakeLock } from './links';
+import { lanUnlocked, restoreLan, unlockLan } from './lanAssist';
 import Qr from './Qr';
+import { gameName } from './games';
 import { L } from './i18n';
 import { Button, C, Heading, pixelBox } from './theme';
 
 /** 방 링크: 지금 주소 + #room=번호 (열면 바로 들어감) */
-const roomLink = (code: string) => hashLink('room', code);
 
 export default function Room({
   role,
+  kind = null,
   initial,
   resuming = false,
   onReady,
@@ -35,6 +38,8 @@ export default function Room({
   onBack,
 }: {
   role: Role;
+  /** 방장이 고른 게임 (초대 링크 미리 보기·공유 글에 씀) */
+  kind?: GameId | null;
   /** 링크로 열었을 때의 방 번호 */
   initial?: string;
   resuming?: boolean;
@@ -50,8 +55,15 @@ export default function Room({
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  /** 방 링크: 게임 초대 페이지 (메신저 미리 보기 카드) + #room=번호 (열면 바로 들어감) */
+  const roomLink = (code: string) => hashLink('room', code, kind);
   const done = useRef(false);
   const linkRef = useRef<RoomLink | null>(null);
+  /** 같은 와이파이 연결 (내부 IP 보이기) 켜짐 */
+  const [lan, setLan] = useState(lanUnlocked);
+  const [lanAsk, setLanAsk] = useState<'idle' | 'busy' | 'denied' | 'none'>(
+    'idle'
+  );
   linkRef.current = link;
   useWakeLock();
 
@@ -105,8 +117,8 @@ export default function Room({
       gone.current = true;
     };
   }, []);
-  async function join(text: string) {
-    const code = roomOf(text);
+  async function join(text: string, loose = false) {
+    const code = roomOf(text, loose);
     if (!code)
       return setError(
         L(
@@ -129,8 +141,12 @@ export default function Room({
       setBusy(false);
     }
   }
+  // 전에 같은 와이파이 연결을 켜 두었으면 (권한이 남아 있으면) 묻지 않고 다시 켠 뒤 들어감
   useEffect(() => {
-    if (role === 'guest' && initial) void join(initial);
+    void restoreLan().then((on) => {
+      if (on) setLan(true);
+      if (role === 'guest' && initial && !gone.current) void join(initial);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   /** 들어가기에 실패하면 다시 넣을 수 있게 */
@@ -144,8 +160,18 @@ export default function Room({
   const code = link?.code ?? null;
   const share = async () => {
     if (!code) return;
+    const game = kind ? gameName(kind) : null;
+    const text = game
+      ? L(
+          `❄ ${game} 한 판 해요! 방 번호 ${code}`,
+          `❄ Let's play ${game}! Room code ${code}`
+        )
+      : L(`❄ ICE BOARD 방 번호 ${code}`, `❄ ICE BOARD room code ${code}`);
     const data = {
-      title: L('ICE BOARD 초대', 'ICE BOARD invite'),
+      title: game
+        ? L(`ICE BOARD · ${game} 초대`, `ICE BOARD · ${game} invite`)
+        : L('ICE BOARD 초대', 'ICE BOARD invite'),
+      text,
       url: roomLink(code),
     };
     if (
@@ -159,7 +185,8 @@ export default function Room({
         if ((e as Error).name === 'AbortError') return;
       }
     }
-    if (await copy(roomLink(code))) {
+    // 복사: 안내 글 + 링크 (상대가 통째로 붙여 넣어도 방 번호를 찾음)
+    if (await copy(`${text}\n${roomLink(code)}`)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     }
@@ -167,6 +194,25 @@ export default function Room({
 
   const failed = state === 'failed' || state === 'closed';
   const guestIdle = role === 'guest' && !link;
+
+  /** 같은 와이파이 연결 켜기: 권한을 받고, 이미 실패했으면 바로 다시 연결 */
+  // 권한 창이 떠 있는 사이 바뀐 상태 (그사이 연결 실패·화면 떠남)를 권한을 받은 뒤에 읽게
+  const now = useRef({ failed, error, link, typed });
+  now.current = { failed, error, link, typed };
+  const turnOnLan = async () => {
+    setLanAsk('busy');
+    const r = await unlockLan();
+    if (gone.current) return;
+    setLanAsk(r === 'ok' ? 'idle' : r);
+    if (r !== 'ok') return;
+    setLan(true);
+    const c = now.current;
+    if (role === 'guest' && c.link && (c.failed || c.error)) {
+      const again = c.typed || initial || '';
+      retry();
+      if (again) void join(again);
+    } else if (role === 'host' && (c.failed || c.error)) newRoom();
+  };
 
   return (
     <Wrap>
@@ -259,7 +305,7 @@ export default function Room({
                   void join(e.target.value);
               }}
               onKeyDown={(e) =>
-                e.key === 'Enter' && guestIdle && void join(typed)
+                e.key === 'Enter' && guestIdle && void join(typed, true)
               }
               disabled={!guestIdle || busy}
             />
@@ -267,7 +313,7 @@ export default function Room({
               <Button
                 $tone="ice"
                 disabled={!typed.trim() || busy || !guestIdle}
-                onClick={() => join(typed)}
+                onClick={() => join(typed, true)}
               >
                 {busy ? '…' : L('들어가기', 'Join')}
               </Button>
@@ -289,7 +335,9 @@ export default function Room({
                 : L('상대가 들어오기를 기다리는 중…', 'Waiting for opponent…'))}
         </Status>
       )}
-      {failed && !error && <Why pc={link?.pc ?? null} />}
+      {failed && !error && (
+        <Why pc={link?.pc ?? null} lan={lan ? 'on' : 'button'} />
+      )}
       <div className="row">
         {role === 'guest' && (failed || error) && link && (
           <Button onClick={retry}>{L('다시 넣기', 'Try again')}</Button>
@@ -300,6 +348,45 @@ export default function Room({
           </Button>
         )}
       </div>
+      <LanBox data-on={lan}>
+        {lan ? (
+          <p>
+            {L(
+              '✓ 같은 와이파이 연결 켜짐: 같은 와이파이면 내부 주소로 바로 이어져요',
+              '✓ Same Wi-Fi mode on: on the same Wi-Fi you connect directly by local address'
+            )}
+          </p>
+        ) : (
+          <>
+            <p>
+              {L(
+                '같은 와이파이에서 연결이 안 되나요?',
+                "Same Wi-Fi and can't connect?"
+              )}
+            </p>
+            {/* 권한 창을 그냥 닫으면 (파이어폭스) 답이 안 와도 다시 누를 수 있게 막지 않음 */}
+            <Button onClick={turnOnLan}>
+              {L('같은 와이파이 연결 켜기', 'Turn on same Wi-Fi mode')}
+            </Button>
+            <small>
+              {lanAsk === 'none'
+                ? L(
+                    '이 기기에서는 마이크를 쓸 수 없어 켤 수 없어요. 상대가 켜거나, 한 사람만 데이터 (LTE)로 들어와 주세요',
+                    'No microphone available here. Ask your opponent to turn it on, or have one player join on mobile data'
+                  )
+                : lanAsk === 'denied'
+                  ? L(
+                      '권한을 받지 못했어요. 주소창 옆 자물쇠에서 마이크를 허용하거나, 한 사람만 데이터 (LTE)로 들어와 주세요',
+                      'Permission was not granted. Allow the microphone from the lock icon by the address bar, or have one player join on mobile data'
+                    )
+                  : L(
+                      "브라우저는 마이크 권한이 있어야 내부 주소를 알려 줘요. 소리는 듣지도 녹음하지도 않고 권한만 받아요. 둘 중 한 사람만 켜도 돼요. 이번 한 번만 쓰려면 권한 창에서 '이번만 허용'을 고르세요",
+                      'Browsers only reveal your local address once microphone access is allowed. Nothing is heard or recorded. Only one of you needs to do this. To use it just once, choose "Allow this time"'
+                    )}
+            </small>
+          </>
+        )}
+      </LanBox>
       <Fallback onClick={onManual}>
         {L('연결이 안 되나요?', "Can't connect?")}{' '}
         <u>{L('코드로 연결', 'Use codes')}</u>
@@ -307,6 +394,31 @@ export default function Room({
     </Wrap>
   );
 }
+
+/** 같은 와이파이 연결 켜기 */
+const LanBox = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.6em 0.8em;
+  text-align: center;
+  background: ${C.panelDeep};
+  ${pixelBox(C.line)}
+  p {
+    margin: 0;
+    font-size: 0.85em;
+    color: ${C.text};
+  }
+  small {
+    font-size: 0.72em;
+    line-height: 1.5;
+    color: ${C.sub};
+  }
+  &[data-on='true'] p {
+    color: #5fd39a;
+  }
+`;
 
 /** 서버 없이 연결로 가는 작은 글 단추 */
 const Fallback = styled.button`

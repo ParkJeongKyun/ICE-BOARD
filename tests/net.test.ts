@@ -189,3 +189,23 @@ describe('게임마다 수 상한 < 온라인 기록 상한', () => {
     for (const c of caps) expect(c).toBeLessThan(MAX_MOVES);
   });
 });
+
+describe('방 번호 링크', () => {
+  it('링크 뒤에 메신저가 글을 바로 붙여도 여섯 자리만 읽음, 소문자·빈칸 정리', async () => {
+    const { roomOf } = await import('../src/net/room');
+    expect(roomOf('https://x/0x1ce/i/chess.html#room=K7Q2XM')).toBe('K7Q2XM');
+    expect(roomOf('…#room=K7Q2XMChess 한 판')).toBe('K7Q2XM');
+    expect(
+      roomOf('❄ 체스 한 판 해요! 방 번호 K7Q2XM\nhttps://x/#room=K7Q2XM')
+    ).toBe('K7Q2XM');
+    expect(roomOf('k7q 2xm')).toBe('K7Q2XM');
+    expect(roomOf('❄ 체스 한 판 해요! 방 번호 K7Q2XM', true)).toBe('K7Q2XM');
+    // 입력 중 (느슨하지 않게): 평범한 낱말로 저절로 들어가지 않음
+    expect(roomOf('Thanks!')).toBeNull();
+    // 응답·초대 코드 링크 속 낱말 (ANSWER 등)을 방 번호로 읽지 않음
+    expect(roomOf('#answer=eJxABCDEF', true)).toBeNull();
+    expect(roomOf('#answer=eJxABCDEF')).toBeNull();
+    expect(roomOf('❄ 체스 한 판 해요! 방 번호 K7Q2XM')).toBeNull();
+    expect(roomOf('#room=K7Q')).toBeNull();
+  });
+});

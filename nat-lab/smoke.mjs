@@ -13,6 +13,7 @@ const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
   '.woff2': 'font/woff2',
+  '.png': 'image/png',
 };
 const server = http
   .createServer(async (req, res) => {
@@ -830,14 +831,50 @@ try {
     await pc.clock.fastForward(5_000);
     await pc.clock.runFor(1_000);
     await pc.clock.fastForward(110_000);
-    await pc.clock.runFor(500);
-    const hurry = await pc.locator('[aria-label^="피치 클락"]').getAttribute('data-hurry');
+    let hurry = null;
+    for (let k = 0; k < 6 && hurry !== 'true'; k++) {
+      await pc.clock.runFor(500);
+      hurry = await pc.locator('[aria-label^="피치 클락"]').getAttribute('data-hurry');
+    }
     await pc.clock.fastForward(11_000);
-    await pc.clock.runFor(500);
+    // 위반 수가 저장될 때까지 시계를 조금씩 더 돌림 (그리기·저장이 한 박자 늦을 수 있음)
+    for (let k = 0; k < 10; k++) {
+      await pc.clock.runFor(500);
+      const n = await pc.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
+      if (n > 0) break;
+    }
     const ball = await pc.locator('.dots[data-tone="ball"] i[data-on="true"]').count();
     const saved = await pc.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
     check(hurry === 'true' && ball === 1 && saved[0] === 99, `야구 피치 클락: 10초 남으면 빨갛게, 2분이 지나면 볼 하나 (볼 ${ball}, 기록 ${JSON.stringify(saved)})`);
     await pc.close();
+  }
+
+  // 8-2) 야구 휴대폰 타자: 투수가 던지기 전에도 배트 높이 단추가 됨, 스윙은 언제든 (공 없을 땐 연습 스윙, 수는 안 둠), 공에 대면 바로 스윙
+  {
+    const mc = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ko-KR' });
+    const mp = await mc.newPage();
+    await mp.goto(URL);
+    await mp.getByRole('radio', { name: '야구' }).click();
+    await mp.getByRole('radio', { name: '원정 (먼저 침)' }).click();
+    await mp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+    const low = mp.getByRole('radio', { name: '낮게' });
+    await low.waitFor({ timeout: 8000 });
+    await low.dispatchEvent('pointerdown');
+    const lowOn = await low.getAttribute('aria-checked');
+    const swingBtn = mp.getByRole('button', { name: '스윙', exact: true });
+    // 공 오기 전 연습 스윙: 기록이 늘지 않음
+    await swingBtn.dispatchEvent('pointerdown');
+    await mp.waitForTimeout(300);
+    const before = await mp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
+    await mp.waitForFunction(() => (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0) === 1, null, { timeout: 12000 });
+    // 와인드업 1.7초 + 날아옴 쯤에 스윙
+    await mp.waitForTimeout(2150);
+    await swingBtn.dispatchEvent('pointerdown');
+    await mp.waitForTimeout(400);
+    const n = await mp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
+    await shot(mp, 'baseball-phone-bat');
+    check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] !== 0, `야구 휴대폰 타자: 던지기 전 높이 단추 (낮게 ${lowOn}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
+    await mc.close();
   }
 
   // 9) 테트리스 (혼자 하기): 시작 → 이동·회전·바로 떨어뜨리기로 점수 → 일시정지·계속
@@ -906,6 +943,60 @@ try {
     check(loads >= 2 && (await alert.getByRole('button', { name: '새로 고침' }).count()) === 1,
       `화면 파일 받기 실패: 한 번 새로 고침 뒤 안내 화면 (불러온 횟수 ${loads})`);
     await fc.close();
+  }
+
+  // 9-3) 같은 와이파이 연결: 켜기 전엔 연결 후보가 xxxx.local (내부 IP 숨김), 마이크 권한을 받고 나면 진짜 내부 IP
+  {
+    const fb = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+    const lc = await fb.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR' });
+    const lp = watch(await lc.newPage());
+    await lp.goto(URL);
+    const hosts = () => lp.evaluate(async () => {
+      const pc = new RTCPeerConnection();
+      pc.createDataChannel('x');
+      const out = [];
+      pc.onicecandidate = (e) => e.candidate && / typ host/.test(e.candidate.candidate) && out.push(e.candidate.address ?? '');
+      await pc.setLocalDescription(await pc.createOffer());
+      await new Promise((r) => setTimeout(r, 1200));
+      pc.close();
+      return out;
+    });
+    const before = await hosts();
+    await lp.getByRole('button', { name: '방 들어가기', exact: true }).click();
+    // 권한 창에서 '허용'을 누른 것처럼
+    await lc.grantPermissions(['microphone'], { origin: new globalThis.URL(URL).origin });
+    await lp.getByRole('button', { name: '같은 와이파이 연결 켜기' }).click();
+    await lp.getByText('같은 와이파이 연결 켜짐').waitFor({ timeout: 5000 });
+    const after = await hosts();
+    await shot(lp, 'lan-on');
+    check(before.every((a) => a.endsWith('.local')) && after.length > 0 && after.every((a) => !a.endsWith('.local')),
+      `같은 와이파이 연결: 켜기 전 후보 ${JSON.stringify(before)} → 켠 뒤 ${JSON.stringify(after)} (내부 IP)`);
+    await fb.close();
+  }
+
+  // 9-4) 초대 링크 미리 보기: 게임 초대 페이지 (i/체스.html)는 og 태그 (제목·그림)를 갖고, 열면 # 뒤를 들고 본 화면 방 들어가기로
+  {
+    const ip = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const res = await ip.request.get(URL + 'i/chess.html');
+    const html = await res.text();
+    const img = await ip.request.get(URL + 'og/chess.png');
+    await ip.goto(URL + 'i/chess.html#room=K7Q2XM');
+    await ip.waitForURL(/\/0x1ce\/(index\.html)?#?/, { timeout: 5000 });
+    await ip.getByRole('heading', { name: /방 들어가기/ }).waitFor({ timeout: 8000 }).catch(() => {});
+    const landed = ip.url();
+    const heading = await ip.locator('header').innerText().catch(() => '');
+    const home = await (await ip.request.get(URL)).text();
+    check(
+      /og:title" content="체스 한 판 어때요\? · ICE BOARD"/.test(html) && /og\/chess\.png/.test(html) && img.ok() && img.headers()['content-type'] === 'image/png' &&
+        !/\/i\//.test(landed) && /방 들어가기/.test(heading) && /og:image" content="[^"]+og\/home\.png"/.test(home),
+      `초대 링크 미리 보기: 체스 초대 페이지 og 태그·그림, 열면 본 화면 방 들어가기로 (${landed.replace(URL, '…/')})`
+    );
+    // 응답 코드 링크 (#answer=…)는 방 들어가기가 아니라 응답 넘기기 화면 (코드 속 'ANSWER'를 방 번호로 읽지 않게)
+    await ip.goto(URL + '?' + Math.random() + '#answer=eJxABCDEFGHJK');
+    await ip.waitForTimeout(800);
+    const relayHead = await ip.locator('main').innerText().catch(() => '');
+    check(!/방 들어가기/.test(relayHead), `응답 코드 링크는 방 들어가기로 가지 않음 ('${relayHead.split('\n')[0]}…')`);
+    await ip.close();
   }
 
   // 채팅 화면: 팝업 (넓은 화면은 오른쪽 아래 작은 창, 휴대폰은 아래 시트), 열고 닫아도 판은 그대로
