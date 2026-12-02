@@ -148,6 +148,25 @@ describe('저장', () => {
     expect(store.loadOnline()).toBeNull();
   });
 
+  it('야구 선수: 고른 선수를 기억 (새 판 처음 값), 규칙에 맞지 않는 저장은 버림', () => {
+    expect(store.loadBaseballPlayer()).toBeNull();
+    const p = { throws: 1, slot: 2, bats: 1, pitches: [0, 8, 5] };
+    store.saveBaseballPlayer(p);
+    expect(store.loadBaseballPlayer()).toEqual(p);
+    for (const bad of [
+      '{"throws":2,"slot":1,"bats":0,"pitches":[0,1,2]}', // 손은 0·1
+      '{"throws":0,"slot":4,"bats":0,"pitches":[0,1,2]}', // 폼은 0~3
+      '{"throws":0,"slot":1,"bats":0,"pitches":[1,2,3]}', // 포심이 없음
+      '{"throws":0,"slot":1,"bats":0,"pitches":[0,0,2]}', // 같은 구종
+      '{"throws":0,"slot":1,"bats":0,"pitches":[0,1,13]}', // 없는 구종
+      '{"throws":0,"slot":1,"bats":0}',
+      'not json',
+    ]) {
+      mem.setItem('ice-board/baseball-player', bad);
+      expect(store.loadBaseballPlayer()).toBeNull();
+    }
+  });
+
   it('마지막 화면', () => {
     expect(store.loadScreen()).toBeNull();
     store.saveScreen({ t: 'local', kind: 'chess' });

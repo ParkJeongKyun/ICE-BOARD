@@ -1,12 +1,13 @@
 /*
  * 이 브라우저에 저장해 두는 것 (새로 고침·창을 닫았다 열어도 남음)
- * - 설정: 이름·컴퓨터 난이도·고른 게임·시점 (기울임/위에서)·진동
+ * - 설정: 이름·컴퓨터 난이도·고른 게임·시점 (기울임/위에서)·진동·야구 선수 (손·폼·구종)
  * - 하던 판: 컴퓨터와·한 화면 2인 (판 기록), 온라인 (판 기록 + 방장/상대·몇 번째 판 → 새 코드로 다시 연결해 이어 둠)
  * - 마지막 화면: 컴퓨터와·한 화면 2인 판 안에서 새로 고침하면 그 판으로 바로
  * 불러올 때는 기록을 규칙대로 다시 두어 보고 맞을 때만 씀 (망가진 저장으로 화면이 깨지지 않게)
  * 저장이 막힌 브라우저 (사생활 보호 모드 등)에서는 저장 없이 그대로 돌아감
  */
 import type { Level } from '../games/omokAi';
+import { BASE_PITCH, SLOTS, TYPES } from '../games/baseball';
 import {
   RULES,
   isGameId,
@@ -31,6 +32,7 @@ const KEY = {
   online: 'ice-board/save/online',
   screen: 'ice-board/screen',
   tetrisBest: 'ice-board/tetris-best',
+  baseballPlayer: 'ice-board/baseball-player',
 };
 
 function read(key: string): unknown {
@@ -103,6 +105,38 @@ export const loadSide = (): SidePick => {
   return v === 0 || v === 1 || v === 'random' ? v : 0;
 };
 export const saveSide = (v: SidePick) => write(KEY.side, v);
+/** 야구에서 마지막으로 고른 선수 (새 판 고르기의 처음 값): 투구 손·투구 폼·타격 손·구종 3개 (포심 + 다른 둘) */
+export type BaseballPlayer = {
+  throws: number;
+  slot: number;
+  bats: number;
+  pitches: number[];
+};
+const isHand = (v: unknown) => v === 0 || v === 1;
+export const loadBaseballPlayer = (): BaseballPlayer | null => {
+  const v = read(KEY.baseballPlayer) as Partial<BaseballPlayer> | null;
+  if (!v || typeof v !== 'object') return null;
+  const { throws, slot, bats, pitches } = v;
+  if (!isHand(throws) || !isHand(bats)) return null;
+  if (!Number.isInteger(slot) || slot! < 0 || slot! >= SLOTS) return null;
+  // 구종: 서로 다른 셋, 그중 하나는 포심 (규칙)
+  if (
+    !Array.isArray(pitches) ||
+    pitches.length !== 3 ||
+    new Set(pitches).size !== 3 ||
+    !pitches.every((t) => Number.isInteger(t) && t >= 0 && t < TYPES) ||
+    !pitches.includes(BASE_PITCH)
+  )
+    return null;
+  return { throws: throws!, slot: slot!, bats: bats!, pitches: [...pitches] };
+};
+export const saveBaseballPlayer = (p: BaseballPlayer) =>
+  write(KEY.baseballPlayer, {
+    throws: p.throws,
+    slot: p.slot,
+    bats: p.bats,
+    pitches: p.pitches,
+  });
 /** 테트리스 최고 점수 */
 export const loadTetrisBest = () => {
   const v = read(KEY.tetrisBest);

@@ -168,8 +168,8 @@ const text = (kind: GameId | 'tetris'): { title: string; items: Item[] } => {
             'Keyboard: ←→ move, ↓ soft drop, Space hard drop, ↑/X rotate, Z rotate back, C/Shift hold, P/Esc pause.'
           ),
           L(
-            '휴대폰: 판을 좌우로 밀어 이동, 톡 치면 회전, 아래로 빠르게 쓸면 바로 떨어뜨리기, 아래 단추로도 돼요.',
-            'Phone: swipe left/right to move, tap to rotate, flick down to hard drop, or use the buttons below.'
+            '휴대폰: 판을 좌우로 밀어 이동, 톡 치면 회전, 아래로 끌면 천천히, 아래로 빠르게 쓸면 바로 떨어뜨리기, 위로 빠르게 쓸면 보관.',
+            'Phone: swipe left/right to move, tap to rotate, drag down to soft drop, flick down to hard drop, flick up to hold.'
           ),
         ],
       };

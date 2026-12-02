@@ -100,6 +100,7 @@ import {
   warmBat,
   zoneAt,
 } from './baseball3d';
+import { loadBaseballPlayer, saveBaseballPlayer } from './store';
 import { BoardWrap, useFitScale } from './boardKit';
 import { L } from './i18n';
 import { buzz } from './pixel';
@@ -275,8 +276,13 @@ function resultText(o: Outcome, ball: Batted | null, kind: number) {
 
 /** 내 선수: 투구 손·타격 손 (0 오른손 · 1 왼손), 투구 폼 (0 오버핸드 · 1 스리쿼터 · 2 사이드암 · 3 언더핸드), 이 판에 쓸 구종 3개 (구종 무리 차례: 1·2·3 키 순서) */
 type Player = { throws: number; slot: number; bats: number; pitches: number[] };
-/** 지난번 고른 선수 (저장은 안 함: 이 화면을 연 동안 다음 판 고르기의 처음 값) */
-let lastPlayer: Player = { throws: 0, slot: 1, bats: 0, pitches: [0, 1, 2] };
+/** 지난번 고른 선수 (이 브라우저에 저장: 새 판 고르기의 처음 값, 처음엔 오른손 스리쿼터·포심·커브·슬라이더) */
+let lastPlayer: Player = loadBaseballPlayer() ?? {
+  throws: 0,
+  slot: 1,
+  bats: 0,
+  pitches: [0, 1, 2],
+};
 const SLOT_EN = ['Overhand', 'Three-quarter', 'Sidearm', 'Underhand'];
 /** 투구 폼 설명 (고르기 창) */
 const SLOT_NOTE: [string, string][] = [
@@ -948,6 +954,7 @@ export default function BaseballBoard({
   /** 선수를 고름: 이 판은 이 선수로, 피치 클락은 지금부터 */
   const startWith = (p: Player) => {
     lastPlayer = p;
+    saveBaseballPlayer(p);
     setPrefs(p);
     setType(p.pitches[0]);
     setClock({ len, start: Date.now() });
@@ -1644,9 +1651,17 @@ function PitcherPreview({ slot, hand }: { slot: number; hand: number }) {
     cv.width = box.w;
     cv.height = box.h;
     const g = cv.getContext('2d')!;
+    // 배경: 판과 같은 경기장 도트 그림에서 투수 뒤 자리 그대로 (마운드·잔디·펜스·관중석), 판 밖은 밤하늘
+    const field = stadium();
+    const back = () => {
+      g.fillStyle = '#1b2c4c';
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.drawImage(field, -box.x0, -box.y0);
+    };
     const draw = (phase: number) => {
       const sp = pitcherAt(phase, slot);
       g.clearRect(0, 0, cv.width, cv.height);
+      back();
       g.save();
       if (hand) {
         g.translate(cv.width, 0);
@@ -2044,8 +2059,8 @@ function drawHitMap(
   }
   g.closePath();
   g.fill();
-  // 펜스
-  g.fillStyle = '#c4ebff';
+  // 펜스 (노란 홈런 라인)
+  g.fillStyle = '#f2c230';
   for (let a = -45; a <= 45; a += 2) {
     const r = fenceAt(a);
     const t = (a * Math.PI) / 180;
@@ -2194,10 +2209,8 @@ const Setup = styled.div`
     width: 6.5em;
     flex: none;
     padding: 0.3em 0 0.2em;
-    /* 마운드 (얼음빛 흙더미) 위에 */
-    background:
-      radial-gradient(ellipse 60% 14% at 50% 92%, #9fbcd6 0 98%, transparent),
-      linear-gradient(#173560, #0d2142);
+    /* 배경은 캔버스에 경기장 도트 그림으로 (PitcherPreview) */
+    background: #1b2c4c;
     ${pixelBox(C.line)}
     canvas {
       height: 7.5em;

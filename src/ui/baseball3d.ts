@@ -285,7 +285,7 @@ export function stadium() {
         const fromHome = Math.hypot(gx, gz);
         const foul = Math.abs(gx) > gz + 0.3;
         if (fromHome > FENCE) {
-          col = hex('#173e68'); // 펜스 밑 (멀리)
+          col = hex('#1e4a2c'); // 펜스 밑 (멀리, 짙은 잔디)
         } else if (Math.abs(Math.abs(gx) - gz) < 0.06 + t * 0.0016 && gz > 0) {
           col = hex('#ffffff'); // 파울 라인
         } else if (fromMound < 2.745) {
@@ -294,7 +294,7 @@ export function stadium() {
             Math.abs(gx) < 0.305 && gz > RUBBER_Z && gz < RUBBER_Z + 0.152;
           col = rubber
             ? hex('#ffffff')
-            : hex(fromMound < 1.6 ? '#bcd2ea' : '#a9c3de');
+            : hex(fromMound < 1.6 ? '#c08452' : '#ad7344');
         } else {
           // 내야 흙: 홈 둘레·베이스 길·내야 둥근 띠, 그 안쪽은 잔디
           const diamond = Math.abs(gx) + Math.abs(gz - 19.4) < 19.4;
@@ -314,15 +314,15 @@ export function stadium() {
             Math.max(Math.abs(gx), Math.abs(gz - 38.8)) < 0.25;
           if (base) col = hex('#ffffff');
           else if (dirt && !foul) {
-            const speck = rnd() < 0.07 ? -14 : 0;
-            col = add(hex('#a8c2de'), [speck, speck, speck]);
+            const speck = rnd() < 0.07 ? -16 : 0;
+            col = add(hex('#b67c4a'), [speck, speck, speck]);
           } else {
             // 잔디: 체크 무늬로 깎은 결 (5m 칸), 멀수록 흐리게
             const band = (Math.floor(gz / 5) + Math.floor((gx + 100) / 5)) % 2;
-            const base2 = band ? hex('#bfe6f8') : hex('#d2f0fd');
+            const base2 = band ? hex('#3f8b3b') : hex('#4c9b45');
             const fog = Math.min(1, t / 140);
-            col = lerp(base2, hex('#a8d0ea'), fog * 0.5).map(Math.round) as V;
-            if (foul) col = lerp(col, hex('#b0d6ee'), 0.4).map(Math.round) as V;
+            col = lerp(base2, hex('#2f6a35'), fog * 0.5).map(Math.round) as V;
+            if (foul) col = lerp(col, hex('#357a36'), 0.4).map(Math.round) as V;
           }
         }
         // 홈 플레이트: 앞 (z 0 ~ −0.216) 네모, 뒤 (~ −0.432) 뾰족
@@ -343,7 +343,7 @@ export function stadium() {
           (ax - bx0 < 0.05 ||
             bx0 + 1.22 - ax < 0.05 ||
             0.915 - Math.abs(gz + PLATE / 2) < 0.05);
-        if (edge) col = hex('#f4fbff');
+        if (edge) col = hex('#f4f2ea');
       } else {
         // 위: 펜스 → 관중석 → 하늘 (높이각으로)
         const ang = Math.atan2(d[1], Math.hypot(d[0], d[2]));
@@ -353,33 +353,33 @@ export function stadium() {
           const k =
             (ang - Math.atan2(-CAM[1], FENCE)) /
             (fenceTop - Math.atan2(-CAM[1], FENCE));
-          // 펜스: 위 난간 (밝게) + 광고판 띠 + 벽
+          // 펜스: 위 노란 홈런 라인 + 광고판 띠 + 짙은 초록 쿠션 벽
           col =
             k > 0.84
-              ? hex('#9fd4f2')
+              ? hex('#f2c230')
               : k > 0.5
                 ? hex(
-                    ['#2f6fb0', '#3a5ab0', '#2a7a90', '#5a4a9a'][
+                    ['#b8342c', '#1f5fae', '#d99a17', '#2a7d4f'][
                       Math.floor(x / 30) % 4
                     ]
                   )
-                : hex('#1d4a7c');
+                : hex('#1f5a35');
           if (k > 0.58 && k < 0.76 && x % 30 > 6 && x % 30 < 18)
-            col = hex('#d8ecfb');
+            col = hex('#f4f1e6');
         } else if (ang < standTop) {
-          // 관중석: 어두운 계단 줄에 사람이 점점이 (밤 경기라 차분한 색), 줄 사이 난간
+          // 관중석: 회색 계단 줄에 관중 (팀 색 옷), 줄 사이 난간
           const kk = (ang - fenceTop) / (standTop - fenceTop);
           const row = Math.floor(kk * 7);
           const rowEdge = (kk * 7) % 1 > 0.82;
           const shirts = [
-            '#9fc0e0',
-            '#c88a9a',
-            '#c8b070',
-            '#7aa8d0',
-            '#9a90d0',
-            '#6aa890',
+            '#d94040',
+            '#ecece4',
+            '#2a5db0',
+            '#f2b632',
+            '#3a9a5b',
+            '#e07a2e',
           ];
-          col = hex(rowEdge ? '#21385f' : row % 2 ? '#102240' : '#132849');
+          col = hex(rowEdge ? '#4a4f58' : row % 2 ? '#2a2e35' : '#33373f');
           if (!rowEdge && (x + row * 2) % 3 === 0 && rnd() < 0.7)
             col = hex(
               rnd() < 0.35
@@ -388,8 +388,9 @@ export function stadium() {
             );
         } else {
           const k = Math.min(1, (ang - standTop) / 0.25);
-          col = lerp(hex('#16305a'), hex('#050b1e'), k).map(Math.round) as V;
-          if (rnd() < 0.006) col = hex('#e8f4ff');
+          // 밤하늘 (조명 경기)
+          col = lerp(hex('#1b2c4c'), hex('#070d1c'), k).map(Math.round) as V;
+          if (rnd() < 0.006) col = hex('#f2f2e6');
         }
       }
       put(x, y, col);
@@ -401,9 +402,9 @@ export function stadium() {
       g.fillStyle = `rgba(255, 244, 200, ${0.08 - k * 0.0025})`;
       g.fillRect(lx - 6 - k, 9 + k, 13 + k * 2, 1);
     }
-    g.fillStyle = '#22365a';
+    g.fillStyle = '#4a4f58';
     g.fillRect(lx - 1, 8, 2, 18);
-    g.fillStyle = '#1a2a48';
+    g.fillStyle = '#2b2f36';
     g.fillRect(lx - 8, 1, 17, 8);
     g.fillStyle = '#fff6d0';
     for (let i = 0; i < 4; i++)
