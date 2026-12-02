@@ -53,7 +53,7 @@ npm run og       # (빌드 뒤) 링크 미리 보기 그림 (1200×630) → publ
 
 ## 배포
 
-`main`에 푸시하면 GitHub Actions ([deploy.yml](.github/workflows/deploy.yml))가 타입 검사 → 테스트 → 빌드 뒤 GitHub Pages에 올림 → https://board.ice-forensic.com/
+`main`에 푸시하면 테스트만 ([test.yml](.github/workflows/test.yml)). 버전 태그 (`v0.8.0`, `package.json` 버전과 같게)를 푸시하면 GitHub Actions ([deploy.yml](.github/workflows/deploy.yml))가 타입 검사 → 테스트 → 빌드 뒤 GitHub Pages에 올림 → https://board.ice-forensic.com/
 (사용자 지정 도메인은 저장소 Settings → Pages, DNS는 `board` CNAME → `parkjeongkyun.github.io`). ICE 웹사이트 (www.ice-forensic.com)에서는 이 주소로 연결만 함.
 
 Docker 이미지가 없으면 `docker build -t ice-board-nat-host nat-lab/client` (Playwright). `nat-lab/`에는 NAT 종류별 연결 시험 (`run.sh`)도 있음.
