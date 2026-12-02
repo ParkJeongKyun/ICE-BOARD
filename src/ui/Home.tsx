@@ -18,7 +18,7 @@ import {
   type PickId,
 } from './games';
 import { useConfirm } from './Confirm';
-import { L } from './i18n';
+import { L, getLang } from './i18n';
 import { gameIcon } from './gameIcon';
 import { isFontReady, whenFontReady } from './janggiPixel';
 import Rules from './Rules';
@@ -302,7 +302,17 @@ export default function Home({
         </>
       )}
 
-      <footer>v{__APP_VERSION__}</footer>
+      <footer>
+        {/* 개인정보 처리방침은 ICE 웹사이트의 것을 함께 씀 (ICE BOARD 항목 있음) */}
+        <a
+          href={`https://www.ice-forensic.com/${getLang()}/privacy`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {L('개인정보 처리방침', 'Privacy')}
+        </a>{' '}
+        · v{__APP_VERSION__}
+      </footer>
       {rules && <Rules kind={kind} onClose={() => setRules(false)} />}
       {settings && (
         <Settings
@@ -547,6 +557,10 @@ const Wrap = styled.main`
     text-align: right;
     font-size: 0.75em;
     color: ${C.faint};
+
+    a {
+      color: inherit;
+    }
   }
 
   ${PHONE} {

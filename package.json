@@ -1,6 +1,6 @@
 {
   "name": "ice-board",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "type": "module",
   "description": "ICE BOARD: 얼음 테마 2.5D 보드게임 (오목부터). 한 화면 2인, 또는 접속 코드를 주고받아 브라우저끼리 P2P 대전",
