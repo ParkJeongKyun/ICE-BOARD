@@ -83,3 +83,7 @@ Docker 이미지가 없으면 `docker build -t ice-board-nat-host nat-lab/client
 - 수·요청·답·기권에 몇 번째 판 (r), 청할 때 둔 수 (n), 판 맞추기 번호 (e)를 붙여, 엇갈려 도착한 옛 메시지를 새 판·맞춘 판에 쓰지 않음
 - 둘이 동시에 청하면: 둘 다 새 판이면 바로 새 판, 아니면 방장이 정함. 무르기를 청한 뒤 답을 기다리는 동안은 둘 수 없음
 - 검증: `tests/sim.test.ts`가 두 사람이 서로의 메시지가 오는 중에도 무작위로 행동하는 판을 게임마다 돌려, 메시지가 다 도착한 뒤 두 쪽 상태가 같은지 봄
+
+## 라이선스
+
+[MIT](LICENSE). 글꼴 (`fonts/`)은 SIL Open Font License 1.1 ([fonts/OFL.md](fonts/OFL.md)).
