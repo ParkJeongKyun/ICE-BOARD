@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 첫 화면 하나만 (초대 페이지 i/*.html은 검색에서 뺌: noindex) -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://board.ice-forensic.com/</loc>
+  </url>
+</urlset>
