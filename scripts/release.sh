@@ -5,16 +5,16 @@
 #   npm run release            → 0.9.1 → 0.9.2 (patch, 기본)
 #   npm run release -- minor   → 0.9.1 → 0.10.0 (규칙·통신이 바뀌어 예전 화면과 같이 못 할 때)
 #   npm run release -- 1.0.0   → 그 버전으로
-#   npm run release -- same    → 버전은 그대로, 지금 버전 태그 (v0.9.1)를 새 커밋으로 옮겨 덮어씀
+#   npm run release -- last    → 버전은 그대로, 가장 최근 태그 (지금 버전 v0.9.1)를 새 커밋으로 옮겨 덮어씀 (ICE·ICE-DOCS와 같은 옵션)
 #
 # 배포만 실패했다면 버전을 또 올리지 말고 실패한 Actions 실행을 다시 돌리면 됨 (gh run rerun)
 set -euo pipefail
 
 bump=${1:-patch}
 case "$bump" in
-  patch | minor | major | same | [0-9]*.[0-9]*.[0-9]*) ;;
+  patch | minor | major | last | [0-9]*.[0-9]*.[0-9]*) ;;
   *)
-    echo "사용법: npm run release [-- patch | minor | major | same | 1.2.3]"
+    echo "사용법: npm run release [-- patch | minor | major | last | 1.2.3]"
     exit 1
     ;;
 esac
@@ -44,7 +44,7 @@ if [ -n "$last" ] && [ "$(git rev-list "$last"..main --count)" = 0 ]; then
 fi
 
 current=$(node -p "require('./package.json').version")
-if [ "$bump" = "same" ]; then
+if [ "$bump" = "last" ]; then
   next=$current
 else
   next=$(npm version "$bump" --no-git-tag-version --allow-same-version >/dev/null && node -p "require('./package.json').version")
@@ -53,8 +53,12 @@ else
 fi
 tag="v$next"
 old=$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)
-if [ -n "$old" ] && [ "$bump" != "same" ]; then
-  echo "$tag 태그가 이미 있습니다. 덮어쓰려면 npm run release -- same, 아니면 다른 버전을 고르세요 (npm run release -- 1.2.3)."
+if [ "$bump" = "last" ] && [ -z "$old" ]; then
+  echo "덮어쓸 $tag 태그가 없습니다. 새 버전으로 내려면 npm run release"
+  exit 1
+fi
+if [ -n "$old" ] && [ "$bump" != "last" ]; then
+  echo "$tag 태그가 이미 있습니다. 덮어쓰려면 npm run release -- last, 아니면 다른 버전을 고르세요 (npm run release -- 1.2.3)."
   exit 1
 fi
 

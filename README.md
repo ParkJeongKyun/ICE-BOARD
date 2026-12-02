@@ -35,6 +35,7 @@ npm run og       # (빌드 뒤) 링크 미리 보기 그림 (1200×630) → publ
 npm run release            # 버전 0.9.1 → 0.9.2 (patch), 빌드·테스트 뒤 확인하면 커밋·main 푸시·태그 푸시
 npm run release -- minor   # 0.9.x → 0.10.0 (규칙·통신이 바뀌어 예전 화면과 함께 못 할 때)
 npm run release -- 1.0.0   # 그 버전으로
+npm run release -- last     # 버전 그대로, 가장 최근 태그 (v0.9.1)를 새 커밋으로 옮겨 덮어씀
 ```
 
 Docker 이미지가 없으면 `docker build -t ice-board-nat-host nat-lab/client` (Playwright). `nat-lab/`에는 NAT 종류별 연결 시험 (`run.sh`)도 있음.
