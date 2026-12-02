@@ -8,7 +8,7 @@
     <title>ICE BOARD</title>
     <link rel="icon" href="favicon.ico" />
     <!--
-      Google Analytics: ICE 웹사이트(ICE-frontend src/app/GoogleScripts.tsx)와 같은 측정 ID·옵션
+      Google Analytics: ICE BOARD 전용 속성 (ICE 웹사이트와 따로 집계, 옵션은 ICE-frontend src/app/GoogleScripts.tsx와 같게)
       배포 주소 (board.ice-forensic.com)에서 열렸을 때만 수집 (로컬 개발·테스트로 연 것은 집계되지 않음)
       page_location은 # 뒤를 뺀 주소로 직접 줌: 초대 링크의 #join= 접속 코드 (네트워크 주소가 들어 있음)가 전송되지 않게
     -->
@@ -17,7 +17,7 @@
         var gaScript = document.createElement('script');
         gaScript.async = true;
         gaScript.src =
-          'https://www.googletagmanager.com/gtag/js?id=G-79876PQVY4';
+          'https://www.googletagmanager.com/gtag/js?id=G-ZMP8DR7DKJ';
         document.head.appendChild(gaScript);
 
         window.dataLayer = window.dataLayer || [];
@@ -26,7 +26,7 @@
         };
         gtag('js', new Date());
 
-        gtag('config', 'G-79876PQVY4', {
+        gtag('config', 'G-ZMP8DR7DKJ', {
           page_path: window.location.pathname,
           page_location:
             location.origin + location.pathname + location.search,
