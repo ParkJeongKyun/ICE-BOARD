@@ -194,8 +194,8 @@ const text = (kind: GameId | 'tetris'): { title: string; items: Item[] } => {
             'Arm slot changes every pitch: overhand releases high, fastest with big vertical break; three-quarter is balanced; sidearm releases wide, a bit slower with big horizontal run; underhand releases low, slowest but seems to rise.'
           ),
           L(
-            '타자: 배트를 위아래·좌우로 (존 밖까지, 휴대폰은 조이스틱) 옮겨 두고, 공이 존에 닿는 순간 스윙해요. 안 휘두르면 지켜봐요. 연습 스윙은 언제든. 노림을 고를 수 있어요: 당겨치기 (Q, 우타는 왼쪽·힘, 바깥쪽 공엔 손해) · 밀어치기 (E, 우타는 오른쪽·단타, 몸쪽 공엔 손해).',
-            'Batter: move the bat up/down/left/right (even outside the zone; joystick on phones) and swing as the ball reaches the zone. Do nothing to take it. Practice swings anytime. Pick an approach: pull (Q, left for righties and power, weak vs outside pitches) or opposite field (E, right for righties and singles, weak vs inside pitches).'
+            '타자: 배트를 위아래·좌우로 (존 밖까지) 옮겨 두고, 공이 존에 닿는 순간 스윙해요. 휴대폰은 판을 눌러 끌면 배트가 따라오고, 공이 올 때 판을 누르면 그 자리로 스윙해요 (아래 터치패드·스윙 단추도). 안 휘두르면 지켜봐요. 연습 스윙은 언제든. 노림을 고를 수 있어요: 당겨치기 (Q, 우타는 왼쪽·힘, 바깥쪽 공엔 손해, 앞에서 감아 돌림) · 밀어치기 (E, 우타는 오른쪽·단타, 몸쪽 공엔 손해, 끝까지 붙여 밀어냄).',
+            'Batter: move the bat up/down/left/right (even outside the zone) and swing as the ball reaches the zone. On phones, drag on the field to move the bat and tap the field as the ball arrives to swing there (or use the pad and Swing below). Do nothing to take it. Practice swings anytime. Pick an approach: pull (Q, left for righties and power, weak vs outside pitches, meets the ball out front) or opposite field (E, right for righties and singles, weak vs inside pitches, lets the ball travel deep).'
           ),
           L(
             '타이밍과 배트 자리가 잘 맞을수록 장타·홈런, 빗나가면 파울·아웃·헛스윙. 볼을 치면 잘 맞기 어려워요. 일찍 치거나 몸쪽 공은 당겨치기 (힘이 실림), 늦거나 바깥쪽 공은 밀어치기 (단타 쪽), 너무 당기거나 밀리면 파울.',

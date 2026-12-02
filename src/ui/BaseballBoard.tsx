@@ -1,12 +1,15 @@
 /*
- * 야구 판 (캔버스 도트, 포수 뒤에서 본 모습, baseball3d.ts): 화면만으로 (휴대폰은 판 아래 단추도: 투수 구종·던지기, 타자 조이스틱·스윙)
+ * 야구 판 (캔버스 도트, 포수 뒤에서 본 모습, baseball3d.ts): 화면만으로 (휴대폰은 판 아래 단추도: 투수 구종·던지기, 타자 터치패드·스윙)
  * - 투수 차례: 경기장의 코스 (9×9: 존 5×5 + 둘레 볼 두 겹)를 눌러 고르고, 같은 곳을 한 번 더 누르면 타이밍 막대
  *   → 막대를 가운데에서 멈출수록 빠르고 정확하게, 어긋날수록 느리고 빗나감 (구속·빗나감은 던진 쪽이 정해 수에 담음)
  *   구종은 판을 시작할 때 고른 셋 (화면 왼쪽 위 칩, 휴대폰은 판 아래), 키보드: 1·2·3 구종 · 방향키·WASD 코스 · Space/Enter 던지기·멈추기
  *   2분 피치 클락 (넘기면 볼 하나)
  * - 타자 쪽: 배트 자리를 9×9 어디로든 (투수가 고르는 동안에도), 공이 존에 닿는 순간 스윙, 노림 (Q 당겨치기 · E 밀어치기)
  *   키보드: 방향키·WASD 배트 · Space 스윙 / 마우스: 올린 자리로 배트, 누르면 스윙
- *   손가락: 아래 조이스틱·스윙 단추, 또는 화면 왼쪽을 끌어 배트·오른쪽을 눌러 스윙 / 안 치면 공이 지나간 뒤 저절로 지켜봄
+ *   손가락: 판을 누르면 그 자리로 배트, 끄는 대로 따라옴 / 공이 날아오는 중에 누르면 그 자리로 바로 스윙 (마우스 클릭처럼)
+ *     배트를 잡은 채 다른 손가락으로 누르면 지금 자리로 스윙, 아래 터치패드 (끄는 만큼 배트가 미끄러지듯)·스윙 단추도
+ *   배트는 칸 사이까지 손가락·마우스를 그대로 따라 그리고, 판정은 가장 가까운 칸 / 안 치면 공이 지나간 뒤 저절로 지켜봄
+ *   노림마다 스윙이 다름: 당겨치기는 앞에서 감아 돌고, 밀어치기는 끝까지 붙여 밀어냄
  *   공이 없을 때 휘두르면 연습 스윙 (수는 안 둠)
  * - 구종·투구 폼마다 다른 궤적 (공 그림자·잔상, baseball3d.ts), 홈에 닿으면 구속 표시
  * - 상대·컴퓨터가 친 승부는 다시 보여 줌 (투구 → 스윙 → 결과), 결과는 큰 글 (당겨친·밀어친)과 그 방향으로 날아가는 공
@@ -27,6 +30,7 @@ import {
   aimOf,
   batHandOf,
   batter,
+  intentOf,
   isPitch,
   isSwing,
   newBaseball,
@@ -65,6 +69,8 @@ import {
   W,
   ZONE,
   batAt,
+  batShift,
+  cellPosAt,
   cellX,
   cellY,
   drawBall,
@@ -146,13 +152,23 @@ const meterAt = (t0: number, now: number) => {
   return p < 0.5 ? p * 2 : 2 - p * 2;
 };
 
+/** 보이는 스윙: 때·칸·손·노림, 칸 가운데에서 벗어난 만큼 (칸 단위, 그리기만) */
+type SwingShot = {
+  at: number;
+  aim: number;
+  hand: number;
+  intent: number;
+  off: [number, number];
+};
+const NO_OFF: [number, number] = [0, 0];
+
 type Anim = {
   pitch: number;
   /** 공을 놓는 때 (performance.now) */
   release: number;
   live: boolean;
   /** 스윙한 때와 배트 자리 (없으면 지켜봄) */
-  swing?: { at: number; aim: number; hand: number };
+  swing?: SwingShot;
   outcome?: Outcome;
   /** 타구 방향 (−1 밀어침 ~ +1 당겨침, 넘으면 파울) */
   spray?: number;
@@ -374,8 +390,17 @@ export default function BaseballBoard({
     !setup && rest !== 'turn' && game.result === null && batter(game) === me;
   const [type, setType] = useState(() => prefs.pitches[0]);
   const [zone, setZone] = useState(MIDDLE);
-  /** 배트 자리 (9×9 칸: 존 밖까지 위아래·좌우) */
+  /** 배트 자리 (9×9 칸: 존 밖까지 위아래·좌우), 판정은 이 칸으로 */
   const [aim, setAim] = useState(MIDDLE);
+  /** 배트의 실제 자리 (칸 단위 실수 [칸, 줄]): 손가락·마우스·터치패드로는 칸 사이도 부드럽게, 가장 가까운 칸이 aim */
+  const pos = useRef<[number, number]>(gridOf(MIDDLE));
+  const placeBat = (x: number, y: number) => {
+    const k = (v: number) => Math.max(0, Math.min(GRID - 1, v));
+    pos.current = [k(x), k(y)];
+    setAim(Math.round(pos.current[1]) * GRID + Math.round(pos.current[0]));
+  };
+  /** 칸 가운데로 (키보드) */
+  const placeCell = (z: number) => placeBat(...gridOf(z));
   /** 타자의 노림: 0 보통 · 1 당겨치기 · 2 밀어치기 */
   const [intent, setIntent] = useState(0);
   /** 투구 타이밍 막대가 움직이기 시작한 때 (null: 아직 안 누름) */
@@ -383,7 +408,10 @@ export default function BaseballBoard({
   // 차례가 바뀌거나 (피치 클락 위반·무르기로 같은 투수 차례가 다시 와도) 막대는 처음부터
   useEffect(() => setMeter(null), [pitching, len]);
   // 배트를 옮기면 그 칸의 휘두름을 미리 그려 둠
-  useEffect(() => (readyBat ? warmBat(aim) : undefined), [aim, readyBat]);
+  useEffect(
+    () => (readyBat ? warmBat(aim, intent) : undefined),
+    [aim, intent, readyBat]
+  );
   const [touch] = useState(isTouch);
   /** 지금 보이는 승부 (그리기 고리가 읽음) */
   const anim = useRef<Anim | null>(null);
@@ -521,6 +549,9 @@ export default function BaseballBoard({
               at: release + flight + offsetMs(timeOf(last.swing)),
               aim: aimOf(last.swing),
               hand: batHandOf(last.swing),
+              intent: intentOf(last.swing),
+              // 내가 친 것이면 휘두른 그 자리 그대로 (칸 가운데로 튀지 않게)
+              off: a?.swing && a.pitch === last.pitch ? a.swing.off : NO_OFF,
             },
     };
     // 다음 공까지 쉼: 공이 홈에 닿고 결과 글을 볼 만큼 (타구는 날아가는 동안 더), 공수 교대면 더 길게
@@ -696,25 +727,42 @@ export default function BaseballBoard({
       const kr = real ? (now - real.at + SWING_PRE) / SWING_LEN : -1;
       const sw = real && kr >= 0 && kr <= 1.8 ? real : practice.current;
       const k = sw ? (now - sw.at + SWING_PRE) / SWING_LEN : -1;
-      const [bAim, bk, bh] =
+      const [bAim, bk, bh, bi, off]: [
+        number,
+        number,
+        number,
+        number,
+        [number, number],
+      ] =
         sw && k >= 0 && k <= 1.8
-          ? [sw.aim, Math.min(1, k), sw.hand]
+          ? [sw.aim, Math.min(1, k), sw.hand, sw.intent, sw.off]
           : bat
-            ? [aim, -1, view.current.batHand]
+            ? [
+                aim,
+                -1,
+                view.current.batHand,
+                0,
+                [
+                  pos.current[0] - (aim % GRID),
+                  pos.current[1] - Math.floor(aim / GRID),
+                ],
+              ]
             : view.current.oppBat !== null
-              ? [MIDDLE, -1, view.current.oppBat]
-              : [-1, -1, 0];
+              ? [MIDDLE, -1, view.current.oppBat, 0, NO_OFF]
+              : [-1, -1, 0, 0, NO_OFF];
       if (bAim >= 0) {
+        // 칸 그림을 칸 안의 실제 자리만큼 밀어 그림 (손가락·마우스를 그대로 따라오게)
+        const s = batShift(bAim, off[0], off[1]);
         // 좌타: 거울 자리의 오른손 배트를 뒤집어 그림
-        const b = batAt(bh ? mirrorAim(bAim) : bAim, bk);
+        const b = batAt(bh ? mirrorAim(bAim) : bAim, bk, bi);
+        g.save();
+        g.translate(Math.round(s.x), Math.round(s.y));
         if (bh) {
-          const ax = plateAxisX();
-          g.save();
-          g.translate(Math.round(ax * 2), 0);
+          g.translate(Math.round(plateAxisX() * 2), 0);
           g.scale(-1, 1);
-          g.drawImage(b.c, b.x, b.y);
-          g.restore();
-        } else g.drawImage(b.c, b.x, b.y);
+        }
+        g.drawImage(b.c, b.x, b.y);
+        g.restore();
       }
     };
     raf = requestAnimationFrame(draw);
@@ -722,15 +770,11 @@ export default function BaseballBoard({
   }, [bg]);
 
   /** 연습 스윙 (공이 없을 때·던지기 전·지나간 뒤): 배트만 휘두르고 수는 안 둠 */
-  const practice = useRef<{ at: number; aim: number; hand: number } | null>(
-    null
-  );
-  /** 스윙 (지금 때·높이): 언제든 휘두를 수 있지만, 날아오는 공에 댄 첫 스윙만 수로 셈 */
-  const swing = (h = aim) => {
-    if (!readyBat) return;
+  const practice = useRef<SwingShot | null>(null);
+  /** 날아오는 공에 댈 수 있는 때 (이때 휘두르면 수로 셈) */
+  const ballLive = (now = performance.now()) => {
     const a = anim.current;
-    const now = performance.now();
-    const counts =
+    return !!(
       batting &&
       a &&
       a.live &&
@@ -738,17 +782,30 @@ export default function BaseballBoard({
       // 던지기 전엔 연습 스윙
       now >= a.release &&
       // 공이 이미 지나갔으면 (가장 늦은 칸보다 늦게) 연습 스윙: 볼을 늦은 헛스윙 스트라이크로 바꾸지 않게
-      now - (a.release + flightMs(a.pitch)) <= 9 * STEP_MS;
-    if (!counts) {
+      now - (a.release + flightMs(a.pitch)) <= 9 * STEP_MS
+    );
+  };
+  /** 스윙 (지금 때·배트 자리): 언제든 휘두를 수 있지만, 날아오는 공에 댄 첫 스윙만 수로 셈 */
+  const swing = () => {
+    if (!readyBat) return;
+    const a = anim.current;
+    const now = performance.now();
+    const [x, y] = pos.current;
+    const h = Math.round(y) * GRID + Math.round(x);
+    const shot: SwingShot = {
+      at: now,
+      aim: h,
+      hand: prefs.bats,
+      intent,
+      off: [x - Math.round(x), y - Math.round(y)],
+    };
+    if (!a || !ballLive(now)) {
       // 휘두르는 중에 또 누르면 처음부터 다시 (끝나 가면)
       const p = practice.current;
-      if (!p || now - p.at > SWING_LEN * 0.8)
-        practice.current = { at: now, aim: h, hand: prefs.bats };
-      setAim(h);
+      if (!p || now - p.at > SWING_LEN * 0.8) practice.current = shot;
       return;
     }
-    a.swing = { at: now, aim: h, hand: prefs.bats };
-    setAim(h);
+    a.swing = shot;
     const off = now - (a.release + flightMs(a.pitch));
     const time = Math.max(
       0,
@@ -794,21 +851,13 @@ export default function BaseballBoard({
       y: ((e.clientY - r.top) / r.height) * H,
     };
   };
-  /** 손가락으로 배트 옮기기 (판 왼쪽을 끄는 만큼 칸이 움직임): 누른 손가락·시작 자리 */
-  const dragging = useRef<{
+  /** 판을 누르고 있는 손가락 (배트 자리 잡기): 누른 때·자리 (톡 누름과 끌기를 가름) */
+  const batFinger = useRef<{
     id: number;
+    t: number;
     x: number;
     y: number;
-    aim: number;
   } | null>(null);
-  /** 판 위 한 칸의 크기 (화면 점) */
-  const cellPx = () => {
-    const a = project([cellX(4), cellY(4), ZONE.z]);
-    const b = project([cellX(5), cellY(5), ZONE.z]);
-    const r = canvas.current!.getBoundingClientRect();
-    const k = r.width / W;
-    return { x: Math.abs(b.x - a.x) * k, y: Math.abs(b.y - a.y) * k };
-  };
 
   const onDown = (e: React.PointerEvent) => {
     // 왼쪽 단추만 (오른쪽·가운데 클릭으로 던지거나 휘두르지 않게)
@@ -824,17 +873,29 @@ export default function BaseballBoard({
       return;
     }
     if (!readyBat) return;
-    if (e.pointerType !== 'mouse' && p.x < W * 0.4) {
-      dragging.current = { id: e.pointerId, x: e.clientX, y: e.clientY, aim };
-      try {
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-      } catch {
-        /* 무시 */
-      }
-      return;
+    // 마우스: 누른 자리로 스윙
+    if (e.pointerType === 'mouse') {
+      placeBat(...cellPosAt(p.x, p.y));
+      return swing();
     }
-    // 마우스는 누른 자리로, 손가락 (오른쪽)은 지금 배트 자리로 스윙
-    swing(e.pointerType === 'mouse' ? zoneAt(p.x, p.y, true)! : aim);
+    // 손가락: 다른 손가락이 배트를 잡고 있으면 지금 배트 자리로 스윙 (두 손으로)
+    if (batFinger.current && batFinger.current.id !== e.pointerId)
+      return swing();
+    // 누른 자리로 배트
+    placeBat(...cellPosAt(p.x, p.y));
+    // 공이 날아오는 중이면 그 자리로 바로 스윙 (마우스 클릭처럼), 아니면 끄는 대로 배트가 따라옴
+    if (ballLive()) return swing();
+    batFinger.current = {
+      id: e.pointerId,
+      t: performance.now(),
+      x: e.clientX,
+      y: e.clientY,
+    };
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* 무시 */
+    }
   };
   /** 마지막으로 키보드로 배트를 옮긴 때: 바로 뒤의 마우스 흔들림이 그 자리를 덮지 않게 */
   const keyAt = useRef(0);
@@ -842,24 +903,21 @@ export default function BaseballBoard({
     if (!readyBat) return;
     if (e.pointerType === 'mouse') {
       if (performance.now() - keyAt.current < 1000) return;
-      const p = at(e);
-      setAim(zoneAt(p.x, p.y, true)!);
-      return;
-    }
-    const d = dragging.current;
-    if (!d || d.id !== e.pointerId) return;
-    const c = cellPx();
-    setAim(
-      nudge(
-        d.aim,
-        Math.round((e.clientX - d.x) / c.x),
-        Math.round((e.clientY - d.y) / c.y)
-      )
-    );
+    } else if (batFinger.current?.id !== e.pointerId) return;
+    const p = at(e);
+    placeBat(...cellPosAt(p.x, p.y));
   };
-  // 다른 손가락 (오른쪽 스윙)을 떼도 배트 끌기는 그대로
+  // 배트를 잡은 손가락을 뗌: 끌지 않고 톡 눌렀으면 그 자리로 스윙 (공이 없으면 연습 스윙),
+  // 다른 손가락 (스윙)을 떼는 건 상관없음
   const onUp = (e: React.PointerEvent) => {
-    if (dragging.current?.id === e.pointerId) dragging.current = null;
+    const h = batFinger.current;
+    if (h?.id !== e.pointerId) return;
+    batFinger.current = null;
+    const tap =
+      e.type === 'pointerup' &&
+      performance.now() - h.t < 250 &&
+      Math.hypot(e.clientX - h.x, e.clientY - h.y) < 10;
+    if (tap) swing();
   };
 
   // 키보드: 투수 (1·2·3 구종, 방향키 코스, Space/Enter 던지기·멈추기), 타자 (방향키·WASD 배트 자리, Space/Enter 스윙)
@@ -909,7 +967,7 @@ export default function BaseballBoard({
         } else if (k === ' ' || k === 'Enter') throwIt();
         else return;
       } else {
-        if (d) setAim((v) => nudge(v, d[0], d[1]));
+        if (d) placeCell(nudge(aim, d[0], d[1]));
         // Q 당겨치기 · E 밀어치기 (한 번 더 누르면 보통)
         else if (k === 'q' || k === 'Q') setIntent((v) => (v === 1 ? 0 : 1));
         else if (k === 'e' || k === 'E') setIntent((v) => (v === 2 ? 0 : 2));
@@ -922,7 +980,9 @@ export default function BaseballBoard({
     return () => removeEventListener('keydown', key);
   });
 
-  const step = (dx: number, dy: number) => setAim((v) => nudge(v, dx, dy));
+  /** 터치패드: 끈 만큼 (칸 단위) 배트를 옮김 */
+  const slide = (dx: number, dy: number) =>
+    placeBat(pos.current[0] + dx, pos.current[1] + dy);
   const side = (s: Side) => (s === 1 ? L('원정', 'Away') : L('홈', 'Home'));
   const hint =
     rest === 'turn'
@@ -952,8 +1012,8 @@ export default function BaseballBoard({
           : batting
             ? touch
               ? L(
-                  '아래 조이스틱으로 배트 자리·큰 단추로 스윙 (판 왼쪽 끌기·오른쪽 누르기도 돼요)',
-                  'Joystick below moves the bat, big button swings (or drag left / tap right)'
+                  '공이 올 때 판을 누르면 그 자리로 스윙 · 미리 끌어 배트 자리 · 아래 패드·스윙 단추도',
+                  'Tap the field as the ball arrives to swing there · drag to place the bat · or use the pad and Swing below'
                 )
               : L(
                   '배트 자리: 방향키·WASD·마우스 · 스윙: Space·클릭 · 노림: Q 당겨치기 · E 밀어치기',
@@ -1165,9 +1225,9 @@ export default function BaseballBoard({
       )}
       {touch && readyBat && (
         <BatPad>
-          <Joystick
-            name={L('배트 자리 조이스틱', 'Bat position stick')}
-            onStep={step}
+          <TouchPad
+            name={L('배트 자리 터치패드', 'Bat position pad')}
+            onSlide={slide}
           />
           <button
             className="swing"
@@ -1455,97 +1515,85 @@ function PitcherPreview({ slot, hand }: { slot: number; hand: number }) {
   );
 }
 
+/** 터치패드에서 배트 한 칸을 옮기는 손가락 거리 (px, 천천히 끌 때) */
+const PAD_PX = 16;
 /**
- * 배트 자리 조이스틱 (휴대폰): 손잡이를 기울인 쪽으로 배트가 한 칸 움직이고, 기울인 채 두면 잠깐 뒤 되풀이
- * (끝까지 기울이면 빠르게). 대각선도 됨, 손을 떼면 손잡이는 가운데로 (배트는 그 자리에)
+ * 배트 자리 터치패드 (휴대폰): 노트북 터치패드처럼 손가락을 끈 만큼 배트가 미끄러지듯 움직임
+ * 빠르게 밀면 더 멀리 (가속), 손을 뗐다가 다시 끌면 그 자리에서 이어서. 패드 어디를 눌러도 됨
  */
-function Joystick({
+function TouchPad({
   name,
-  onStep,
+  onSlide,
 }: {
   name: string;
-  onStep: (dx: number, dy: number) => void;
+  /** 옮길 만큼 (칸 단위, 실수) */
+  onSlide: (dx: number, dy: number) => void;
 }) {
-  const base = useRef<HTMLDivElement>(null);
-  const [knob, setKnob] = useState<[number, number]>([0, 0]);
-  const st = useRef<{
-    id: number;
-    dir: [number, number];
-    mag: number;
-    timer?: ReturnType<typeof setTimeout>;
-  } | null>(null);
-  const stepRef = useRef(onStep);
-  stepRef.current = onStep;
-  const stop = () => {
-    clearTimeout(st.current?.timer);
-    st.current = null;
-    setKnob([0, 0]);
+  const pad = useRef<HTMLDivElement>(null);
+  /** 손가락 자리 (패드 안 px, 떼면 null): 빛으로 보임 */
+  const [dot, setDot] = useState<[number, number] | null>(null);
+  const st = useRef<{ id: number; x: number; y: number; t: number } | null>(
+    null
+  );
+  const slideRef = useRef(onSlide);
+  slideRef.current = onSlide;
+  const local = (e: React.PointerEvent): [number, number] => {
+    const r = pad.current!.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
   };
-  useEffect(() => () => clearTimeout(st.current?.timer), []);
-  const update = (e: React.PointerEvent) => {
-    const s = st.current;
-    const r = base.current?.getBoundingClientRect();
-    if (!s || !r) return;
-    const reach = r.width * 0.32;
-    let x = (e.clientX - (r.left + r.width / 2)) / reach;
-    let y = (e.clientY - (r.top + r.height / 2)) / reach;
-    const len = Math.hypot(x, y);
-    if (len > 1) [x, y] = [x / len, y / len];
-    setKnob([x, y]);
-    s.mag = Math.min(1, len);
-    // 축마다 0.4 넘게 기울면 그 쪽 (대각선은 둘 다)
-    const dir: [number, number] = [
-      Math.abs(x) > 0.4 ? Math.sign(x) : 0,
-      Math.abs(y) > 0.4 ? Math.sign(y) : 0,
-    ];
-    if (dir[0] === s.dir[0] && dir[1] === s.dir[1]) return;
-    s.dir = dir;
-    clearTimeout(s.timer);
-    if (!dir[0] && !dir[1]) return;
-    stepRef.current(dir[0], dir[1]);
-    const again = () => {
-      const c = st.current;
-      if (!c || (!c.dir[0] && !c.dir[1])) return;
-      stepRef.current(c.dir[0], c.dir[1]);
-      c.timer = setTimeout(again, c.mag > 0.9 ? 70 : 130);
-    };
-    s.timer = setTimeout(again, 280);
+  const stop = () => {
+    st.current = null;
+    setDot(null);
   };
   return (
     <div
-      ref={base}
-      className="stick"
+      ref={pad}
+      className="pad"
       role="group"
       aria-label={name}
       onPointerDown={(e) => {
         e.preventDefault();
-        // 손가락이 판 밖으로 나가도 계속 받음 (만든 이벤트 등 잡을 수 없는 포인터면 그냥 둠)
+        // 손가락이 패드 밖으로 나가도 계속 받음 (만든 이벤트 등 잡을 수 없는 포인터면 그냥 둠)
         try {
-          base.current?.setPointerCapture(e.pointerId);
+          pad.current?.setPointerCapture(e.pointerId);
         } catch {
           /* 무시 */
         }
-        clearTimeout(st.current?.timer);
-        st.current = { id: e.pointerId, dir: [0, 0], mag: 0 };
-        update(e);
+        st.current = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          t: e.timeStamp,
+        };
+        setDot(local(e));
       }}
       onPointerMove={(e) => {
-        if (st.current?.id === e.pointerId) update(e);
+        const s = st.current;
+        if (!s || s.id !== e.pointerId) return;
+        const dx = e.clientX - s.x;
+        const dy = e.clientY - s.y;
+        // 빠르게 밀수록 더 멀리 (터치패드 가속): 천천히는 한 칸에 PAD_PX, 빠르면 최대 2.5배
+        const speed = Math.hypot(dx, dy) / Math.max(1, e.timeStamp - s.t);
+        const gain = 1 + Math.min(1.5, Math.max(0, speed - 0.25) * 1.2);
+        if (dx || dy)
+          slideRef.current((dx * gain) / PAD_PX, (dy * gain) / PAD_PX);
+        st.current = { ...s, x: e.clientX, y: e.clientY, t: e.timeStamp };
+        setDot(local(e));
       }}
       onPointerUp={(e) => st.current?.id === e.pointerId && stop()}
       onPointerCancel={(e) => st.current?.id === e.pointerId && stop()}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <i className="u" />
-      <i className="d" />
-      <i className="l" />
-      <i className="r" />
       <b
-        className="knob"
-        data-on={knob[0] !== 0 || knob[1] !== 0}
-        style={{
-          transform: `translate(${(knob[0] * 32).toFixed(1)}px, ${(knob[1] * 32).toFixed(1)}px)`,
-        }}
+        className="dot"
+        data-on={dot !== null}
+        style={
+          dot
+            ? {
+                transform: `translate(${dot[0].toFixed(1)}px, ${dot[1].toFixed(1)}px)`,
+              }
+            : undefined
+        }
       />
     </div>
   );
@@ -2222,76 +2270,54 @@ const BatPad = styled.div`
     background: ${C.panel};
     ${pixelBox(C.lineStrong, C.panelDeep)}
   }
-  /* 조이스틱: 둥근 판 + 네 방향 눈금 + 손잡이 */
-  .stick {
+  /* 터치패드: 둥근 네모 판 (노트북 터치패드처럼, 옅은 격자), 손가락 자리에 빛 */
+  .pad {
     position: relative;
     flex: none;
-    width: 132px;
+    width: 150px;
     height: 132px;
-    border-radius: 50%;
+    border-radius: 14px;
+    overflow: hidden;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
-    background: radial-gradient(circle, #16305a 0 52%, #0e2244 53% 100%);
+    background:
+      repeating-linear-gradient(
+        0deg,
+        transparent 0 21px,
+        rgba(140, 190, 240, 0.08) 21px 22px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        transparent 0 24px,
+        rgba(140, 190, 240, 0.08) 24px 25px
+      ),
+      linear-gradient(#16305a, #0e2244);
     box-shadow:
       0 0 0 2px ${C.lineStrong},
       0 0 0 4px ${C.panelDeep},
       inset 0 4px 0 rgba(0, 0, 0, 0.25);
-    > i {
+    .dot {
       position: absolute;
-      width: 0;
-      height: 0;
-      border: 6px solid transparent;
-      opacity: 0.7;
-    }
-    .u {
-      top: 7px;
-      left: calc(50% - 6px);
-      border-bottom-color: ${C.iceDeep};
-    }
-    .d {
-      bottom: 7px;
-      left: calc(50% - 6px);
-      border-top-color: ${C.iceDeep};
-    }
-    .l {
-      left: 7px;
-      top: calc(50% - 6px);
-      border-right-color: ${C.iceDeep};
-    }
-    .r {
-      right: 7px;
-      top: calc(50% - 6px);
-      border-left-color: ${C.iceDeep};
-    }
-    .knob {
-      position: absolute;
-      left: calc(50% - 28px);
-      top: calc(50% - 28px);
-      width: 56px;
-      height: 56px;
+      left: -24px;
+      top: -24px;
+      width: 48px;
+      height: 48px;
       border-radius: 50%;
       pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
       background: radial-gradient(
-        circle at 38% 34%,
-        #ffffff 0 18%,
-        ${C.ice} 19% 62%,
-        ${C.iceDeep} 63%
+        circle,
+        rgba(255, 226, 122, 0.9) 0 22%,
+        rgba(255, 226, 122, 0.35) 40%,
+        rgba(255, 226, 122, 0) 70%
       );
-      box-shadow:
-        0 0 0 2px #ffffff,
-        0 5px 0 0 #2b5a86;
-      transition: transform 0.08s;
     }
-    .knob[data-on='true'] {
+    .dot[data-on='true'] {
+      opacity: 1;
       transition: none;
-      background: radial-gradient(
-        circle at 38% 34%,
-        #ffffff 0 18%,
-        #ffe27a 19% 62%,
-        #d9a93a 63%
-      );
     }
   }
   .swing {

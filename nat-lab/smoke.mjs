@@ -922,7 +922,7 @@ try {
     await pc.close();
   }
 
-  // 8-2) 야구 휴대폰 타자: 투수가 던지기 전에도 배트 높이 단추가 됨, 스윙은 언제든 (공 없을 땐 연습 스윙, 수는 안 둠), 공에 대면 바로 스윙
+  // 8-2) 야구 휴대폰 타자: 투수가 던지기 전에도 터치패드로 배트를 옮길 수 있음, 스윙은 언제든 (공 없을 땐 연습 스윙, 수는 안 둠), 공에 대면 바로 스윙
   {
     const mc = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ko-KR' });
     const mp = await mc.newPage();
@@ -931,16 +931,17 @@ try {
     await mp.getByRole('radio', { name: '원정 (먼저 침)' }).click();
     await mp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
     await playBall(mp);
-    // 조이스틱: 아래로 살짝 기울였다 놓기 두 번 → 두 칸 아래 (기울인 채 두면 되풀이)
-    const stick = mp.getByRole('group', { name: '배트 자리 조이스틱' });
-    await stick.waitFor({ timeout: 8000 });
-    const sb = await stick.boundingBox();
+    // 터치패드: 천천히 아래로 두 칸만큼 (한 칸 16px, 천천히라 가속 없음) 끌기 → 두 칸 아래
+    const pad = mp.getByRole('group', { name: '배트 자리 터치패드' });
+    await pad.waitFor({ timeout: 8000 });
+    const sb = await pad.boundingBox();
     const [cx, cy] = [sb.x + sb.width / 2, sb.y + sb.height / 2];
-    for (let k = 0; k < 2; k++) {
-      await stick.dispatchEvent('pointerdown', { pointerId: 7, isPrimary: true, clientX: cx, clientY: cy + sb.height * 0.4 });
+    await pad.dispatchEvent('pointerdown', { pointerId: 7, isPrimary: true, clientX: cx, clientY: cy });
+    for (let k = 1; k <= 4; k++) {
       await mp.waitForTimeout(80);
-      await stick.dispatchEvent('pointerup', { pointerId: 7, isPrimary: true, clientX: cx, clientY: cy + sb.height * 0.4 });
+      await pad.dispatchEvent('pointermove', { pointerId: 7, isPrimary: true, clientX: cx, clientY: cy + k * 8 });
     }
+    await pad.dispatchEvent('pointerup', { pointerId: 7, isPrimary: true, clientX: cx, clientY: cy + 32 });
     const lowOn = 'true';
     const swingBtn = mp.getByRole('button', { name: '스윙', exact: true });
     // 공 오기 전 연습 스윙: 기록이 늘지 않음
@@ -956,7 +957,7 @@ try {
     await shot(mp, 'baseball-phone-bat');
     // 스윙 수 = 50100 + ((타격 손 × 3 + 노림) × 81 + 배트 칸) × 20 + 타이밍: 배트 줄 = 칸 ÷ 9 (한가운데 4에서 두 칸 아래 → 6)
     const row = n.length === 2 ? Math.floor((Math.floor((n[1] - 50100) / 20) % 81) / 9) : -1;
-    check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] >= 50100 && row === 6, `야구 휴대폰 타자: 던지기 전 조이스틱으로 배트 두 칸 아래 (줄 ${row}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
+    check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] >= 50100 && row === 6, `야구 휴대폰 타자: 던지기 전 터치패드로 배트 두 칸 아래 (줄 ${row}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
     await mc.close();
   }
 

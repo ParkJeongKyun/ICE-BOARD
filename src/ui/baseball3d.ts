@@ -100,6 +100,12 @@ export function zoneAt(sx: number, sy: number, clamp = false) {
   const k = (v: number) => Math.max(0, Math.min(G - 1, v));
   return k(r) * G + k(c);
 }
+/** 화면 점 → 칸 자리 (칸 단위 실수 [칸, 줄], 0~8로 자름): 배트를 칸 사이까지 부드럽게 옮길 때 */
+export function cellPosAt(sx: number, sy: number): [number, number] {
+  const p = onPlane(sx, sy, ZONE.z);
+  const k = (v: number) => Math.max(0, Math.min(G - 1, v));
+  return [k((p.x + OUTER.x) / CW - 0.5), k((OUTER.y1 - p.y) / CH - 0.5)];
+}
 
 /* ---------- 공의 날아옴 (물리) ---------- */
 /**
@@ -1061,10 +1067,49 @@ export const plateAxisX = () => project([0, 0.8, ZONE.z]).x;
 export const mirrorAim = (aim: number) =>
   Math.floor(aim / G) * G + (G - 1 - (aim % G));
 
-/** 배트: 자리 (9×9 칸: 높이·좌우), 휘두름 k (−1 기다림, 0~1 휘두름), 20단계 */
-export function batAt(aim: number, k: number) {
+/**
+ * 노림마다 스윙 궤도 (오른손 타자, 포수 뒤에서 본 모습: 투수 쪽이 z+)
+ * - 보통: 존을 수평으로 가로질러 가운데로
+ * - 당겨치기: 공을 앞 (투수 쪽)에서 맞힘. 배트 끝이 손보다 먼저 돌아 나와 3루 쪽을 향하고, 크게 감아 돎
+ * - 밀어치기: 공을 끝까지 붙여 깊은 곳에서 맞힘. 손이 앞서고 배트 끝은 뒤처져 (인사이드아웃) 1루 쪽을 향하고, 높게 뻗어 마무리
+ */
+const SWING_PATH: {
+  /** 맞히는 자리의 손 (기다리는 자리 → 이곳) */
+  hand: V;
+  /** 맞히는 순간의 배트 방향 */
+  hit: V;
+  /** 맞히는 때 (휘두름 0~1 중) */
+  at: number;
+  /** 마무리 배트 방향 */
+  finish: V;
+}[] = [
+  {
+    hand: [-0.4, 0.02, 0.06],
+    hit: [1, 0.02, 0.06],
+    at: 0.55,
+    finish: [0.1, 0.42, -0.9],
+  },
+  {
+    hand: [-0.44, 0.04, 0.26],
+    hit: [1, 0.02, 0.75],
+    at: 0.48,
+    finish: [-0.35, 0.32, -0.88],
+  },
+  {
+    hand: [-0.28, -0.01, -0.06],
+    hit: [1, 0.05, -0.6],
+    at: 0.64,
+    finish: [0.62, 0.7, -0.35],
+  },
+];
+
+/** 배트: 자리 (9×9 칸: 높이·좌우), 휘두름 k (−1 기다림, 0~1 휘두름), 노림 (0 보통 · 1 당겨치기 · 2 밀어치기), 20단계 */
+export function batAt(aim: number, k: number, intent = 0) {
   const step = k < 0 ? -1 : Math.round(Math.min(1, k) * 20);
   const kk = step < 0 ? -1 : step / 20;
+  // 기다리는 자세는 노림과 상관없이 같음 (그림도 하나만)
+  const it = step < 0 ? 0 : intent;
+  const path = SWING_PATH[it] ?? SWING_PATH[0];
   const y = cellY(Math.floor(aim / G));
   // 좌우: 배럴이 그 칸을 지나게 손·배트를 통째로 옮김
   const dx = cellX(aim % G) - SWEET_X;
@@ -1072,19 +1117,19 @@ export function batAt(aim: number, k: number) {
   const e = kk < 0 ? 0 : kk < 0.5 ? 2 * kk * kk : 1 - (-2 * kk + 2) ** 2 / 2;
   const hand: V = lerp(
     [-0.62 + dx, y + 0.34, 0.22],
-    [-0.4 + dx, y + 0.02, 0.06],
+    [path.hand[0] + dx, y + path.hand[1], path.hand[2]],
     e
   );
-  // 배트 방향: 기다림 (어깨 위로 비스듬히 세움) → 존을 가로지름 (수평, 1루 쪽) → 마무리 (앞으로 휘감음)
+  // 배트 방향: 기다림 (어깨 위로 비스듬히 세움) → 존을 가로지름 (노림마다 각도) → 마무리 (노림마다)
   const idle: V = norm([0.1, 0.82, 0.52]);
-  const hitDir: V = norm([1, 0.02, 0.06]);
-  const finish: V = norm([0.1, 0.42, -0.9]);
+  const hitDir: V = norm(path.hit);
+  const finish: V = norm(path.finish);
   const dir =
     kk < 0
       ? idle
-      : kk < 0.55
-        ? norm(lerp(idle, hitDir, kk / 0.55))
-        : norm(lerp(hitDir, finish, (kk - 0.55) / 0.45));
+      : kk < path.at
+        ? norm(lerp(idle, hitDir, kk / path.at))
+        : norm(lerp(hitDir, finish, (kk - path.at) / (1 - path.at)));
   const knob = add(hand, mul(dir, -0.06));
   const barrel = add(hand, mul(dir, 0.78));
   const mid = add(hand, mul(dir, 0.36));
@@ -1127,7 +1172,16 @@ export function batAt(aim: number, k: number) {
     { k: 's', c: hand, r: 0.05, m: 'batGlove' },
     { k: 's', c: add(hand, mul(dir, 0.08)), r: 0.05, m: 'batGlove' },
   ];
-  return render(prims, `bat${aim}:${step}`);
+  return render(prims, `bat${aim}:${step}:${it}`);
+}
+
+/** 배트를 칸 가운데에서 (fx, fy)칸만큼 옮긴 화면 거리: 칸마다 만든 그림을 이만큼 밀어 칸 사이도 부드럽게 그림 */
+export function batShift(aim: number, fx: number, fy: number) {
+  const c = aim % G;
+  const r = Math.floor(aim / G);
+  const a = project([cellX(c), cellY(r), ZONE.z]);
+  const b = project([cellX(c + fx), cellY(r + fy), ZONE.z]);
+  return { x: b.x - a.x, y: b.y - a.y };
 }
 
 /** 그림 일감을 조금씩 나눠서 (한 장면에 12ms까지) 돌림: 멈추기 함수를 돌려줌 */
@@ -1158,10 +1212,10 @@ export function warm(onDone?: () => void) {
   return runJobs(jobs, onDone);
 }
 
-/** 배트를 다른 칸으로 옮기면 그 칸의 휘두름을 미리 (스윙 순간 끊기지 않게) */
-export function warmBat(aim: number) {
+/** 배트를 다른 칸으로 옮기거나 노림을 바꾸면 그 칸·노림의 휘두름을 미리 (스윙 순간 끊기지 않게) */
+export function warmBat(aim: number, intent = 0) {
   const jobs: (() => void)[] = [() => batAt(aim, -1)];
-  for (let s = 0; s <= 20; s++) jobs.push(() => batAt(aim, s / 20));
+  for (let s = 0; s <= 20; s++) jobs.push(() => batAt(aim, s / 20, intent));
   return runJobs(jobs);
 }
 
