@@ -112,7 +112,16 @@ const flightMs = (pitch: number) => flightOf(pitch) * 1000;
 /** 와인드업 (ms): 두 손 머리 위 → 다리 들고 잠깐 멈춤 → 내딛으며 던짐. 타자가 때를 재기 쉽게 길고 또렷하게 */
 const WINDUP = 1700;
 /** 배트에 맞은 결과 (진동) */
-const HIT: Outcome[] = ['foul', 'out', 'single', 'double', 'triple', 'homer'];
+const HIT: Outcome[] = [
+  'foul',
+  'out',
+  'dp',
+  'sacfly',
+  'single',
+  'double',
+  'triple',
+  'homer',
+];
 /** 공수 교대 때 더 쉬는 시간 (ms) */
 const TURN_REST = 2500;
 /** 와인드업 시간 (0~1) → 동작 단계: 다리를 든 자세 (0.44)에서 잠깐 멈췄다가 빠르게 던짐 */
@@ -208,6 +217,10 @@ const OUT_TEXT = (o: Outcome): [string, boolean] => {
       return [L('아웃', 'Out'), false];
     case 'sac':
       return [L('희생번트', 'Sacrifice bunt'), false];
+    case 'dp':
+      return [L('병살!', 'Double play!'), true];
+    case 'sacfly':
+      return [L('희생플라이', 'Sacrifice fly'), false];
     case 'single':
       return [L('안타!', 'Single!'), false];
     case 'double':
@@ -222,6 +235,9 @@ const OUT_TEXT = (o: Outcome): [string, boolean] => {
       return [L('삼진!', 'Strikeout!'), true];
   }
 };
+
+/** 잡힌 타구 (공이 잡힌 곳에서 멈춤) */
+const CAUGHT: Outcome[] = ['out', 'sac', 'dp', 'sacfly'];
 
 /** 안타에 붙는 방향 말 (당겨친·밀어친): 타구 방향 (도, + 당기는 쪽) */
 const sprayText = (spray: number) =>
@@ -584,7 +600,7 @@ export default function BaseballBoard({
             last.ball,
             batHandOf(last.swing),
             targetOf(zoneOf(last.pitch)),
-            last.outcome === 'out' || last.outcome === 'sac'
+            CAUGHT.includes(last.outcome)
               ? last.ball.la >= 10
                 ? 'air'
                 : 'ground'

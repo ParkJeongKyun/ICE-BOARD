@@ -214,8 +214,8 @@ const text = (kind: GameId | 'tetris'): { title: string; items: Item[] } => {
             'Taken pitches: in the zone is a strike, outside a ball. 4 balls walk, 3 strikes out, fouls with 2 strikes do nothing.'
           ),
           L(
-            '안타 종류만큼 주자가 진루해요. 3아웃이면 공수 교대, 한 공격 10점이면 그 공격은 끝 (콜드).',
-            'Runners advance by the hit. 3 outs switch sides; 10 runs in a half ends it (mercy rule).'
+            '안타 종류만큼 주자가 진루해요. 2아웃 전 아웃 때: 1루 주자가 있으면 땅볼 아웃이 병살이 될 수 있고 (셀수록 잘 돼요, 다른 주자는 한 베이스씩), 3루 주자가 있으면 멀리 (70m 넘게) 뜬 공이 잡혀도 희생플라이로 들어와요. 직선타·팝플라이는 주자가 그대로예요. 3아웃이면 공수 교대, 한 공격 10점이면 그 공격은 끝 (콜드).',
+            'Runners advance by the hit. On an out with fewer than 2 outs: a ground out with a runner on first can become a double play (more likely the harder it is hit; other runners move up one base), and a fly ball caught beyond 70 m scores a runner from third (sacrifice fly). Line outs and pop outs leave runners where they are. 3 outs switch sides; 10 runs in a half ends it (mercy rule).'
           ),
           L(
             '1회 말에 홈이 앞서면 바로 끝 (끝내기). 같으면 3회까지 연장, 그래도 같으면 무승부.',

@@ -350,7 +350,9 @@ export const GAMES: Record<GameId, GameUi> = {
         b.outs === 0 &&
         b.balls === 0 &&
         b.strikes === 0 &&
-        (b.last.outcome === 'out' || b.last.outcome === 'strikeout');
+        (b.last.outcome === 'out' ||
+          b.last.outcome === 'dp' ||
+          b.last.outcome === 'strikeout');
       return 2200 + Math.random() * 2800 + (turn ? 2500 : 0);
     },
   },

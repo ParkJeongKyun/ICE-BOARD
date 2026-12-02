@@ -414,6 +414,93 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     }
   });
 
+  it('2아웃 전 아웃: 1루 주자가 있으면 땅볼 병살 (셀수록 잘 됨), 3루 주자가 있으면 멀리 뜬 공은 늘 희생플라이', () => {
+    const walks = (k: number) => {
+      let g = newBaseball();
+      for (let i = 0; i < k; i++)
+        for (let b = 0; b < 4; b++) g = pa(g, 0, 13, TAKE);
+      return g;
+    };
+    // 여러 공·스윙으로 결과 모으기: 배트가 공보다 한 줄 위면 땅볼, 한 줄 아래면 뜬공
+    const all = (g: Baseball, rowShift: number) => {
+      const out: Baseball[] = [];
+      for (const zone of [30, 31, 32, 39, 40, 41, 48, 49, 50])
+        for (let t = 4; t <= 14; t++)
+          for (const kind of [PULL, PUSH])
+            out.push(pa(g, 0, zone, swingMove(zone + rowShift * 9, t, kind)));
+      return out;
+    };
+
+    // 1루 주자, 0아웃: 땅볼 아웃 중 일부가 병살 (아웃 둘, 1루가 빔)
+    const first = walks(1);
+    const grounders = all(first, -1);
+    const dps = grounders.filter((t) => t.last!.outcome === 'dp');
+    const groundOuts = grounders.filter((t) => t.last!.outcome === 'out');
+    expect(dps.length).toBeGreaterThan(0);
+    expect(groundOuts.length).toBeGreaterThan(0);
+    for (const t of dps) {
+      expect(t.last!.ball!.la).toBeLessThan(10);
+      expect(t.outs).toBe(2);
+      expect(t.bases).toEqual([false, false, false]);
+      expect(t.last!.scored).toBe(0);
+    }
+    // 병살은 센 땅볼일수록 많음
+    const rate = (lo: number, hi: number) => {
+      const xs = grounders.filter(
+        (t) =>
+          ['out', 'dp'].includes(t.last!.outcome) &&
+          t.last!.ball!.la < 10 &&
+          t.last!.ball!.ev >= lo &&
+          t.last!.ball!.ev < hi
+      );
+      return xs.filter((t) => t.last!.outcome === 'dp').length / xs.length;
+    };
+    expect(rate(135, 999)).toBeGreaterThan(rate(0, 110));
+
+    // 만루 0아웃 병살: 3루 주자 득점, 2루 주자는 3루로
+    const loaded = walks(3);
+    const dpLoaded = all(loaded, -1).find((t) => t.last!.outcome === 'dp')!;
+    expect(dpLoaded.outs).toBe(2);
+    expect(dpLoaded.bases).toEqual([false, false, true]);
+    expect(dpLoaded.last!.scored).toBe(1);
+    // 만루 1아웃 병살: 세 번째 아웃이라 점수 없이 공수 교대
+    let oneOut = loaded;
+    for (let k = 0; k < 3; k++) oneOut = pa(oneOut, 0, 40, TAKE);
+    expect([oneOut.outs, oneOut.bases]).toEqual([1, [true, true, true]]);
+    const dpEnd = all(oneOut, -1).find((t) => t.last!.outcome === 'dp')!;
+    expect(dpEnd.last!.scored).toBe(0);
+    expect(dpEnd.runs).toEqual(oneOut.runs);
+    expect([dpEnd.half, dpEnd.outs]).toEqual([1, 0]);
+
+    // 만루 0아웃 뜬공: 70m 넘게 날아가 잡히면 늘 희생플라이, 짧으면 그냥 아웃
+    const flies = all(loaded, 1).filter((t) =>
+      ['out', 'sacfly'].includes(t.last!.outcome)
+    );
+    const sf = flies.filter((t) => t.last!.outcome === 'sacfly');
+    expect(sf.length).toBeGreaterThan(0);
+    for (const t of flies) {
+      const b = t.last!.ball!;
+      const deep = b.la >= 25 && b.la < 50 && b.dist >= 70;
+      expect(t.last!.outcome).toBe(deep ? 'sacfly' : 'out');
+    }
+    for (const t of sf) {
+      expect(t.outs).toBe(1);
+      expect(t.bases).toEqual([true, true, false]);
+      expect(t.last!.scored).toBe(1);
+    }
+
+    // 2아웃이면 병살·희생플라이 없음
+    let two = loaded;
+    for (let k = 0; k < 6; k++) two = pa(two, 0, 40, TAKE);
+    expect(two.outs).toBe(2);
+    for (const t of [...all(two, -1), ...all(two, 1)])
+      expect(['dp', 'sacfly']).not.toContain(t.last!.outcome);
+
+    // 기록으로 같은 판
+    expect(replay(dpLoaded.moves)).toEqual(dpLoaded);
+    expect(replay(sf[0].moves)).toEqual(sf[0]);
+  });
+
   it('구속: 구종마다 범위가 다르고 (직구가 가장 빠름), 투구 타이밍이 잘 맞을수록 빠름, 수에 담겨 같은 판', async () => {
     const { pitchKmh, speedFor, speedOf, typeOf } =
       await import('../src/games/baseball');

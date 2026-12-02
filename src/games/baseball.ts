@@ -1,5 +1,5 @@
 /*
- * 투수 대 타자 야구 (1회 초·말, 화면과 상관없는 순수 로직): 수비·주루 없이 공 하나하나의 승부만
+ * 투수 대 타자 야구 (1회 초·말, 화면과 상관없는 순수 로직): 야수·주루 플레이 없이 공 하나하나의 승부만 (병살·희생플라이·희생번트는 규칙으로)
  * - 쪽: 0 홈 (초에 먼저 던지고 말에 침), 1 원정 (초에 먼저 침). 3아웃이면 공수 교대
  * - 수는 숫자 하나, 투수와 타자가 번갈아:
  *   투구 = PITCH + (((투구 폼 × 2 + 투구 손) × 5 + 구속) × 13 + 구종) × 96 + 코스
@@ -22,6 +22,8 @@
  *   (몸쪽·바깥쪽, 당기는 쪽은 우타 기준: 좌타는 좌우가 거울처럼 반대)
  *   타구의 흔들림 (속도·각도·방향 조금씩)과 애매한 타구의 안타 여부는 판 기록에서 만든 수 (해시)로 정함 (두 쪽이 늘 같은 결과)
  * - 4볼 볼넷 (밀어내기), 3스트라이크 삼진, 2스트라이크 뒤 파울은 그대로 (번트 파울은 삼진), 주자는 안타 종류만큼 진루
+ * - 2아웃 전 아웃: 1루 주자가 있을 때 땅볼 아웃은 병살이 될 수 있음 (셀수록 잘 됨, 다른 주자는 한 베이스씩),
+ *   3루 주자가 있을 때 70m 넘게 뜬 공이 잡히면 희생플라이 (3루 주자만 들어옴). 직선타·팝플라이는 주자가 그대로
  * - 말에 홈이 앞서면 바로 끝 (끝내기), 1회가 끝나 같으면 연장 (3회까지), 그래도 같으면 무승부, 한 공격 10점이면 그 공격 끝
  * - 판 전체 1200수가 넘으면 (끝없는 파울) 점수로 끝
  * - 피치 클락: 투수가 2분 안에 안 던지면 투수 쪽 화면이 CLOCK 수를 둠 → 볼 하나 (4볼이면 볼넷), 투구 수에는 안 셈
@@ -36,7 +38,7 @@ export const TAKE = 0;
 export const SWING = 50100;
 /** 구속 단계 (0 느림 ~ 4 빠름) */
 export const SPEEDS = 5;
-/** 구종마다 가운데 구속 (km/h): 직구 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 아리랑볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브 */
+/** 구종마다 가운데 구속 (km/h): 포심 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 아리랑볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브 */
 const BASE_KMH = [
   148, 118, 134, 130, 142, 130, 82, 132, 145, 110, 140, 124, 124,
 ];
@@ -208,7 +210,11 @@ export type Outcome =
   | 'walk'
   | 'strikeout'
   /** 희생번트: 타자는 아웃, 주자는 한 베이스씩 */
-  | 'sac';
+  | 'sac'
+  /** 병살: 타자와 1루 주자가 아웃, 다른 주자는 한 베이스씩 */
+  | 'dp'
+  /** 희생플라이: 타자는 아웃, 3루 주자가 들어옴 */
+  | 'sacfly';
 
 export type Baseball = {
   /** 회 (0부터), 초 0 · 말 1 */
@@ -493,7 +499,20 @@ export function judgePitch(
     if (runners) return { outcome: rr(4) < 0.1 ? 'single' : 'sac', ball: b };
     return { outcome: rr(4) < 0.22 ? 'single' : 'out', ball: b };
   }
-  return { outcome: landing(b, rr), ball: b };
+  const outcome = landing(b, rr);
+  if (outcome === 'out' && g.outs < 2) {
+    // 병살: 1루 주자가 있을 때 땅볼 아웃, 셀수록 내야수가 빨리 잡아 잘 됨
+    if (
+      b.la < 10 &&
+      g.bases[0] &&
+      rr(6) < (b.ev >= 135 ? 0.7 : b.ev >= 110 ? 0.5 : 0.3)
+    )
+      return { outcome: 'dp', ball: b };
+    // 희생플라이: 3루 주자가 있을 때 멀리 (70m 넘게) 뜬 공이 잡히면 늘 들어옴 (직선타·팝플라이는 못 들어옴)
+    if (b.la >= 25 && b.la < 50 && g.bases[2] && b.dist >= 70)
+      return { outcome: 'sacfly', ball: b };
+  }
+  return { outcome, ball: b };
 }
 
 /** 결과만 (규칙 약속·테스트용, 주자 없는 0아웃 기준) */
@@ -520,6 +539,13 @@ function advance(bases: Baseball['bases'], k: number) {
 function sacrifice(bases: Baseball['bases']) {
   const [a, b, c] = bases;
   const next: Baseball['bases'] = [false, a, b];
+  return { bases: next, scored: c ? 1 : 0 };
+}
+
+/** 병살: 1루 주자는 아웃, 2루·3루 주자는 한 베이스씩 (3루 주자 점수는 세 번째 아웃이 아닐 때만: settle에서) */
+function doublePlay(bases: Baseball['bases']) {
+  const [, b, c] = bases;
+  const next: Baseball['bases'] = [false, false, b];
   return { bases: next, scored: c ? 1 : 0 };
 }
 
@@ -595,6 +621,20 @@ function settle(
       // 희생번트: 타자는 아웃, 주자는 한 베이스씩 (3루 주자는 들어옴)
       outs++;
       ({ bases, scored } = sacrifice(bases));
+      next = true;
+      break;
+    case 'dp':
+      // 병살: 아웃 둘, 세 번째 아웃이 되면 그 사이 들어온 점수는 없음 (실제 규칙: 포스 아웃으로 끝난 회)
+      outs += 2;
+      ({ bases, scored } = doublePlay(bases));
+      if (outs >= 3) scored = 0;
+      next = true;
+      break;
+    case 'sacfly':
+      // 희생플라이: 타자는 아웃, 3루 주자만 들어옴 (1·2루 주자는 그대로)
+      outs++;
+      scored = 1;
+      bases = [bases[0], bases[1], false];
       next = true;
       break;
     default: {
