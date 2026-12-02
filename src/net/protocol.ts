@@ -5,7 +5,8 @@
  */
 import { isGameId, type GameId } from '../games/rules';
 
-export const PROTOCOL = 8;
+/** 9: 야구 타격 규칙이 바뀜 (당겨치기·밀어치기·번트, 타구 속도·발사각) */
+export const PROTOCOL = 9;
 /** 감정 표현 가짓수 (그림은 화면 쪽 ui/match/Emotes.tsx) */
 export const EMOTE_COUNT = 8;
 

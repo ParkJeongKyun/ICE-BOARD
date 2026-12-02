@@ -10,6 +10,7 @@ import type { Level } from '../games/omokAi';
 import {
   RULES,
   isGameId,
+  ruleVer,
   type AnyGame,
   type GameId,
   type Side,
@@ -135,10 +136,13 @@ export function loadAi(): AiSave | null {
     level?: unknown;
     me?: unknown;
     moves?: unknown;
+    rv?: unknown;
   } | null;
   if (
     !v ||
     !isGameId(v.kind) ||
+    // 옛 규칙으로 하던 판은 버림 (규칙 버전을 적지 않은 판은 0)
+    (v.rv ?? 0) !== ruleVer(v.kind) ||
     !isLevel(v.level) ||
     (v.me !== 0 && v.me !== 1)
   )
@@ -149,7 +153,13 @@ export function loadAi(): AiSave | null {
 export const saveAi = (v: AiSave | null) =>
   write(
     KEY.ai,
-    v && { kind: v.kind, level: v.level, me: v.me, moves: v.game.moves }
+    v && {
+      kind: v.kind,
+      level: v.level,
+      me: v.me,
+      moves: v.game.moves,
+      rv: ruleVer(v.kind),
+    }
   );
 
 /** 온라인: 마지막 대국 (다시 연결해 이어 두기) */

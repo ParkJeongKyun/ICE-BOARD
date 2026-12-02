@@ -4,15 +4,19 @@
  *   → 막대를 가운데에서 멈출수록 빠르고 정확하게, 어긋날수록 느리고 빗나감 (구속·빗나감은 던진 쪽이 정해 수에 담음)
  *   구종은 판을 시작할 때 고른 셋 (화면 왼쪽 위 칩, 휴대폰은 판 아래), 키보드: 1·2·3 구종 · 방향키·WASD 코스 · Space/Enter 던지기·멈추기
  *   2분 피치 클락 (넘기면 볼 하나)
- * - 타자 쪽: 배트 자리를 9×9 어디로든 (투수가 고르는 동안에도), 공이 존에 닿는 순간 스윙, 노림 (Q 당겨치기 · E 밀어치기)
- *   키보드: 방향키·WASD 배트 · Space 스윙 / 마우스: 올린 자리로 배트, 누르면 스윙
- *   손가락: 판을 누르면 그 자리로 배트, 끄는 대로 따라옴 / 공이 날아오는 중에 누르면 그 자리로 바로 스윙 (마우스 클릭처럼)
- *     배트를 잡은 채 다른 손가락으로 누르면 지금 자리로 스윙, 아래 터치패드 (끄는 만큼 배트가 미끄러지듯)·스윙 단추도
+ * - 타자 쪽: 배트 자리를 9×9 어디로든 (투수가 고르는 동안에도), 공이 존에 닿는 순간 보내고 싶은 쪽으로 스윙
+ *   당겨치기·밀어치기는 휘두르는 순간 고름: 화면 왼쪽 (3루 쪽)·오른쪽 (1루 쪽)으로 (우타는 왼쪽이 당겨치기, 좌타는 반대)
+ *   번트는 공이 오기 전에 자세를 잡음 (B·[번트 자세], 타석이 끝나면 풀림)
+ *   키보드: 방향키·WASD 배트 · Z 왼쪽 · X 오른쪽 · Space 당겨치기 · B 번트 자세 / 마우스: 올린 자리로 배트, 왼쪽·오른쪽 클릭
+ *   손가락: 판을 누르면 그 자리로 배트, 끄는 대로 따라옴 / 공이 날아오는 중에 판을 누르면 그 자리로 당겨치기
+ *     배트를 잡은 채 다른 손가락으로 누르면 지금 자리로, 아래 터치패드 (끄는 만큼 배트가 미끄러지듯)·[◀ 당겨치기|밀어치기 ▶] 단추
  *   배트는 칸 사이까지 손가락·마우스를 그대로 따라 그리고, 판정은 가장 가까운 칸 / 안 치면 공이 지나간 뒤 저절로 지켜봄
- *   노림마다 스윙이 다름: 당겨치기는 앞에서 감아 돌고, 밀어치기는 끝까지 붙여 밀어냄
+ *   방식마다 스윙이 다름: 당겨치기는 앞에서 감아 돌고, 밀어치기는 끝까지 붙여 밀어내고, 번트는 배트를 눕혀 댐
+ * - 맞은 공은 엔진이 정한 타구 (속도·발사각·방향·비거리)대로 날아가고 (baseball3d battedPath), 오른쪽 아래 작은 구장에 위에서 본 길,
+ *   구속 표시 아래 타구 속도·발사각·비거리, 맞는 순간 타구 속도만큼 진동·타격음 (sfx)·세면 화면이 살짝 흔들림
  *   공이 없을 때 휘두르면 연습 스윙 (수는 안 둠)
  * - 구종·투구 폼마다 다른 궤적 (공 그림자·잔상, baseball3d.ts), 홈에 닿으면 구속 표시
- * - 상대·컴퓨터가 친 승부는 다시 보여 줌 (투구 → 스윙 → 결과), 결과는 큰 글 (당겨친·밀어친)과 그 방향으로 날아가는 공
+ * - 상대·컴퓨터가 친 승부는 다시 보여 줌 (투구 → 스윙 → 결과), 결과는 큰 글 (당겨친 안타·땅볼 아웃·희생번트 등)
  * 위에 점수판 (회·초말, 원정 : 홈, 볼·스트라이크·아웃, 주자), 피치 클락·직전 공·투구 수
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -21,16 +25,22 @@ import {
   CLOCK,
   CLOCK_MS,
   GRID,
-  INTENT_NAMES,
+  KIND_NAMES,
   MIDDLE,
   PITCH_NAMES,
+  BASE_PITCH,
+  validPitches,
   TAKE,
   TIMES,
   STEP_MS,
   aimOf,
   batHandOf,
   batter,
-  intentOf,
+  BUNT,
+  PULL,
+  PUSH,
+  fenceAt,
+  kindOf,
   isPitch,
   isSwing,
   newBaseball,
@@ -50,7 +60,6 @@ import {
   pitcher,
   playerInfo,
   seenBySide,
-  sprayOf,
   swingMove,
   throwHandOf,
   timeOf,
@@ -58,6 +67,7 @@ import {
   typeOf,
   zoneOf,
   type Baseball,
+  type Batted,
   type Outcome,
   type Side,
 } from '../games/baseball';
@@ -68,8 +78,10 @@ import {
   RELEASE_PHASE,
   W,
   ZONE,
+  PATH_DT,
   batAt,
   batShift,
+  battedPath,
   cellPosAt,
   cellX,
   cellY,
@@ -91,6 +103,7 @@ import {
 import { BoardWrap, useFitScale } from './boardKit';
 import { L } from './i18n';
 import { buzz } from './pixel';
+import { hitSound } from './sfx';
 import { setHold } from './match/hold';
 import { Button, C, PHONE, backdrop, dialogCard, pixelBox } from './theme';
 
@@ -112,7 +125,7 @@ function windupPhase(t: number) {
 const SWING_PRE = 90;
 const SWING_LEN = 260;
 const TYPE_EN = [
-  'Fastball',
+  'Four-seam',
   'Curve',
   'Slider',
   'Changeup',
@@ -129,7 +142,14 @@ const TYPE_EN = [
 /** 구종마다 실밥 회전 (0 역회전 · 1 앞회전 · 2 옆회전)과 한 바퀴 빠르기 (아리랑볼은 느릿, 포크볼·스플리터는 거의 안 돎, 너클볼은 멈춘 듯) */
 const SPIN = [0, 1, 2, 0, 2, 2, 1, 0, 0, 0, 0, 2, 1];
 const SPIN_MS = [22, 30, 26, 30, 23, 24, 70, 140, 24, 900, 90, 28, 26];
-const INTENT_EN = ['Normal', 'Pull', 'Opposite field'];
+const KIND_EN = ['Pull', 'Opposite field', 'Bunt'];
+/**
+ * 보내고 싶은 쪽 (화면 왼쪽 'L' = 3루 쪽 · 오른쪽 'R' = 1루 쪽) → 타격 방식: 마우스 왼쪽·오른쪽 클릭, Z·X 키, 휴대폰 단추
+ * 우타는 왼쪽이 당겨치기, 좌타는 오른쪽이 당겨치기
+ */
+const kindToward = (side: 'L' | 'R', bats: number) =>
+  (side === 'L') === (bats === 0) ? PULL : PUSH;
+const kindName = (kind: number) => L(KIND_NAMES[kind], KIND_EN[kind]);
 
 /** 칸 ↔ 9×9 자리 (방향키로 옮기기): [칸, 줄] */
 const gridOf = (zone: number): [number, number] => [
@@ -152,12 +172,12 @@ const meterAt = (t0: number, now: number) => {
   return p < 0.5 ? p * 2 : 2 - p * 2;
 };
 
-/** 보이는 스윙: 때·칸·손·노림, 칸 가운데에서 벗어난 만큼 (칸 단위, 그리기만) */
+/** 보이는 스윙: 때·칸·손·방식 (0 당겨치기 · 1 밀어치기 · 2 번트), 칸 가운데에서 벗어난 만큼 (칸 단위, 그리기만) */
 type SwingShot = {
   at: number;
   aim: number;
   hand: number;
-  intent: number;
+  kind: number;
   off: [number, number];
 };
 const NO_OFF: [number, number] = [0, 0];
@@ -170,8 +190,8 @@ type Anim = {
   /** 스윙한 때와 배트 자리 (없으면 지켜봄) */
   swing?: SwingShot;
   outcome?: Outcome;
-  /** 타구 방향 (−1 밀어침 ~ +1 당겨침, 넘으면 파울) */
-  spray?: number;
+  /** 맞은 공이 날아가는 길 (PATH_DT마다 3D 자리, 맞은 순간부터) */
+  path?: [number, number, number][];
 };
 
 const OUT_TEXT = (o: Outcome): [string, boolean] => {
@@ -186,6 +206,8 @@ const OUT_TEXT = (o: Outcome): [string, boolean] => {
       return [L('파울', 'Foul'), false];
     case 'out':
       return [L('아웃', 'Out'), false];
+    case 'sac':
+      return [L('희생번트', 'Sacrifice bunt'), false];
     case 'single':
       return [L('안타!', 'Single!'), false];
     case 'double':
@@ -201,40 +223,39 @@ const OUT_TEXT = (o: Outcome): [string, boolean] => {
   }
 };
 
-/** 쳐 낸 공의 처음 속도 (m/s, 3D): 홈런은 높고 멀리, 파울은 옆으로, 아웃은 높이 뜬 공 */
-function hitVelocity(
-  o: Outcome,
-  spray = 0,
-  hand = 0
-): [number, number, number] | null {
-  // 오른손 타자: 당겨치면 왼쪽 (3루·좌익수 쪽, x−), 밀어치면 오른쪽 (1루·우익수 쪽, x+), 왼손 타자는 거꾸로
-  const pull = hand === 1 ? 1 : -1;
-  const side = (fwd: number) =>
-    pull * Math.max(-1, Math.min(1, spray)) * fwd * 0.55;
-  switch (o) {
-    case 'homer':
-      return [side(36), 17, 36];
-    case 'triple':
-      return [side(30), 9, 30];
-    case 'double':
-      return [side(27), 8, 27];
-    case 'single':
-      return [side(22), 4, 22];
-    case 'foul':
-      return [(spray >= 0 ? 22 : -22) * pull, 9, 6];
-    case 'out':
-      return [side(12), 21, 12];
-    default:
-      return null;
-  }
-}
-/** 안타에 붙는 방향 말 (당겨친·밀어친) */
+/** 안타에 붙는 방향 말 (당겨친·밀어친): 타구 방향 (도, + 당기는 쪽) */
 const sprayText = (spray: number) =>
-  spray > 0.33
+  spray > 15
     ? L('당겨친 ', 'Pulled ')
-    : spray < -0.33
+    : spray < -15
       ? L('밀어친 ', 'Opposite-field ')
       : '';
+/**
+ * 결과 글: 아웃은 타구 모양 (땅볼·직선타·뜬공·팝플라이), 안타는 방향, 번트는 번트 안타
+ * 그 뒤에 타구 속도·발사각 (중계 화면처럼)
+ */
+function resultText(o: Outcome, ball: Batted | null, kind: number) {
+  const [base, big] = OUT_TEXT(o);
+  let text = base;
+  if (ball && o === 'out')
+    text =
+      kind === BUNT
+        ? ball.la > 30
+          ? L('번트 뜬공 아웃', 'Bunt pop out')
+          : L('번트 아웃', 'Bunt out')
+        : ball.la >= 50
+          ? L('팝플라이 아웃', 'Pop out')
+          : ball.la >= 25
+            ? L('뜬공 아웃', 'Fly out')
+            : ball.la >= 10
+              ? L('직선타 아웃', 'Line out')
+              : L('땅볼 아웃', 'Ground out');
+  else if (ball && o === 'single' && kind === BUNT)
+    text = L('번트 안타!', 'Bunt single!');
+  else if (ball && ['single', 'double', 'triple', 'homer'].includes(o))
+    text = sprayText(ball.spray) + base;
+  return { text, big };
+}
 
 /** 내 선수: 투구 손·타격 손 (0 오른손 · 1 왼손), 투구 폼 (0 오버핸드 · 1 스리쿼터 · 2 사이드암 · 3 언더핸드), 이 판에 쓸 구종 3개 (구종 무리 차례: 1·2·3 키 순서) */
 type Player = { throws: number; slot: number; bats: number; pitches: number[] };
@@ -306,9 +327,11 @@ function playerOf(g: Baseball, me: Side): Player {
     s = play(s, m) ?? s;
   }
   if (used.length) {
-    for (const t of [...lastPlayer.pitches, 0, 1, 2, 3, 4])
-      if (used.length < 3 && !used.includes(t)) used.push(t);
-    p.pitches = byFamily(used.slice(0, 3));
+    // 포심은 늘 가짐 (던진 구종 중 나머지 둘, 모자라면 지난번 고른 것으로)
+    const ts = [BASE_PITCH, ...used.filter((t) => t !== BASE_PITCH)];
+    for (const t of [...lastPlayer.pitches, 1, 2, 3, 4])
+      if (ts.length < 3 && !ts.includes(t)) ts.push(t);
+    p.pitches = byFamily(ts.slice(0, 3));
   }
   return p;
 }
@@ -401,16 +424,19 @@ export default function BaseballBoard({
   };
   /** 칸 가운데로 (키보드) */
   const placeCell = (z: number) => placeBat(...gridOf(z));
-  /** 타자의 노림: 0 보통 · 1 당겨치기 · 2 밀어치기 */
-  const [intent, setIntent] = useState(0);
+  /** 번트 자세 (공이 오기 전에 잡음: 켜 두면 휘두르지 않고 배트를 대고, 타석이 끝나면 풀림) */
+  const [bunt, setBunt] = useState(false);
+  // 타석이 바뀌면 (볼·스트라이크가 처음으로) 번트 자세는 풀림
+  const atBat = `${game.inning}:${game.half}:${game.outs}:${game.bases.join()}:${game.runs.join()}`;
+  useEffect(() => setBunt(false), [atBat]);
   /** 투구 타이밍 막대가 움직이기 시작한 때 (null: 아직 안 누름) */
   const [meter, setMeter] = useState<number | null>(null);
   // 차례가 바뀌거나 (피치 클락 위반·무르기로 같은 투수 차례가 다시 와도) 막대는 처음부터
   useEffect(() => setMeter(null), [pitching, len]);
   // 배트를 옮기면 그 칸의 휘두름을 미리 그려 둠
   useEffect(
-    () => (readyBat ? warmBat(aim, intent) : undefined),
-    [aim, intent, readyBat]
+    () => (readyBat ? warmBat(aim, bunt) : undefined),
+    [aim, bunt, readyBat]
   );
   const [touch] = useState(isTouch);
   /** 지금 보이는 승부 (그리기 고리가 읽음) */
@@ -419,6 +445,7 @@ export default function BaseballBoard({
     pickZone: -1,
     aim: MIDDLE,
     bat: false,
+    bunt: false,
     batHand: 0,
     oppBat: null as number | null,
     pitcherHand: 0,
@@ -430,6 +457,7 @@ export default function BaseballBoard({
     pickZone: pitching ? zone : -1,
     aim,
     bat: readyBat,
+    bunt,
     batHand: prefs.bats,
     // 상대가 치는 중이면 상대 손 (모르면 그리지 않음): 공을 던지기 전부터 타석 쪽이 보이게
     oppBat:
@@ -474,12 +502,20 @@ export default function BaseballBoard({
   );
   /** 결과 큰 글 예약 (다음 공을 던져도 지우지 않음: 무르기·나갈 때만) */
   const sayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  /** 방금 공의 구속 (판 오른쪽 위에 잠깐) */
+  /** 방금 공의 구속과 맞았으면 타구 속도·발사각·비거리 (판 오른쪽 위에 잠깐, 중계 화면처럼) */
   const [speedTag, setSpeedTag] = useState<{
     kmh: number;
     type: number;
     at: number;
+    hit: Batted | null;
   } | null>(null);
+  /** 배트에 맞는 순간의 손맛 (진동·타격음·화면 흔들림): 결과 글보다 먼저, 맞는 그때 */
+  const feelTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
+  useEffect(() => () => clearTimeout(feelTimer.current), []);
+  /** 화면 흔들림: 끝나는 때·세기 (px), 그리기 고리가 캔버스를 살짝 흔듦 */
+  const shake = useRef({ until: 0, amp: 0 });
   useEffect(() => {
     if (!speedTag) return;
     const t = setTimeout(() => setSpeedTag(null), 3200);
@@ -541,7 +577,21 @@ export default function BaseballBoard({
       release,
       live: false,
       outcome: last.outcome,
-      spray: last.swing === TAKE ? 0 : sprayOf(last.pitch, last.swing),
+      // 맞은 공이 날아갈 길 (엔진이 정한 타구 그대로)
+      // 아웃이면 잡힌 곳에서 멈춤 (뜬공·직선타는 떨어지기 직전, 땅볼은 내야 끝), 굴러가는 공은 펜스에서
+      path: last.ball
+        ? battedPath(
+            last.ball,
+            batHandOf(last.swing),
+            targetOf(zoneOf(last.pitch)),
+            last.outcome === 'out' || last.outcome === 'sac'
+              ? last.ball.la >= 10
+                ? 'air'
+                : 'ground'
+              : null,
+            fenceAt
+          )
+        : undefined,
       swing:
         last.swing === TAKE
           ? undefined
@@ -549,7 +599,7 @@ export default function BaseballBoard({
               at: release + flight + offsetMs(timeOf(last.swing)),
               aim: aimOf(last.swing),
               hand: batHandOf(last.swing),
-              intent: intentOf(last.swing),
+              kind: kindOf(last.swing),
               // 내가 친 것이면 휘두른 그 자리 그대로 (칸 가운데로 튀지 않게)
               off: a?.swing && a.pitch === last.pitch ? a.swing.off : NO_OFF,
             },
@@ -571,20 +621,49 @@ export default function BaseballBoard({
         },
         Math.max(0, settled - now)
       );
-    const [base, big] = OUT_TEXT(last.outcome);
-    // 안타는 방향도 (당겨친·밀어친)
-    const text = ['single', 'double', 'triple', 'homer'].includes(last.outcome)
-      ? sprayText(sprayOf(last.pitch, last.swing)) + base
-      : base;
+    // 결과 글: 아웃은 타구 모양, 안타는 방향 (당겨친·밀어친)
+    const { text, big } = resultText(
+      last.outcome,
+      last.ball,
+      last.swing === TAKE ? PULL : kindOf(last.swing)
+    );
     clearTimeout(sayTimer.current);
+    clearTimeout(feelTimer.current);
+    // 배트에 맞은 순간: 타구 속도만큼 진동·타격음, 세게 맞으면 화면이 살짝 흔들림 (헛스윙·지켜봄은 조용히)
+    const ball = last.ball;
+    const contactAt = anim.current.swing?.at ?? release + flight;
+    if (ball)
+      feelTimer.current = setTimeout(
+        () => {
+          const homer = last.outcome === 'homer';
+          if (last.swing !== TAKE && kindOf(last.swing) === BUNT) {
+            buzz(8);
+            hitSound(0.1, true);
+            return;
+          }
+          buzz(
+            homer
+              ? [35, 40, 70]
+              : ball.ev >= 145
+                ? 30
+                : ball.ev >= 110
+                  ? 18
+                  : 10
+          );
+          hitSound(homer ? 1 : Math.max(0, Math.min(1, (ball.ev - 90) / 80)));
+          if (homer || ball.ev >= 145)
+            shake.current = {
+              until: performance.now() + (homer ? 220 : 150),
+              amp: homer ? 3 : 2,
+            };
+        },
+        Math.max(0, contactAt - now)
+      );
     holding.current = true;
     sayTimer.current = setTimeout(
       () => {
         holding.current = false;
         setShown(latest.current);
-        // 배트에 맞은 순간만 진동 (홈런은 길게): 던질 때·헛스윙·지켜봄은 조용히
-        if (HIT.includes(last.outcome))
-          buzz(last.outcome === 'homer' ? 45 : 22);
         say(
           last.scored > 0
             ? `${text} ${L(`+${last.scored}점`, `+${last.scored}`)}`
@@ -596,6 +675,11 @@ export default function BaseballBoard({
           kmh: pitchKmh(last.pitch),
           type: typeOf(last.pitch),
           at: performance.now(),
+          // 번트·파울은 타구 정보 없이
+          hit:
+            ball && last.outcome !== 'foul' && kindOf(last.swing) !== BUNT
+              ? ball
+              : null,
         });
       },
       Math.max(0, release + flight + 120 - now)
@@ -687,6 +771,12 @@ export default function BaseballBoard({
     let raf = 0;
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
+      // 세게 맞은 순간 캔버스를 살짝 흔듦 (끝나면 제자리)
+      const sh = shake.current;
+      if (now < sh.until) {
+        const d = () => Math.round((Math.random() * 2 - 1) * sh.amp);
+        cv.style.transform = `translate(${d()}px, ${d()}px)`;
+      } else if (cv.style.transform) cv.style.transform = '';
       // 타이밍 게임이라 프레임을 거르지 않음 (화면 주사율 그대로)
       g.drawImage(bg, 0, 0);
       const a = anim.current;
@@ -735,13 +825,14 @@ export default function BaseballBoard({
         [number, number],
       ] =
         sw && k >= 0 && k <= 1.8
-          ? [sw.aim, Math.min(1, k), sw.hand, sw.intent, sw.off]
+          ? [sw.aim, Math.min(1, k), sw.hand, sw.kind, sw.off]
           : bat
             ? [
                 aim,
                 -1,
                 view.current.batHand,
-                0,
+                // 기다리는 자세: 번트 자세면 배트를 눕혀 댐
+                view.current.bunt ? BUNT : PULL,
                 [
                   pos.current[0] - (aim % GRID),
                   pos.current[1] - Math.floor(aim / GRID),
@@ -785,9 +876,13 @@ export default function BaseballBoard({
       now - (a.release + flightMs(a.pitch)) <= 9 * STEP_MS
     );
   };
-  /** 스윙 (지금 때·배트 자리): 언제든 휘두를 수 있지만, 날아오는 공에 댄 첫 스윙만 수로 셈 */
-  const swing = () => {
+  /**
+   * 스윙 (지금 때·배트 자리, 방식): 언제든 휘두를 수 있지만, 날아오는 공에 댄 첫 스윙만 수로 셈
+   * 번트 자세면 어떤 단추·클릭이든 번트 (휘두르지 않고 댐)
+   */
+  const swing = (how: number = PULL) => {
     if (!readyBat) return;
+    const kind = bunt ? BUNT : how;
     const a = anim.current;
     const now = performance.now();
     const [x, y] = pos.current;
@@ -796,7 +891,7 @@ export default function BaseballBoard({
       at: now,
       aim: h,
       hand: prefs.bats,
-      intent,
+      kind,
       off: [x - Math.round(x), y - Math.round(y)],
     };
     if (!a || !ballLive(now)) {
@@ -811,7 +906,7 @@ export default function BaseballBoard({
       0,
       Math.min(TIMES - 1, Math.round(off / STEP_MS) + 9)
     );
-    onMove(swingMove(h, time, intent, prefs.bats));
+    onMove(swingMove(h, time, kind, prefs.bats));
   };
   /**
    * 던지기: 처음 누르면 타이밍 막대가 움직이기 시작, 한 번 더 누르면 그 자리에서 멈춰 던짐
@@ -860,8 +955,8 @@ export default function BaseballBoard({
   } | null>(null);
 
   const onDown = (e: React.PointerEvent) => {
-    // 왼쪽 단추만 (오른쪽·가운데 클릭으로 던지거나 휘두르지 않게)
-    if (e.button !== 0) return;
+    // 투수는 왼쪽 단추만, 타자는 왼쪽·오른쪽 (가운데 클릭으로는 던지거나 휘두르지 않게)
+    if (e.button !== 0 && !(e.button === 2 && readyBat && !pitching)) return;
     const p = at(e);
     if (pitching) {
       // 타이밍 막대가 움직이는 중이면 아무 데나 눌러 멈춤
@@ -873,10 +968,10 @@ export default function BaseballBoard({
       return;
     }
     if (!readyBat) return;
-    // 마우스: 누른 자리로 스윙
+    // 마우스: 누른 자리로, 누른 단추 쪽으로 스윙 (왼쪽 클릭은 왼쪽 · 오른쪽 클릭은 오른쪽으로)
     if (e.pointerType === 'mouse') {
       placeBat(...cellPosAt(p.x, p.y));
-      return swing();
+      return swing(kindToward(e.button === 2 ? 'R' : 'L', prefs.bats));
     }
     // 손가락: 다른 손가락이 배트를 잡고 있으면 지금 배트 자리로 스윙 (두 손으로)
     if (batFinger.current && batFinger.current.id !== e.pointerId)
@@ -968,10 +1063,11 @@ export default function BaseballBoard({
         else return;
       } else {
         if (d) placeCell(nudge(aim, d[0], d[1]));
-        // Q 당겨치기 · E 밀어치기 (한 번 더 누르면 보통)
-        else if (k === 'q' || k === 'Q') setIntent((v) => (v === 1 ? 0 : 1));
-        else if (k === 'e' || k === 'E') setIntent((v) => (v === 2 ? 0 : 2));
-        else if (k === ' ' || k === 'Enter') swing();
+        // Z 왼쪽으로 · X 오른쪽으로 (우타는 Z가 당겨치기), Space·Enter 당겨치기, B 번트 자세 켜고 끔
+        else if (k === 'z' || k === 'Z') swing(kindToward('L', prefs.bats));
+        else if (k === 'x' || k === 'X') swing(kindToward('R', prefs.bats));
+        else if (k === 'b' || k === 'B') setBunt((v) => !v);
+        else if (k === ' ' || k === 'Enter') swing(PULL);
         else return;
       }
       e.preventDefault();
@@ -1012,12 +1108,16 @@ export default function BaseballBoard({
           : batting
             ? touch
               ? L(
-                  '공이 올 때 판을 누르면 그 자리로 스윙 · 미리 끌어 배트 자리 · 아래 패드·스윙 단추도',
-                  'Tap the field as the ball arrives to swing there · drag to place the bat · or use the pad and Swing below'
+                  bunt
+                    ? '번트 자세: 공이 올 때 판·[번트]를 누르면 배트를 대요 (배트 높이를 공에 맞춰요)'
+                    : '배트를 끌어 맞추고, 공이 올 때 아래 단추로 친 쪽으로 (판을 누르면 당겨치기)',
+                  bunt
+                    ? 'Bunt stance: tap the field or Bunt as the ball arrives (match the bat height to the ball)'
+                    : 'Drag the bat into place, then hit toward a side with the buttons below (tapping the field pulls)'
                 )
               : L(
-                  '배트 자리: 방향키·WASD·마우스 · 스윙: Space·클릭 · 노림: Q 당겨치기 · E 밀어치기',
-                  'Bat: arrows/WASD/mouse · Swing: Space/click · Approach: Q pull · E opposite field'
+                  '배트: 마우스·방향키 · 왼쪽 클릭 (Z)은 왼쪽, 오른쪽 클릭 (X)은 오른쪽으로 침 · Space 당겨치기 · B 번트 자세',
+                  'Bat: mouse/arrows · Left click (Z) hits to the left, right click (X) to the right · Space pulls · B bunt stance'
                 )
             : game.result === null
               ? game.pending === null
@@ -1113,6 +1213,8 @@ export default function BaseballBoard({
             onPointerMove={onMoveP}
             onPointerUp={onUp}
             onPointerCancel={onUp}
+            // 오른쪽 클릭은 밀어치기·당겨치기 (브라우저 메뉴를 띄우지 않음)
+            onContextMenu={(e) => e.preventDefault()}
           />
           {pitching && !touch && (
             <Types role="radiogroup" aria-label={L('구종', 'Pitch')}>
@@ -1142,23 +1244,32 @@ export default function BaseballBoard({
           {pitching && meter !== null && <PitchMeter t0={meter} />}
           {readyBat && (
             <Types
-              role="radiogroup"
-              aria-label={L('노림', 'Approach')}
+              role="group"
+              aria-label={L('타격', 'Batting')}
               data-kind="intent"
             >
-              {[1, 0, 2].map((k) => (
-                <button
-                  key={k}
-                  role="radio"
-                  aria-checked={intent === k}
-                  // 눌러도 초점은 그대로 (Space가 스윙 대신 이 단추를 누르지 않게)
-                  onPointerDown={(e) => e.preventDefault()}
-                  onClick={() => setIntent(k)}
-                >
-                  {!touch && k !== 0 && <kbd>{k === 1 ? 'Q' : 'E'}</kbd>}{' '}
-                  {L(INTENT_NAMES[k], INTENT_EN[k])}
-                </button>
-              ))}
+              <button
+                aria-pressed={bunt}
+                data-on={bunt}
+                // 눌러도 초점은 그대로 (Space가 스윙 대신 이 단추를 누르지 않게)
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => setBunt((v) => !v)}
+              >
+                {!touch && <kbd>B</kbd>} {L('번트 자세', 'Bunt stance')}
+              </button>
+              {/* PC: 클릭한 쪽으로 침 (우타는 왼쪽 클릭이 당겨치기) */}
+              {!touch && !bunt && (
+                <p className="legend">
+                  <span>
+                    <kbd>Z</kbd> {L('왼쪽 클릭', 'Left click')}{' '}
+                    <b>{kindName(kindToward('L', prefs.bats))}</b>
+                  </span>
+                  <span>
+                    <kbd>X</kbd> {L('오른쪽 클릭', 'Right click')}{' '}
+                    <b>{kindName(kindToward('R', prefs.bats))}</b>
+                  </span>
+                </p>
+              )}
             </Types>
           )}
           {/* 큰 글·구속은 따로 자리 (조건부 칩·막대 사이에 바로 두면 지난 글이 남아 겹겹이 쌓임) */}
@@ -1180,6 +1291,15 @@ export default function BaseballBoard({
                 <span>
                   {L(PITCH_NAMES[speedTag.type], TYPE_EN[speedTag.type])}
                 </span>
+                {/* 맞았으면 타구 속도·발사각 (뜬공은 비거리도) */}
+                {speedTag.hit && (
+                  <em>
+                    {L('타구', 'Exit')} {Math.round(speedTag.hit.ev)}km/h ·{' '}
+                    {Math.round(speedTag.hit.la)}°
+                    {speedTag.hit.la >= 20 &&
+                      ` · ${Math.round(speedTag.hit.dist)}m`}
+                  </em>
+                )}
               </SpeedTag>
             )}
           </div>
@@ -1229,17 +1349,29 @@ export default function BaseballBoard({
             name={L('배트 자리 터치패드', 'Bat position pad')}
             onSlide={slide}
           />
-          <button
-            className="swing"
-            aria-label={L('스윙', 'Swing')}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              swing();
-            }}
-            onContextMenu={(e) => e.preventDefault()}
-          >
-            {L('스윙', 'Swing')}
-          </button>
+          {/* 화면 왼쪽 단추는 왼쪽 (3루 쪽), 오른쪽 단추는 오른쪽 (1루 쪽)으로 침: 우타는 왼쪽이 당겨치기, 번트 자세면 번트 하나 */}
+          <div className="swings">
+            {(bunt
+              ? [BUNT]
+              : [kindToward('L', prefs.bats), kindToward('R', prefs.bats)]
+            ).map((kind, i) => (
+              <button
+                key={kind}
+                className="swing"
+                data-kind={kind}
+                aria-label={`${L('스윙', 'Swing')}: ${kindName(kind)}`}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  swing(kind);
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                {!bunt && i === 0 && <i aria-hidden>◀</i>}
+                {kindName(kind)}
+                {!bunt && i === 1 && <i aria-hidden>▶</i>}
+              </button>
+            ))}
+          </div>
         </BatPad>
       )}
       {/* 판 아래에 (판 위에 띄우면 맨 아래 볼 칸을 가림) */}
@@ -1258,12 +1390,15 @@ function PlayerSetup({
   onDone: (p: Player) => void;
 }) {
   const [p, setP] = useState(first);
+  /** 포심 말고 고른 구종 (2가지) */
+  const others = p.pitches.filter((x) => x !== BASE_PITCH);
   const toggle = (t: number) => {
-    // 꼭 3개: 고른 것을 누르면 빠짐, 3개일 때 새로 누르면 가장 먼저 고른 것과 바꿈
-    const next = p.pitches.includes(t)
-      ? p.pitches.filter((x) => x !== t)
-      : [...(p.pitches.length >= 3 ? p.pitches.slice(1) : p.pitches), t];
-    setP({ ...p, pitches: next });
+    // 포심은 늘 가짐: 고른 것을 누르면 빠짐, 2개일 때 새로 누르면 먼저 고른 것과 바꿈
+    if (t === BASE_PITCH) return;
+    const next = others.includes(t)
+      ? others.filter((x) => x !== t)
+      : [...(others.length >= 2 ? others.slice(1) : others), t];
+    setP({ ...p, pitches: [BASE_PITCH, ...next] });
   };
   /** 둘 중 하나 (붙은 단추 한 쌍) */
   const pair = (
@@ -1289,7 +1424,7 @@ function PlayerSetup({
       </div>
     </div>
   );
-  const ready = p.pitches.length === 3;
+  const ready = validPitches(p.pitches);
   // 처음엔 시작 단추에 초점 (Enter로 바로), 창이 아래로 밀리지 않게 스크롤 없이
   const go = useRef<HTMLButtonElement>(null);
   useEffect(() => go.current?.focus({ preventScroll: true }), []);
@@ -1327,7 +1462,7 @@ function PlayerSetup({
               (v) => setP({ ...p, bats: v })
             )}
             <p className="top-speed">
-              {L('직구 최고', 'Fastball up to')}{' '}
+              {L('포심 최고', 'Four-seam up to')}{' '}
               <b>{kmhOf(0, SPEEDS - 1, p.slot)}</b> km/h
             </p>
           </div>
@@ -1357,13 +1492,19 @@ function PlayerSetup({
         </section>
         <section>
           <h3>
-            {L('구종', 'Pitches')} <b data-full={ready}>{p.pitches.length}/3</b>
+            {L('구종', 'Pitches')} <b data-full={ready}>{others.length}/2</b>
+            <small>
+              {L(
+                '포심은 기본, 나머지 2가지를 골라요',
+                'Four-seam is standard, pick 2 more'
+              )}
+            </small>
           </h3>
           {/* 비슷한 구종끼리 한 줄에 */}
           <div
             className="pitches"
             role="group"
-            aria-label={L('구종 3개', '3 pitches')}
+            aria-label={L('구종 (포심 + 2가지)', 'Pitches (four-seam + 2)')}
           >
             {PITCH_GROUPS.map(([ko, en, types]) => (
               <div className="family" key={ko}>
@@ -1374,11 +1515,16 @@ function PlayerSetup({
                       key={t}
                       role="checkbox"
                       aria-checked={p.pitches.includes(t)}
+                      aria-disabled={t === BASE_PITCH || undefined}
                       aria-label={L(PITCH_NAMES[t], TYPE_EN[t])}
                       data-on={p.pitches.includes(t)}
+                      data-fixed={t === BASE_PITCH || undefined}
                       onClick={() => toggle(t)}
                     >
-                      <b>{L(PITCH_NAMES[t], TYPE_EN[t])}</b>
+                      <b>
+                        {L(PITCH_NAMES[t], TYPE_EN[t])}
+                        {t === BASE_PITCH && <em>{L('기본', 'Standard')}</em>}
+                      </b>
                       <small>{L(...PITCH_NOTE[t])}</small>
                       <i>{kmhOf(t, 2, p.slot)} km/h</i>
                     </button>
@@ -1396,7 +1542,10 @@ function PlayerSetup({
         >
           {ready
             ? L('이 선수로 시작', 'Play ball')
-            : L('구종을 3개 골라 주세요', 'Pick 3 pitches')}
+            : L(
+                `구종을 ${2 - others.length}개 더 골라 주세요`,
+                `Pick ${2 - others.length} more pitch${others.length === 1 ? '' : 'es'}`
+              )}
         </Button>
       </div>
     </Setup>
@@ -1783,11 +1932,9 @@ function drawPlay(g: CanvasRenderingContext2D, a: Anim, now: number) {
     return;
   }
   const from = targetOf(zone);
-  const v = a.outcome
-    ? hitVelocity(a.outcome, a.spray, a.swing?.hand ?? 0)
-    : null;
+  const path = a.path;
   const dt = (now - hitAt) / 1000;
-  if (v) {
+  if (path) {
     // 맞는 순간 번쩍
     if (dt < 0.12) {
       const c = project(from);
@@ -1802,12 +1949,10 @@ function drawPlay(g: CanvasRenderingContext2D, a: Anim, now: number) {
         );
       }
     }
-    if (dt < 1.7) {
-      const p3: [number, number, number] = [
-        from[0] + v[0] * dt,
-        Math.max(0, from[1] + v[1] * dt - 4.9 * dt * dt),
-        from[2] + v[2] * dt,
-      ];
+    // 계산된 길을 따라 (멈추거나 멀리 사라진 뒤엔 잠깐 두었다가 지움)
+    const i = Math.floor(dt / PATH_DT);
+    if (i < path.length + 60) {
+      const p3 = path[Math.min(i, path.length - 1)];
       const p = project(p3);
       const sh = shadowOf(p3);
       g.fillStyle = 'rgba(30, 60, 100, 0.3)';
@@ -1818,6 +1963,8 @@ function drawPlay(g: CanvasRenderingContext2D, a: Anim, now: number) {
         1
       );
       if (p.z > 0.5) drawBall(g, p.x, p.y, 0.037 * p.s, 0, dt * 40);
+      // 포수 뒤 시점은 좁아 높이·멀리 간 공이 곧 화면 밖으로 나가므로, 위에서 본 작은 구장에 타구 길을 함께 (중계 화면처럼)
+      drawHitMap(g, path, i);
     }
   } else if (dt < 0.65) {
     // 포수 미트에 꽂힘: 미트 + 양옆 번쩍
@@ -1840,6 +1987,95 @@ function drawPlay(g: CanvasRenderingContext2D, a: Anim, now: number) {
     g.fillStyle = 'rgba(255, 255, 255, 0.6)';
     g.fillRect(Math.round(c.x - r - 3), Math.round(c.y), 3, 1);
     g.fillRect(Math.round(c.x + r), Math.round(c.y), 3, 1);
+  }
+}
+
+/** 위에서 본 작은 구장 (오른쪽 아래): 축척 (도트/m), 크기 */
+const MAP = { w: 66, h: 54, sc: 0.38 };
+/**
+ * 타구 지도: 위에서 본 구장 (홈·내야·파울 라인·펜스)에 지금까지 날아온 길과 공 (높을수록 크게, 그림자),
+ * 멈춘 뒤엔 떨어진 자리에 X. 펜스는 판정과 같은 거리 (fenceAt)라 넘어가면 홈런
+ * 오른손 타자의 당겨친 공은 왼쪽 (3루·좌익수 쪽)
+ */
+function drawHitMap(
+  g: CanvasRenderingContext2D,
+  path: [number, number, number][],
+  i: number
+) {
+  const x0 = W - MAP.w - 3;
+  const y0 = H - MAP.h - 3;
+  const cx = x0 + MAP.w / 2;
+  const cy = y0 + MAP.h - 4;
+  const at = (x: number, z: number): [number, number] => [
+    cx + x * MAP.sc,
+    cy - z * MAP.sc,
+  ];
+  g.fillStyle = 'rgba(8, 19, 41, 0.82)';
+  g.fillRect(x0, y0, MAP.w, MAP.h);
+  g.fillStyle = 'rgba(93, 143, 191, 0.9)';
+  g.fillRect(x0, y0, MAP.w, 1);
+  g.fillRect(x0, y0 + MAP.h - 1, MAP.w, 1);
+  g.fillRect(x0, y0, 1, MAP.h);
+  g.fillRect(x0 + MAP.w - 1, y0, 1, MAP.h);
+  // 페어 지역 (홈에서 펜스까지 부채꼴)
+  g.fillStyle = 'rgba(70, 120, 90, 0.55)';
+  g.beginPath();
+  g.moveTo(cx, cy);
+  for (let a = -45; a <= 45; a += 5) {
+    const r = fenceAt(a);
+    const t = (a * Math.PI) / 180;
+    g.lineTo(...at(Math.sin(t) * r, Math.cos(t) * r));
+  }
+  g.closePath();
+  g.fill();
+  // 펜스
+  g.fillStyle = '#c4ebff';
+  for (let a = -45; a <= 45; a += 2) {
+    const r = fenceAt(a);
+    const t = (a * Math.PI) / 180;
+    const [px, py] = at(Math.sin(t) * r, Math.cos(t) * r);
+    g.fillRect(Math.round(px), Math.round(py), 1, 1);
+  }
+  // 내야 (베이스 사이 27.4m)
+  g.fillStyle = 'rgba(200, 170, 120, 0.8)';
+  const d = 27.4 / Math.SQRT2;
+  g.beginPath();
+  g.moveTo(...at(0, 0));
+  g.lineTo(...at(d, d));
+  g.lineTo(...at(0, 2 * d));
+  g.lineTo(...at(-d, d));
+  g.closePath();
+  g.fill();
+  // 지나온 길 (옅은 점)과 지금 공 (높을수록 크게, 그 아래 그림자)
+  const n = Math.min(i, path.length - 1);
+  g.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  for (let k = 0; k < n; k += 4) {
+    const [px, py] = at(path[k][0], path[k][2]);
+    if (px > x0 && px < x0 + MAP.w && py > y0 && py < y0 + MAP.h)
+      g.fillRect(Math.round(px), Math.round(py), 1, 1);
+  }
+  const [bx, by, bz] = path[n];
+  const [px, py] = at(bx, bz);
+  if (px > x0 && px < x0 + MAP.w && py > y0 && py < y0 + MAP.h) {
+    if (i >= path.length) {
+      // 멈춘 자리
+      g.fillStyle = '#ffe27a';
+      for (let k = -2; k <= 2; k++) {
+        g.fillRect(Math.round(px + k), Math.round(py + k), 1, 1);
+        g.fillRect(Math.round(px + k), Math.round(py - k), 1, 1);
+      }
+    } else {
+      const r = 1 + Math.min(2, by / 12);
+      g.fillStyle = 'rgba(0, 0, 0, 0.5)';
+      g.fillRect(Math.round(px), Math.round(py + 1), 2, 1);
+      g.fillStyle = '#ffffff';
+      g.fillRect(
+        Math.round(px - r / 2),
+        Math.round(py - r / 2 - by * 0.08),
+        Math.ceil(r),
+        Math.ceil(r)
+      );
+    }
   }
 }
 
@@ -1905,6 +2141,12 @@ const Setup = styled.div`
     }
     b[data-full='true'] {
       color: ${C.accent};
+    }
+    /* 포심은 기본이라는 안내 */
+    small {
+      margin-left: 0.6em;
+      font-size: 0.9em;
+      color: ${C.faint};
     }
   }
   button {
@@ -2054,6 +2296,16 @@ const Setup = styled.div`
         color: ${C.sub};
       }
     }
+    /* 포심: 늘 가짐 (누를 수 없음), 이름 옆 '기본' */
+    button[data-fixed='true'] {
+      cursor: default;
+      b em {
+        margin-left: 0.4em;
+        font-style: normal;
+        font-size: 0.78em;
+        color: ${C.accent};
+      }
+    }
   }
   ${PHONE} {
     padding: 0.6em;
@@ -2151,9 +2403,26 @@ const Types = styled.div`
     background: rgba(13, 26, 51, 0.85);
     ${pixelBox(C.line)}
   }
-  button[aria-checked='true'] {
+  button[aria-checked='true'],
+  button[aria-pressed='true'] {
     color: ${C.ice};
     ${pixelBox(C.accent)}
+  }
+  /* 클릭한 쪽으로 친다는 안내 (PC) */
+  .legend {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0.25em 0.5em;
+    font-size: 0.7em;
+    color: ${C.sub};
+    background: rgba(13, 26, 51, 0.7);
+    pointer-events: none;
+    b {
+      font-weight: normal;
+      color: ${C.ice};
+    }
   }
   kbd {
     padding: 0 0.3em;
@@ -2162,7 +2431,8 @@ const Types = styled.div`
     color: ${C.ink};
     background: ${C.sub};
   }
-  button[aria-checked='true'] kbd {
+  button[aria-checked='true'] kbd,
+  button[aria-pressed='true'] kbd {
     background: ${C.ice};
   }
   .throw {
@@ -2177,7 +2447,7 @@ const Types = styled.div`
     right: 0.3em;
     top: 0.3em;
     flex-direction: row;
-    /* 타자 노림 칩은 왼쪽만 (오른쪽 위를 눌러도 스윙이 되게) */
+    /* 타자 칩 (번트 자세)은 왼쪽만 (오른쪽 위를 눌러도 판을 누른 것이 되게) */
     &[data-kind='intent'] {
       right: 36%;
     }
@@ -2320,11 +2590,31 @@ const BatPad = styled.div`
       transition: none;
     }
   }
+  /* 스윙 단추: 왼쪽·오른쪽 둘 (번트 자세면 하나) */
+  .swings {
+    flex: 1;
+    display: flex;
+    gap: 0.5em;
+  }
   .swing {
     flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25em;
     min-height: 132px;
-    font-size: 1.4em;
+    padding: 0 0.2em;
+    font-size: 1em;
+    white-space: nowrap;
     background: #1a3a66;
+    i {
+      font-style: normal;
+      font-size: 0.8em;
+      color: ${C.iceDeep};
+    }
+    &[data-kind='2'] {
+      background: #3a3214;
+    }
     &:active:not(:disabled) {
       color: ${C.ink};
       background: ${C.ice};
@@ -2362,7 +2652,7 @@ const BatterTag = styled.div`
 const SpeedTag = styled.div`
   position: absolute;
   right: 0.5em;
-  /* 위쪽 구종·노림 단추 아래 */
+  /* 위쪽 구종·타격 단추 아래 */
   top: 3.4em;
   display: grid;
   grid-template-columns: auto auto;
@@ -2388,6 +2678,12 @@ const SpeedTag = styled.div`
     grid-column: 1 / -1;
     font-size: 0.72em;
     color: ${C.sub};
+  }
+  em {
+    grid-column: 1 / -1;
+    font-style: normal;
+    font-size: 0.72em;
+    color: ${C.ice};
   }
   @keyframes tagIn {
     0% {

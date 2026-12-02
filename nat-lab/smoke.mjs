@@ -943,7 +943,7 @@ try {
     }
     await pad.dispatchEvent('pointerup', { pointerId: 7, isPrimary: true, clientX: cx, clientY: cy + 32 });
     const lowOn = 'true';
-    const swingBtn = mp.getByRole('button', { name: '스윙', exact: true });
+    const swingBtn = mp.getByRole('button', { name: '스윙: 당겨치기', exact: true });
     // 공 오기 전 연습 스윙: 기록이 늘지 않음
     await swingBtn.dispatchEvent('pointerdown');
     await mp.waitForTimeout(300);
@@ -955,7 +955,7 @@ try {
     await mp.waitForTimeout(400);
     const n = await mp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
     await shot(mp, 'baseball-phone-bat');
-    // 스윙 수 = 50100 + ((타격 손 × 3 + 노림) × 81 + 배트 칸) × 20 + 타이밍: 배트 줄 = 칸 ÷ 9 (한가운데 4에서 두 칸 아래 → 6)
+    // 스윙 수 = 50100 + ((타격 손 × 3 + 방식) × 81 + 배트 칸) × 20 + 타이밍: 배트 줄 = 칸 ÷ 9 (한가운데 4에서 두 칸 아래 → 6)
     const row = n.length === 2 ? Math.floor((Math.floor((n[1] - 50100) / 20) % 81) / 9) : -1;
     check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] >= 50100 && row === 6, `야구 휴대폰 타자: 던지기 전 터치패드로 배트 두 칸 아래 (줄 ${row}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
     await mc.close();

@@ -1,10 +1,8 @@
 // 링크 미리 보기 (카카오톡·메신저 카드): 정적 사이트라 화면마다 다른 미리 보기를 못 주므로
 // 게임마다 작은 초대 페이지 i/<게임>.html (그 게임 og 태그 + 바로 본 화면으로 넘김)를 빌드 때 만들고, 첫 화면 index.html에도 og 태그를 넣음
 // 미리 보기 그림은 public/og/<게임>.png (npm run og로 만듦). og:image는 절대 주소여야 해서 배포 주소를 씀:
-//   ICE_SITE=https://example.com/game/ npm run build  (기본: https://www.ice-forensic.com/<ICE_PATH 또는 0x1ce>/)
-const SITE =
-  process.env.ICE_SITE ??
-  `https://www.ice-forensic.com/${process.env.ICE_PATH || '0x1ce'}/`;
+//   ICE_SITE=https://example.com/game/ npm run build  (기본: https://board.ice-forensic.com/)
+const SITE = process.env.ICE_SITE ?? 'https://board.ice-forensic.com/';
 
 const GAMES = {
   omok: '오목',

@@ -108,6 +108,46 @@ describe('저장', () => {
     expect(back.peerName).toBe('상대');
   });
 
+  it('규칙이 바뀐 게임 (야구)은 옛 규칙으로 하던 판을 불러오지 않음, 다른 게임의 옛 저장은 그대로', async () => {
+    const {
+      newBaseball,
+      pitchMove,
+      play: playBall,
+    } = await import('../src/games/baseball');
+    const b = playBall(newBaseball(), pitchMove(0, 40))!;
+    // 지금 규칙으로 저장한 판: 이어 둠
+    store.saveAi({ kind: 'baseball', level: 'normal', me: 1, game: b });
+    expect(store.loadAi()?.game.moves).toEqual(b.moves);
+    // 규칙 버전이 없는 옛 야구 판: 버림
+    mem.setItem(
+      'ice-board/save/ai',
+      JSON.stringify({
+        kind: 'baseball',
+        level: 'normal',
+        me: 1,
+        moves: b.moves,
+      })
+    );
+    expect(store.loadAi()).toBeNull();
+    // 규칙 버전이 없는 옛 체스 판: 그대로
+    const c = play(newChess(), move(52, 36))!;
+    mem.setItem(
+      'ice-board/save/ai',
+      JSON.stringify({ kind: 'chess', level: 'hard', me: 1, moves: c.moves })
+    );
+    expect(store.loadAi()?.game.moves).toEqual(c.moves);
+    // 온라인도 같음: 규칙 버전이 없는 옛 야구 대국은 버림
+    let s: Session = newSession('host', 'baseball');
+    s = receive(s, { t: 'hello', v: PROTOCOL, name: '상대' }).s;
+    s = { ...s, game: b };
+    store.saveOnline(s);
+    expect(store.loadOnline()?.game!.moves).toEqual(b.moves);
+    const raw = JSON.parse(mem.getItem('ice-board/save/online')!);
+    delete raw.rv;
+    mem.setItem('ice-board/save/online', JSON.stringify(raw));
+    expect(store.loadOnline()).toBeNull();
+  });
+
   it('마지막 화면', () => {
     expect(store.loadScreen()).toBeNull();
     store.saveScreen({ t: 'local', kind: 'chess' });

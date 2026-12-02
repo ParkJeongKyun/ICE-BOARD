@@ -4,23 +4,24 @@
  * - 수는 숫자 하나, 투수와 타자가 번갈아:
  *   투구 = PITCH + (((투구 폼 × 2 + 투구 손) × 5 + 구속) × 13 + 구종) × 96 + 코스
  *          (투구 폼 0 오버핸드 · 1 스리쿼터 · 2 사이드암 · 3 언더핸드: 놓는 곳·휘는 모양·구속이 다름, 투구 손 0 우투 · 1 좌투,
- *          구종 0 직구 · 1 커브 · 2 슬라이더 · 3 체인지업 · 4 커터 · 5 스위퍼 · 6 아리랑볼 · 7 포크볼 ·
+ *          구종 0 포심 · 1 커브 · 2 슬라이더 · 3 체인지업 · 4 커터 · 5 스위퍼 · 6 아리랑볼 · 7 포크볼 ·
  *          8 투심 · 9 너클볼 · 10 스플리터 · 11 슬러브 · 12 너클 커브, 구속 0~4 (느림~빠름: 구종마다 ±6km/h),
  *          코스 0~80: 9×9 칸 (줄 × 9 + 칸, 0이 위 왼쪽), 가운데 5×5 (줄·칸 2~6)가 스트라이크존, 둘레 두 겹은 볼)
  *          → 투수가 노린 곳에서 투구 타이밍이 어긋난 만큼 빗나간 '실제로 간 곳' (빗나감은 던진 쪽 화면이 정해 수에 담음)
- *   타격 = TAKE (안 침) 또는 SWING + ((타격 손 × 3 + 노림) × 81 + 배트 자리) × 20 + 타이밍 칸 (타격 손 0 우타 · 1 좌타)
- *          (노림 0 보통 · 1 당겨치기 · 2 밀어치기, 배트 자리: 같은 9×9 칸, 존 밖까지 위아래·좌우로 옮김,
- *          타이밍 칸 0~18: (칸 − 9) × 20ms만큼 늦음, 9가 딱 맞음)
+ *   타격 = TAKE (안 침) 또는 SWING + ((타격 손 × 3 + 방식) × 81 + 배트 자리) × 20 + 타이밍 칸 (타격 손 0 우타 · 1 좌타)
+ *          (방식 0 당겨치기 · 1 밀어치기 · 2 번트, 배트 자리: 같은 9×9 칸, 존 밖까지 위아래·좌우로 옮김,
+ *          타이밍 칸 0~18: (칸 − 9) × 10ms만큼 늦음, 9가 공이 존을 지나는 때)
  *   → 타이밍은 타자 화면에서 재서 수로 보내니 통신이 느려도 공정함, 결과는 수에서 정해져 두 쪽이 같음
- * - 결과: 안 치면 존 안은 스트라이크·밖은 볼. 치면 타이밍·높이·좌우가 얼마나 맞았나 (볼을 치면 한 단계 손해):
- *   못 맞힘 → 헛스윙 스트라이크, 조금 → 파울 (빗맞음) 또는 땅볼 아웃, 잘 → 안타·2루타 또는 아웃, 아주 잘 → 장타·홈런 많음
- *   (아래 왼쪽·오른쪽, 몸쪽·바깥쪽 칸은 우타 기준: 좌타는 좌우가 거울처럼 반대)
- *   타구 방향: 일찍 치거나 몸쪽 공은 당겨침 (왼쪽, 힘이 실려 장타·홈런 ↑), 늦게 치거나 바깥쪽 공은 밀어침 (오른쪽, 단타 ↑),
- *   너무 당기거나 밀리면 파울 라인 밖. 타자가 노림을 고르면: 당겨치기는 왼쪽으로 쏠리고 조금 일찍 쳐도 정타,
- *   몸쪽·가운데엔 좋지만 바깥쪽 (칸 6 이상: 존 오른쪽 끝 칸부터)은 한 단계 손해 / 밀어치기는 오른쪽으로, 조금 늦어도 정타,
- *   몸쪽 (칸 2 이하: 존 왼쪽 끝 칸부터)은 한 단계 손해
- *   안타 종류는 판 기록에서 만든 수 (해시)로 정함 (운처럼 보이지만 두 쪽이 늘 같은 결과)
- * - 4볼 볼넷 (밀어내기), 3스트라이크 삼진, 2스트라이크 뒤 파울은 그대로, 주자는 안타 종류만큼 진루
+ * - 결과: 안 치면 존 안은 스트라이크·밖은 볼. 치면 실제 타구처럼 (batted·landing):
+ *   1) 맞힘: 타이밍 (방식마다 정타 때·범위), 배트와 공의 높이 차·좌우 차, 코스 → 세기 (못 맞히면 헛스윙)
+ *   2) 타구: 세기·구속 → 타구 속도, 높이 차 → 발사각 (배트가 공보다 아래면 뜬공, 위면 땅볼), 타이밍·코스 → 방향
+ *   3) 결과: 뜬공은 비거리가 펜스를 넘으면 홈런, 라인드라이브는 대개 안타, 땅볼은 셀수록 빠져나감, 팝플라이는 아웃, 파울 라인 밖은 파울
+ *   당겨치기 (힘): 조금 일찍 (공을 앞에서), 타이밍이 좁고 좌우 한 칸까지, 세게 (장타), 몸쪽 공에 좋고 바깥쪽 끝은 빗맞음
+ *   밀어치기 (맞히기): 조금 늦게 (끝까지 보고), 타이밍이 넓고 좌우 두 칸까지, 덜 세게 (단타), 바깥쪽 공에 좋고 몸쪽 끝은 빗맞음
+ *   번트: 타이밍은 넉넉, 높이·좌우를 맞추면 앞에 굴림 → 주자가 있고 2아웃 전이면 희생번트 (주자만 한 베이스씩), 아니면 가끔 번트 안타
+ *   (몸쪽·바깥쪽, 당기는 쪽은 우타 기준: 좌타는 좌우가 거울처럼 반대)
+ *   타구의 흔들림 (속도·각도·방향 조금씩)과 애매한 타구의 안타 여부는 판 기록에서 만든 수 (해시)로 정함 (두 쪽이 늘 같은 결과)
+ * - 4볼 볼넷 (밀어내기), 3스트라이크 삼진, 2스트라이크 뒤 파울은 그대로 (번트 파울은 삼진), 주자는 안타 종류만큼 진루
  * - 말에 홈이 앞서면 바로 끝 (끝내기), 1회가 끝나 같으면 연장 (3회까지), 그래도 같으면 무승부, 한 공격 10점이면 그 공격 끝
  * - 판 전체 1200수가 넘으면 (끝없는 파울) 점수로 끝
  * - 피치 클락: 투수가 2분 안에 안 던지면 투수 쪽 화면이 CLOCK 수를 둠 → 볼 하나 (4볼이면 볼넷), 투구 수에는 안 셈
@@ -53,8 +54,8 @@ export const ZONES = GRID * GRID;
 const Z0 = 2;
 const Z1 = 6;
 export const TIMES = 19;
-/** 타이밍 칸 한 칸 (ms) */
-export const STEP_MS = 20;
+/** 타이밍 칸 한 칸 (ms): 19칸이라 ±90ms까지 (그보다 빠르거나 늦으면 못 맞힘) */
+export const STEP_MS = 10;
 export const MAX_INNINGS = 3;
 export const MERCY = 10;
 /** 판 전체 수 한도 (2스트라이크 뒤 파울이 끝없이 이어져도 통신 한도 안에서 끝나게): 넘으면 점수로, 같으면 무승부 */
@@ -66,7 +67,7 @@ export const CLOCK_MS = 120_000;
 
 export type PitchType = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 export const PITCH_NAMES = [
-  '직구',
+  '포심',
   '커브',
   '슬라이더',
   '체인지업',
@@ -80,6 +81,12 @@ export const PITCH_NAMES = [
   '슬러브',
   '너클 커브',
 ] as const;
+/** 포심: 모든 투수가 기본으로 가짐 (고르는 건 나머지 2가지) */
+export const BASE_PITCH = 0;
+/** 고른 구종이 쓸 수 있는지: 포심 + 서로 다른 2가지 */
+export const validPitches = (ts: number[]) =>
+  ts.length === 3 && new Set(ts).size === 3 && ts.includes(BASE_PITCH);
+
 /** 손: 0 오른손 · 1 왼손 */
 export type Hand = 0 | 1;
 /** 투구 폼 (팔 각도): 0 오버핸드 · 1 스리쿼터 · 2 사이드암 · 3 언더핸드 */
@@ -126,19 +133,22 @@ export function speedFor(miss: number, rnd: () => number = Math.random) {
   const base = miss < 0.15 ? 3.4 : miss < 0.4 ? 2.4 : miss < 0.7 ? 1.4 : 0.6;
   return Math.max(0, Math.min(SPEEDS - 1, Math.round(base + rnd() - 0.5)));
 }
-/** 타자의 노림: 0 보통 · 1 당겨치기 · 2 밀어치기 */
-export type Intent = 0 | 1 | 2;
-export const INTENT_NAMES = ['보통', '당겨치기', '밀어치기'] as const;
+/** 타격 방식: 0 당겨치기 · 1 밀어치기 · 2 번트 (휘두르는 순간 고름, 번트는 공이 오기 전 자세) */
+export type Kind = 0 | 1 | 2;
+export const PULL = 0;
+export const PUSH = 1;
+export const BUNT = 2;
+export const KIND_NAMES = ['당겨치기', '밀어치기', '번트'] as const;
 export const swingMove = (
   aim: number,
   time: number,
-  intent: number = 0,
+  kind: number = PULL,
   hand = 0
-) => SWING + ((hand * 3 + intent) * ZONES + aim) * 20 + time;
+) => SWING + ((hand * 3 + kind) * ZONES + aim) * 20 + time;
 /** 배트 자리 (9×9 칸) */
 export const aimOf = (m: number) => Math.floor((m - SWING) / 20) % ZONES;
-export const intentOf = (m: number) =>
-  (Math.floor(Math.floor((m - SWING) / 20) / ZONES) % 3) as Intent;
+export const kindOf = (m: number) =>
+  (Math.floor(Math.floor((m - SWING) / 20) / ZONES) % 3) as Kind;
 /** 친 손 (0 우타 · 1 좌타) */
 export const batHandOf = (m: number) =>
   Math.floor(Math.floor((m - SWING) / 20) / (ZONES * 3)) as Hand;
@@ -150,16 +160,8 @@ const insideness = (zone: number, swing: number) => {
   const d = (Z0 + Z1) / 2 - gridCol(zone);
   return batHandOf(swing) === 1 ? -d : d;
 };
-/** 타이밍 칸 → 늦은 ms (빠르면 음수) */
+/** 타이밍 칸 → 늦은 ms (빠르면 음수, 0이 공이 존 가운데를 지나는 때) */
 export const offsetMs = (time: number) => (time - 9) * STEP_MS;
-/** 노림이 봐주는 타이밍 (ms): 당겨치기는 이른 쪽 20ms, 밀어치기는 늦은 쪽 20ms까지 딱 맞은 셈 */
-function effOffset(swing: number) {
-  const off = offsetMs(timeOf(swing));
-  const it = intentOf(swing);
-  if (it === 1 && off < 0) return Math.min(0, off + 20);
-  if (it === 2 && off > 0) return Math.max(0, off - 20);
-  return off;
-}
 export const inZone = (zone: number) => {
   const r = gridRow(zone);
   const c = gridCol(zone);
@@ -193,19 +195,6 @@ export function scatter(
   );
 }
 
-/**
- * 타구 방향 (−1 밀어침 · 0 가운데 · +1 당겨침): 일찍 칠수록·몸쪽 공일수록 당김
- * (우타는 왼쪽 칸이 몸쪽·당기면 3루 쪽, 좌타는 반대) 1을 넘으면 파울 라인 밖
- */
-export function sprayOf(pitch: number, swing: number) {
-  const early = -offsetMs(timeOf(swing)) / 90;
-  const inside = insideness(zoneOf(pitch), swing);
-  const it = intentOf(swing);
-  // 노림: 당겨치기 왼쪽으로, 밀어치기 오른쪽으로 쏠림
-  const bias = it === 1 ? 0.45 : it === 2 ? -0.45 : 0;
-  return early * 0.85 + inside * 0.22 + bias;
-}
-
 export type Outcome =
   | 'ball'
   | 'strike'
@@ -217,7 +206,9 @@ export type Outcome =
   | 'triple'
   | 'homer'
   | 'walk'
-  | 'strikeout';
+  | 'strikeout'
+  /** 희생번트: 타자는 아웃, 주자는 한 베이스씩 */
+  | 'sac';
 
 export type Baseball = {
   /** 회 (0부터), 초 0 · 말 1 */
@@ -245,6 +236,8 @@ export type Baseball = {
     swing: number;
     outcome: Outcome;
     scored: number;
+    /** 배트에 맞은 타구 (헛스윙·지켜봄·볼넷이면 null): 화면이 이 값대로 공을 날림 */
+    ball: Batted | null;
   } | null;
 };
 
@@ -292,88 +285,221 @@ export function legal(g: Baseball): number[] {
   return out;
 }
 
-/** 판 기록에서 만든 0~1 수 (두 쪽이 늘 같게): 안타 종류 고르기 */
-function roll(n: number, pitch: number, swing: number) {
-  let h = (n * 2654435761) ^ (pitch * 97 + 7) ^ (swing * 131 + 3);
+/** 판 기록에서 만든 0~1 수 (두 쪽이 늘 같게): 같은 승부라도 쓰임 (salt)마다 다른 수 */
+function roll(n: number, pitch: number, swing: number, salt = 0) {
+  let h =
+    (n * 2654435761) ^ (pitch * 97 + 7) ^ (swing * 131 + 3) ^ (salt * 40503);
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
 /**
- * 맞힌 정도 (0 못 맞힘 · 1 빗맞음 · 2 잘 맞음 · 3 정타 · 4 아주 정타)
- * 타이밍: ±20ms 3, ±50ms 2, ±90ms 1, 그 밖 0
- * 높이 (배트와 공의 줄 차이): 같은 줄 +1, 한 줄 0, 두 줄 −1 (빗맞음), 세 줄 이상 못 맞힘
- * 좌우 (칸 차이, 배트가 길어 조금 너그러움): 한 칸까지 0, 두 칸 −1 (배트 끝·손잡이), 세 칸 이상 못 맞힘
- * 볼을 치면 −1
+ * 배트에 맞은 타구: 타구 속도 (km/h), 발사각 (도, 위로 +), 방향 (도, 0 가운데 · + 당기는 쪽 · − 미는 쪽, ±45 밖은 파울),
+ * 비거리 (m, 뜬공), 맞힌 세기 (0~1)
  */
-export function contact(pitch: number, swing: number) {
-  const off = Math.abs(effOffset(swing));
-  const t = off <= 20 ? 3 : off <= 50 ? 2 : off <= 90 ? 1 : 0;
-  if (t === 0) return 0;
+export type Batted = {
+  ev: number;
+  la: number;
+  spray: number;
+  dist: number;
+  power: number;
+};
+
+/** 방식마다 정타 때 (ms, 늦으면 +): 당겨치기는 공을 앞에서 (조금 일찍), 밀어치기는 끝까지 보고 (조금 늦게) */
+const IDEAL = [-20, 20, 0];
+/** 방식마다 타이밍 범위 (ms): 이 안이면 정타 · 잘 맞음 · 빗맞음, 밖이면 못 맞힘 (당겨치기는 좁고 밀어치기는 넓음) */
+const WINDOW = [
+  [15, 35, 70],
+  [25, 50, 90],
+  [90, 90, 90],
+];
+/** 배트 높이 (공보다 아래 +, 위 −) → 발사각 (도): 공 밑을 치면 뜨고, 위를 치면 땅볼 */
+const LAUNCH: Record<number, number> = {
+  [-2]: -28,
+  [-1]: -6,
+  0: 16,
+  1: 32,
+  2: 60,
+};
+/** 발사각 흔들림 (도, ±절반): 같은 줄로 맞혀도 라인드라이브부터 뜬공까지 넓게 (실제 정타도 각도가 퍼짐) */
+const LAUNCH_SPREAD: Record<number, number> = {
+  [-2]: 14,
+  [-1]: 18,
+  0: 30,
+  1: 18,
+  2: 14,
+};
+/** 구종마다 발사각 쏠림 (도): 가라앉는 공 (체인지업·포크볼·투심·스플리터)은 땅볼이 잘 나오고, 포심은 조금 뜸 */
+const SINK = [3, 0, 0, -6, 0, 0, 0, -6, -6, 0, -6, 0, 0];
+/** 외야 펜스까지 (m): 가운데 115, 파울 라인 쪽 95 (실제 구장보다 조금 작은 게임 구장) */
+export const fenceAt = (spray: number) =>
+  115 - 20 * (Math.min(45, Math.abs(spray)) / 45) ** 1.5;
+/**
+ * 뜬공 비거리 (m): 실제 타구처럼 (공기 저항 포함) 161km/h·28°면 122m쯤, 타구 속도 1km/h에 1.5m,
+ * 발사각이 28°에서 멀어질수록 짧아짐 (라인드라이브·높이 뜬 공)
+ */
+export const carryOf = (ev: number, la: number) =>
+  la <= 0
+    ? 0
+    : Math.max(0, 122 + (ev - 161) * 1.5) *
+      Math.max(0, 1 - ((la - 28) / 32) ** 2);
+
+/**
+ * 맞혔는지와 타구 (못 맞히면 null). 같은 수면 늘 같은 타구 (두 화면이 같음)
+ * 1) 타이밍: 방식마다 정타 때·범위 (IDEAL·WINDOW)
+ * 2) 높이: 배트와 공의 줄 차이 (세 줄이면 헛스윙), 같은 줄이 가장 세고 한 줄은 조금, 두 줄은 빗맞음
+ * 3) 좌우: 칸 차이 (세 칸이면 헛스윙), 당겨치기는 한 칸까지, 밀어치기는 두 칸까지 배트 안 (배트를 길게 씀)
+ * 4) 코스: 몸쪽 공은 당겨치기가, 바깥쪽 공은 밀어치기가 잘 맞고, 반대면 빗맞음 (당겨친 바깥쪽 공은 힘없이 굴러감)
+ * 5) 볼을 치면 조금 약함
+ * 세기 → 타구 속도 (빠른 공일수록 맞으면 더 세게, 당겨치기는 더 세고 밀어치기는 덜), 높이 → 발사각, 타이밍·코스 → 방향
+ * 번트: 타이밍은 넉넉하고 높이·좌우가 중요 (같은 줄·한 칸 안이면 잘 댐), 힘없이 앞에 굴러감
+ */
+export function batted(pitch: number, swing: number, n: number): Batted | null {
+  if (swing === TAKE) return null;
+  const kind = kindOf(swing);
   const zone = zoneOf(pitch);
   const aim = aimOf(swing);
-  const dy = Math.abs(gridRow(zone) - gridRow(aim));
-  const dx = Math.abs(gridCol(zone) - gridCol(aim));
-  if (dy >= 3 || dx >= 3) return 0;
-  // 노림과 반대 코스는 한 단계 손해: 당겨치기로 바깥쪽·밀어치기로 몸쪽 (그 타자 기준, 존 끝 칸부터)
-  const it = intentOf(swing);
+  const dy = gridRow(aim) - gridRow(zone);
+  const dx = Math.abs(gridCol(aim) - gridCol(zone));
+  const off = offsetMs(timeOf(swing));
+  const late = off - IDEAL[kind];
+  const w = WINDOW[kind];
+  const e = Math.abs(late);
+  const tq = e <= w[0] ? 3 : e <= w[1] ? 2 : e <= w[2] ? 1 : 0;
+  if (tq === 0 || Math.abs(dy) >= 3 || dx >= 3) return null;
+  const r = (salt: number) => roll(n, pitch, swing, salt);
+  // 몸쪽이 몇 칸 (+ 몸쪽): 타자 손 기준
   const ins = insideness(zone, swing);
-  const against = (it === 1 && ins <= -2) || (it === 2 && ins >= 2);
-  const q =
-    t +
-    [1, 0, -1][dy] +
-    (dx <= 1 ? 0 : -1) -
-    (inZone(zone) ? 0 : 1) -
-    (against ? 1 : 0);
-  return Math.max(0, q);
+  if (kind === BUNT) {
+    // 번트는 높이 두 줄·좌우 두 칸이면 못 댐
+    if (Math.abs(dy) >= 2 || dx >= 2) return null;
+    const ev = 35 + r(1) * 25;
+    const la = dy === 0 ? -18 + r(2) * 10 : dy > 0 ? 45 + r(2) * 20 : -35;
+    const spray = (r(3) - 0.5) * 50;
+    return { ev, la, spray, dist: 0, power: 0.1 };
+  }
+  const timing = [0, 0.65, 0.88, 1][tq];
+  const sweet =
+    dx === 0
+      ? 1
+      : dx === 1
+        ? kind === PULL
+          ? 0.9
+          : 0.95
+        : kind === PULL
+          ? 0.55
+          : 0.82;
+  const height = [1, 0.95, 0.6][Math.abs(dy)];
+  // 코스: 맞는 쪽이면 조금 더, 반대 끝이면 빗맞음
+  const course =
+    kind === PULL
+      ? ins >= 1
+        ? 1.06
+        : ins <= -2
+          ? 0.7
+          : 1
+      : ins <= -1
+        ? 1.04
+        : ins >= 2
+          ? 0.7
+          : 1;
+  const ball = inZone(zone) ? 1 : 0.85;
+  const power = Math.min(1, timing * sweet * height * course * ball);
+  const ev =
+    60 +
+    power * 100 +
+    (pitchKmh(pitch) - 130) * 0.3 +
+    (kind === PULL ? 6 : -14) +
+    (r(1) - 0.5) * 10;
+  const la =
+    LAUNCH[dy] + SINK[typeOf(pitch)] + (r(2) - 0.5) * LAUNCH_SPREAD[dy];
+  // 방향: 당겨치면 당기는 쪽, 밀면 미는 쪽, 정타 때보다 일찍 칠수록 당겨지고 늦을수록 밀림, 몸쪽 공일수록 당겨짐
+  const spray =
+    (kind === PULL ? 20 : -18) - late * 0.4 + ins * 3 + (r(3) - 0.5) * 8;
+  return { ev, la, spray, dist: carryOf(ev, la), power };
 }
 
-/** 한 승부 결과 (볼카운트 반영 전) */
-export function judge(
+/** 타구 → 결과 (수비는 없지만 실제 타구처럼: 세게 뜬 공은 홈런, 라인드라이브는 안타, 땅볼은 대개 아웃) */
+function landing(b: Batted, rr: (salt: number) => number) {
+  const { ev, la, spray, dist } = b;
+  const r = rr(4);
+  if (Math.abs(spray) > 45) return 'foul';
+  // 뜬공이 너무 높으면 (팝플라이) 대개 아웃, 가끔 뒤로 넘어가 파울
+  if (la >= 50) return r < 0.85 ? 'out' : 'foul';
+  if (la < 10) {
+    // 땅볼: 셀수록 내야를 빠져나감, 파울 라인 쪽으로 세게 가면 2루타
+    if (ev >= 155)
+      return r < 0.55
+        ? Math.abs(spray) > 30 && rr(5) < 0.3
+          ? 'double'
+          : 'single'
+        : 'out';
+    if (ev >= 135) return r < 0.35 ? 'single' : 'out';
+    if (ev >= 115) return r < 0.15 ? 'single' : 'out';
+    return r < 0.06 ? 'single' : 'out';
+  }
+  if (la < 25) {
+    // 라인드라이브: 세면 장타
+    if (ev >= 150)
+      return r < 0.48
+        ? 'single'
+        : r < 0.75
+          ? 'double'
+          : r < 0.78
+            ? 'triple'
+            : 'out';
+    if (ev >= 130) return r < 0.62 ? 'single' : r < 0.7 ? 'double' : 'out';
+    if (ev >= 110) return r < 0.5 ? 'single' : 'out';
+    return r < 0.3 ? 'single' : 'out';
+  }
+  // 뜬공: 펜스를 넘으면 홈런, 펜스 앞이면 장타 또는 뜬공 아웃
+  const fence = fenceAt(spray);
+  if (dist >= fence) return 'homer';
+  if (dist >= fence - 10)
+    return r < 0.5
+      ? 'double'
+      : r < 0.6 && Math.abs(spray) < 30
+        ? 'triple'
+        : 'out';
+  if (dist >= 70) return r < 0.15 ? 'single' : 'out';
+  return r < 0.3 ? 'single' : 'out';
+}
+
+/**
+ * 승부 결과와 타구: 안 치면 존 안 스트라이크·밖 볼, 못 맞히면 헛스윙
+ * 번트를 잘 대면 주자가 있고 2아웃 전이면 희생번트 (가끔 모두 살아 번트 안타), 아니면 낮은 확률로 번트 안타
+ * (2스트라이크 번트 파울은 삼진: settle에서)
+ */
+export function judgePitch(
+  g: Pick<Baseball, 'bases' | 'outs'>,
   pitch: number,
   swing: number,
   n: number
-): Exclude<Outcome, 'walk' | 'strikeout'> {
-  if (swing === TAKE) return inZone(zoneOf(pitch)) ? 'strike' : 'ball';
-  const q = contact(pitch, swing);
-  if (q <= 0) return 'whiff';
-  const spray = sprayOf(pitch, swing);
-  // 너무 당기거나 밀리면 파울 라인 밖
-  if (Math.abs(spray) > 1) return 'foul';
-  const r = roll(n, pitch, swing);
-  // 당겨치면 힘이 실림 (장타 쪽으로), 밀어치면 단타 쪽으로
-  const pull = Math.max(-1, Math.min(1, spray));
-  const p = Math.min(
-    0.999,
-    Math.max(0, r + (pull > 0.33 ? -0.08 : pull < -0.33 ? 0.08 : 0))
-  );
-  const off = Math.abs(effOffset(swing));
-  if (q === 1) return off >= 50 ? 'foul' : p < 0.5 ? 'foul' : 'out';
-  if (q === 2)
-    return p < 0.42 ? 'single' : p < 0.55 ? 'double' : p < 0.7 ? 'foul' : 'out';
-  // 단타 칸을 당겨칠수록 줄이고 장타 칸을 늘림
-  const sh = pull > 0.33 ? 0.08 : pull < -0.33 ? -0.1 : 0;
-  if (q === 3)
-    return r < 0.4 - sh
-      ? 'single'
-      : r < 0.62
-        ? 'double'
-        : r < 0.67
-          ? 'triple'
-          : r < 0.82 + sh
-            ? 'homer'
-            : 'out';
-  // 4: 타이밍·높이·좌우 다 맞은 존 안 공
-  return r < 0.3 - sh
-    ? 'single'
-    : r < 0.55
-      ? 'double'
-      : r < 0.62
-        ? 'triple'
-        : r < 0.92 + sh / 2
-          ? 'homer'
-          : 'out';
+): { outcome: Exclude<Outcome, 'walk' | 'strikeout'>; ball: Batted | null } {
+  if (swing === TAKE)
+    return { outcome: inZone(zoneOf(pitch)) ? 'strike' : 'ball', ball: null };
+  const b = batted(pitch, swing, n);
+  if (!b) return { outcome: 'whiff', ball: null };
+  const rr = (salt: number) => roll(n, pitch, swing, salt);
+  if (kindOf(swing) === BUNT) {
+    // 높이가 한 줄 어긋나면 파울이나 번트 뜬공
+    if (b.la > 30) return { outcome: rr(4) < 0.5 ? 'out' : 'foul', ball: b };
+    if (b.la < -30) return { outcome: 'foul', ball: b };
+    // 볼을 대면 파울이 잘 남
+    if (!inZone(zoneOf(pitch)) && rr(5) < 0.4)
+      return { outcome: 'foul', ball: b };
+    const runners = g.bases.some(Boolean) && g.outs < 2;
+    if (runners) return { outcome: rr(4) < 0.1 ? 'single' : 'sac', ball: b };
+    return { outcome: rr(4) < 0.22 ? 'single' : 'out', ball: b };
+  }
+  return { outcome: landing(b, rr), ball: b };
+}
+
+/** 결과만 (규칙 약속·테스트용, 주자 없는 0아웃 기준) */
+export function judge(pitch: number, swing: number, n: number) {
+  return judgePitch({ bases: [false, false, false], outs: 0 }, pitch, swing, n)
+    .outcome;
 }
 
 /** 주자 진루: k루타 (k = 4면 홈런), 들어온 점수 */
@@ -390,6 +516,13 @@ function advance(bases: Baseball['bases'], k: number) {
   return { bases: next, scored };
 }
 
+/** 희생번트: 주자만 한 베이스씩 (타자는 아웃) */
+function sacrifice(bases: Baseball['bases']) {
+  const [a, b, c] = bases;
+  const next: Baseball['bases'] = [false, a, b];
+  return { bases: next, scored: c ? 1 : 0 };
+}
+
 /** 볼넷: 밀려 나가는 주자만 */
 function walk(bases: Baseball['bases']) {
   const [a, b, c] = bases;
@@ -403,14 +536,15 @@ export function play(g: Baseball, m: number): Baseball | null {
   const moves = [...g.moves, m];
   if (g.pending === null) {
     // 피치 클락 위반: 안 던졌으니 타자는 지켜본 셈, 볼 하나
-    if (m === CLOCK) return settle(g, moves, CLOCK, TAKE, 'ball');
+    if (m === CLOCK) return settle(g, moves, CLOCK, TAKE, 'ball', null);
     if (!isPitch(m)) return null;
     const pitches: Baseball['pitches'] = [...g.pitches];
     pitches[pitcher(g)]++;
     return { ...g, pending: m, pitches, moves };
   }
   if (m !== TAKE && !isSwing(m)) return null;
-  return settle(g, moves, g.pending, m, judge(g.pending, m, moves.length));
+  const { outcome, ball } = judgePitch(g, g.pending, m, moves.length);
+  return settle(g, moves, g.pending, m, outcome, ball);
 }
 
 /** 한 승부 끝: 볼카운트·아웃·주자·점수·공수 교대·끝 */
@@ -419,7 +553,8 @@ function settle(
   moves: number[],
   pitch: number,
   m: number,
-  judged: Exclude<Outcome, 'walk' | 'strikeout'>
+  judged: Exclude<Outcome, 'walk' | 'strikeout'>,
+  ball: Batted | null
 ): Baseball {
   let outcome: Outcome = judged;
   let { outs, balls, strikes, bases } = g;
@@ -445,9 +580,21 @@ function settle(
       break;
     case 'foul':
       if (strikes < 2) strikes++;
+      // 2스트라이크 번트 파울은 삼진 (실제 규칙)
+      else if (m !== TAKE && kindOf(m) === BUNT) {
+        outcome = 'strikeout';
+        outs++;
+        next = true;
+      }
       break;
     case 'out':
       outs++;
+      next = true;
+      break;
+    case 'sac':
+      // 희생번트: 타자는 아웃, 주자는 한 베이스씩 (3루 주자는 들어옴)
+      outs++;
+      ({ bases, scored } = sacrifice(bases));
       next = true;
       break;
     default: {
@@ -511,7 +658,7 @@ function settle(
     moves,
     result,
     reason,
-    last: { pitch, swing: m, outcome, scored },
+    last: { pitch, swing: m, outcome, scored, ball },
   };
 }
 

@@ -14,7 +14,6 @@
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" vite.config.ts",
     "font": "node scripts/font.mjs",
     "dev:lan": "node scripts/font.mjs && vite --host",
-    "publish:ice": "npm run build && node scripts/publish-ice.mjs",
     "smoke": "docker run --rm -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/smoke.mjs /app/ && node /app/smoke.mjs'",
     "tour": "docker run --rm -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/tour.mjs /app/ && node /app/tour.mjs'",
     "monkey": "docker run --rm -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/monkey.mjs /app/ && node /app/monkey.mjs'",

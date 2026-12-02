@@ -195,6 +195,14 @@ export const RULES: Record<GameId, Rules> = {
 export const isGameId = (x: unknown): x is GameId =>
   typeof x === 'string' && Object.hasOwn(RULES, x);
 
+/**
+ * 규칙이 바뀐 게임의 규칙 버전 (저장한 판에 함께 적음): 옛 규칙으로 하던 판은 같은 기록이라도 결과가 달라지므로
+ * 불러오지 않고 새로 시작 (적지 않은 게임은 0)
+ * - 야구 2: 타격이 당겨치기·밀어치기·번트와 타구 속도·발사각으로 바뀜
+ */
+const RULE_VER: Partial<Record<GameId, number>> = { baseball: 2 };
+export const ruleVer = (kind: GameId) => RULE_VER[kind] ?? 0;
+
 /** 마지막 n수 무르기 (무를 수 없는 앞 수는 남김) */
 export const undoMoves = <G extends AnyGame>(R: Rules, g: G, n: number): G =>
   R.replay(g.moves.slice(0, Math.max(R.fixed, g.moves.length - n))) as G;

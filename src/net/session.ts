@@ -18,6 +18,7 @@ import {
   RULES,
   canUndo,
   isGameId,
+  ruleVer,
   undoFor,
   type AnyGame,
   type GameId,
@@ -488,6 +489,8 @@ export type Snapshot = {
   moves: number[];
   resigned: 'me' | 'peer' | null;
   peerName: string | null;
+  /** 규칙 버전 (옛 규칙으로 하던 판은 불러오지 않음) */
+  rv?: number;
 };
 
 export const snapshot = (s: Session): Snapshot | null =>
@@ -500,6 +503,7 @@ export const snapshot = (s: Session): Snapshot | null =>
         moves: s.game.moves,
         resigned: s.resigned,
         peerName: s.peerName,
+        rv: ruleVer(s.kind),
       }
     : null;
 
@@ -509,6 +513,7 @@ export function restore(x: unknown): Session | null {
   const o = x as Snapshot;
   if (o.role !== 'host' && o.role !== 'guest') return null;
   if (!isGameId(o.kind) || typeof o.guestFirst !== 'boolean') return null;
+  if ((o.rv ?? 0) !== ruleVer(o.kind)) return null;
   if (!Number.isInteger(o.round) || o.round < 1 || !Array.isArray(o.moves))
     return null;
   if (o.resigned !== null && o.resigned !== 'me' && o.resigned !== 'peer')

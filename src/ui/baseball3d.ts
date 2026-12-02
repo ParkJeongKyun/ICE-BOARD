@@ -1068,10 +1068,10 @@ export const mirrorAim = (aim: number) =>
   Math.floor(aim / G) * G + (G - 1 - (aim % G));
 
 /**
- * 노림마다 스윙 궤도 (오른손 타자, 포수 뒤에서 본 모습: 투수 쪽이 z+)
- * - 보통: 존을 수평으로 가로질러 가운데로
+ * 타격 방식마다 스윙 궤도 (오른손 타자, 포수 뒤에서 본 모습: 투수 쪽이 z+), 순서는 엔진의 방식 번호 (0 당겨치기 · 1 밀어치기)
  * - 당겨치기: 공을 앞 (투수 쪽)에서 맞힘. 배트 끝이 손보다 먼저 돌아 나와 3루 쪽을 향하고, 크게 감아 돎
  * - 밀어치기: 공을 끝까지 붙여 깊은 곳에서 맞힘. 손이 앞서고 배트 끝은 뒤처져 (인사이드아웃) 1루 쪽을 향하고, 높게 뻗어 마무리
+ * (번트는 휘두르지 않고 배트를 눕혀 댐: batAt에서 따로)
  */
 const SWING_PATH: {
   /** 맞히는 자리의 손 (기다리는 자리 → 이곳) */
@@ -1083,12 +1083,6 @@ const SWING_PATH: {
   /** 마무리 배트 방향 */
   finish: V;
 }[] = [
-  {
-    hand: [-0.4, 0.02, 0.06],
-    hit: [1, 0.02, 0.06],
-    at: 0.55,
-    finish: [0.1, 0.42, -0.9],
-  },
   {
     hand: [-0.44, 0.04, 0.26],
     hit: [1, 0.02, 0.75],
@@ -1103,29 +1097,36 @@ const SWING_PATH: {
   },
 ];
 
-/** 배트: 자리 (9×9 칸: 높이·좌우), 휘두름 k (−1 기다림, 0~1 휘두름), 노림 (0 보통 · 1 당겨치기 · 2 밀어치기), 20단계 */
+/**
+ * 배트: 자리 (9×9 칸: 높이·좌우), 휘두름 k (−1 기다림, 0~1 휘두름), 타격 방식 (0 당겨치기 · 1 밀어치기 · 2 번트), 20단계
+ * 번트는 기다릴 때부터 배트를 눕혀 존 앞에 대고, 공에 댈 때 앞으로 살짝 밀어 줌 (윗손은 배트 가운데 쪽으로)
+ */
 export function batAt(aim: number, k: number, intent = 0) {
   const step = k < 0 ? -1 : Math.round(Math.min(1, k) * 20);
   const kk = step < 0 ? -1 : step / 20;
-  // 기다리는 자세는 노림과 상관없이 같음 (그림도 하나만)
-  const it = step < 0 ? 0 : intent;
+  // 휘두르는 스윙의 기다리는 자세는 방식과 상관없이 같음 (그림도 하나만), 번트 자세는 따로
+  const it = step < 0 && intent !== 2 ? 0 : intent;
+  const bunt = it === 2;
   const path = SWING_PATH[it] ?? SWING_PATH[0];
   const y = cellY(Math.floor(aim / G));
   // 좌우: 배럴이 그 칸을 지나게 손·배트를 통째로 옮김
   const dx = cellX(aim % G) - SWEET_X;
   // 손: 타석 (왼쪽)에서 앞으로 나오며 휘두름
   const e = kk < 0 ? 0 : kk < 0.5 ? 2 * kk * kk : 1 - (-2 * kk + 2) ** 2 / 2;
-  const hand: V = lerp(
-    [-0.62 + dx, y + 0.34, 0.22],
-    [path.hand[0] + dx, y + path.hand[1], path.hand[2]],
-    e
-  );
+  const hand: V = bunt
+    ? [-0.49 + dx, y + 0.03, 0.1 + (kk < 0 ? 0 : 0.07 * Math.sin(Math.PI * kk))]
+    : lerp(
+        [-0.62 + dx, y + 0.34, 0.22],
+        [path.hand[0] + dx, y + path.hand[1], path.hand[2]],
+        e
+      );
   // 배트 방향: 기다림 (어깨 위로 비스듬히 세움) → 존을 가로지름 (노림마다 각도) → 마무리 (노림마다)
   const idle: V = norm([0.1, 0.82, 0.52]);
   const hitDir: V = norm(path.hit);
   const finish: V = norm(path.finish);
-  const dir =
-    kk < 0
+  const dir = bunt
+    ? norm([1, 0.1, 0.12])
+    : kk < 0
       ? idle
       : kk < path.at
         ? norm(lerp(idle, hitDir, kk / path.at))
@@ -1170,7 +1171,12 @@ export function batAt(aim: number, k: number, intent = 0) {
     { k: 's', c: knob, r: 0.021, m: 'grip' },
     // 장갑 낀 두 손
     { k: 's', c: hand, r: 0.05, m: 'batGlove' },
-    { k: 's', c: add(hand, mul(dir, 0.08)), r: 0.05, m: 'batGlove' },
+    {
+      k: 's',
+      c: add(hand, mul(dir, bunt ? 0.34 : 0.08)),
+      r: 0.05,
+      m: 'batGlove',
+    },
   ];
   return render(prims, `bat${aim}:${step}:${it}`);
 }
@@ -1206,17 +1212,85 @@ export function warm(onDone?: () => void) {
   for (let a = 0; a < SLOT_POSE.length; a++)
     for (let s = 0; s <= 32; s++) jobs.push(() => pitcherAt(s / 32, a));
   const mid = 4 * G + 4;
-  for (let s = 0; s <= 20; s++) jobs.push(() => batAt(mid, s / 20));
+  for (const kind of [0, 1])
+    for (let s = 0; s <= 20; s++) jobs.push(() => batAt(mid, s / 20, kind));
   for (let r = 2; r <= 6; r++)
     for (let c = 2; c <= 6; c++) jobs.push(() => batAt(r * G + c, -1));
   return runJobs(jobs, onDone);
 }
 
-/** 배트를 다른 칸으로 옮기거나 노림을 바꾸면 그 칸·노림의 휘두름을 미리 (스윙 순간 끊기지 않게) */
-export function warmBat(aim: number, intent = 0) {
-  const jobs: (() => void)[] = [() => batAt(aim, -1)];
-  for (let s = 0; s <= 20; s++) jobs.push(() => batAt(aim, s / 20, intent));
+/**
+ * 배트를 다른 칸으로 옮기거나 번트 자세를 바꾸면 그 칸의 휘두름을 미리 (스윙 순간 끊기지 않게):
+ * 당겨치기·밀어치기는 휘두르는 순간 고르니 둘 다, 번트 자세면 번트만
+ */
+export function warmBat(aim: number, bunt = false) {
+  const kinds = bunt ? [2] : [0, 1];
+  const jobs: (() => void)[] = [() => batAt(aim, -1, bunt ? 2 : 0)];
+  for (const kind of kinds)
+    for (let s = 0; s <= 20; s++) jobs.push(() => batAt(aim, s / 20, kind));
   return runJobs(jobs);
+}
+
+/* ---------- 타구 (맞은 공이 날아감) ---------- */
+/** 타구 길 한 점의 간격 (초) */
+export const PATH_DT = 1 / 60;
+/**
+ * 맞은 공이 날아가는 길 (PATH_DT마다 3D 자리, 맞은 자리에서 시작): 엔진이 정한 타구 속도·발사각·방향·비거리 그대로
+ * - 뜬 공: 비거리 (dist)에 떨어지도록 포물선 (공기 저항을 줄인 중력으로 맞춤), 그 뒤 튀고 굴러감
+ * - 땅볼: 바로 땅에 닿아 낮게 튀며 굴러가다 멈춤 (세게 맞을수록 멀리)
+ * - 방향: 오른손 타자의 당겨치기 (+)는 3루 쪽 (x−), 왼손은 거울
+ * - 아웃이면 잡힌 곳에서 멈춤 (수비수는 안 그리지만 결과와 맞게): 뜬 공 ('air')은 땅에 닿기 직전, 땅볼 ('ground')은 내야 끝 (35m)
+ * - 굴러가는 공은 펜스 (fence: 방향 → 거리)에서 멈춤
+ */
+export function battedPath(
+  b: { ev: number; la: number; spray: number; dist: number },
+  hand: number,
+  from: V,
+  caught: 'air' | 'ground' | null = null,
+  fence?: (spray: number) => number
+): V[] {
+  const sp = b.ev / 3.6;
+  const la = (b.la * Math.PI) / 180;
+  const side = hand === 1 ? 1 : -1;
+  const th = (b.spray * Math.PI) / 180;
+  const horiz = sp * Math.cos(la);
+  let vx = horiz * Math.sin(th) * side;
+  let vz = horiz * Math.cos(th);
+  let vy = sp * Math.sin(la);
+  // 뜬 공은 비거리에 맞춘 중력 (v² sin2θ / 거리), 땅볼·낮은 공은 보통 중력
+  const range = (horiz * 2 * vy) / 9.8;
+  const g = b.la > 5 && b.dist > 0 && range > 0 ? (9.8 * range) / b.dist : 9.8;
+  let [x, y, z] = from;
+  let landed = false;
+  const out: V[] = [];
+  for (let i = 0; i < 300; i++) {
+    out.push([x, y, z]);
+    x += vx * PATH_DT;
+    z += vz * PATH_DT;
+    vy -= g * PATH_DT;
+    y += vy * PATH_DT;
+    // 잡힌 공: 뜬 공은 땅에 닿기 직전, 땅볼은 내야 끝에서
+    if (caught === 'air' && y <= 0.3 && vy < 0) break;
+    if (caught === 'ground' && Math.hypot(x, z) >= 35) break;
+    // 땅에 닿은 뒤 굴러가는 공은 펜스 앞에서 멈춤 (넘어가는 건 날아가는 공만)
+    if (fence && landed && Math.hypot(x, z) >= fence(b.spray)) break;
+    if (y <= 0) {
+      // 땅에 닿음: 튀고 (반발 0.4), 마찰로 느려짐
+      landed = true;
+      y = 0;
+      vy = Math.abs(vy) > 1.2 ? -vy * 0.4 : 0;
+      const f =
+        vy === 0
+          ? Math.max(0, 1 - (6 * PATH_DT) / Math.max(0.5, Math.hypot(vx, vz)))
+          : 0.72;
+      vx *= f;
+      vz *= f;
+      if (Math.hypot(vx, vz) < 0.3 && vy === 0) break;
+    }
+    // 관중석 너머로 사라지면 그만
+    if (Math.hypot(x, z) > 170) break;
+  }
+  return out;
 }
 
 /* ---------- 공 ---------- */

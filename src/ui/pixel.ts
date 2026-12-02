@@ -457,8 +457,8 @@ export function boardHeight() {
   return Math.max(200, innerHeight - (landscapePhone ? 24 : 250));
 }
 
-/** 휴대폰 진동 (지원하는 기기만, 짧게, 첫 화면에서 끌 수 있음): 상대가 둔 것을 알림 */
-export function buzz(ms = 12) {
+/** 휴대폰 진동 (지원하는 기기만, 짧게, 첫 화면에서 끌 수 있음): 상대가 둔 것을 알림, 길이 (ms) 또는 패턴 (울림·쉼·울림…) */
+export function buzz(ms: number | number[] = 12) {
   if (!loadBuzz()) return;
   try {
     navigator.vibrate?.(ms);

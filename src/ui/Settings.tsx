@@ -1,11 +1,12 @@
 /*
- * 설정 창 (첫 화면·대전 화면의 [설정]): 언어 (한국어·English), 배경 음악 (켜고 끔·크기), 온라인 이름 (첫 화면에서만), 진동 (지원하는 기기만)
+ * 설정 창 (첫 화면·대전 화면의 [설정]): 언어 (한국어·English), 배경 음악 (켜고 끔·크기), 효과음 (야구 타격음), 온라인 이름 (첫 화면에서만), 진동 (지원하는 기기만)
  * 고른 값은 바로 이 브라우저에 저장, 바깥을 누르거나 Esc·X로 닫음
  */
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { loadBuzz, saveBuzz } from './store';
 import { loadMusic, loadMusicVol, setMusic, setMusicVol } from './music';
+import { loadSfx, saveSfx } from './sfx';
 import { useEscape } from './escape';
 import { L, setLang, useLang } from './i18n';
 import { IconButton } from './icons';
@@ -24,6 +25,7 @@ export default function Settings({
   const [vibrate, setVibrate] = useState(loadBuzz);
   const [music, setMusicOn] = useState(loadMusic);
   const [vol, setVol] = useState(loadMusicVol);
+  const [sfx, setSfx] = useState(loadSfx);
   const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
   const close = useRef<HTMLButtonElement>(null);
   const lang = useLang();
@@ -113,6 +115,23 @@ export default function Settings({
               }}
             />
           )}
+        </div>
+        <div className="row">
+          <span>{L('효과음', 'Sound effects')}</span>
+          <button
+            className="switch"
+            role="switch"
+            aria-checked={sfx}
+            onClick={() => {
+              saveSfx(!sfx);
+              setSfx(!sfx);
+            }}
+          >
+            <i className="track" aria-hidden="true">
+              <i className="knob" />
+            </i>
+            {sfx ? L('켜짐', 'On') : L('꺼짐', 'Off')}
+          </button>
         </div>
         <div className="row">
           <span>{L('진동', 'Vibration')}</span>
