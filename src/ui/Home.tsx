@@ -32,6 +32,10 @@ import {
 } from './store';
 import { Button, C, PHONE, panel, pixelBox } from './theme';
 
+// 하단 저작권 표시: ICE · ICE Docs와 같은 꼴, 처음 공개한 해 (2026)부터 빌드한 해까지 (같으면 한 해만)
+const YEAR = new Date().getFullYear();
+const COPYRIGHT_YEARS = YEAR > 2026 ? `2026-${YEAR}` : '2026';
+
 export type Resume =
   { t: 'ai'; save: AiSave } | { t: 'online'; session: Session };
 
@@ -312,6 +316,7 @@ export default function Home({
           {L('개인정보 처리방침', 'Privacy')}
         </a>{' '}
         · v{__APP_VERSION__}
+        <p>© {COPYRIGHT_YEARS} Park Jeong Kyun</p>
       </footer>
       {rules && <Rules kind={kind} onClose={() => setRules(false)} />}
       {settings && (
@@ -560,6 +565,9 @@ const Wrap = styled.main`
 
     a {
       color: inherit;
+    }
+    p {
+      margin: 0.3em 0 0;
     }
   }
 
