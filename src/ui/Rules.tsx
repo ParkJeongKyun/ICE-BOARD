@@ -194,8 +194,8 @@ const text = (kind: GameId | 'tetris'): { title: string; items: Item[] } => {
             'Arm slot changes every pitch: overhand releases high, fastest with big vertical break; three-quarter is balanced; sidearm releases wide, a bit slower with big horizontal run; underhand releases low, slowest but seems to rise.'
           ),
           L(
-            '타자: 배트를 위아래·좌우로 (존 밖까지) 옮겨 두고, 공이 존에 닿는 순간 보내고 싶은 쪽으로 쳐요. 왼쪽 클릭 (Z)은 왼쪽 (3루 쪽), 오른쪽 클릭 (X)은 오른쪽 (1루 쪽)으로: 우타는 왼쪽이 당겨치기, 좌타는 오른쪽이 당겨치기예요. 휴대폰은 판을 끌어 배트를 맞추고 아래 [◀ 당겨치기|밀어치기 ▶] 단추로 (공이 올 때 판을 누르면 당겨치기). 번트는 공이 오기 전에 자세를 잡아요 (B·[번트 자세]). 안 휘두르면 지켜봐요.',
-            'Batter: move the bat up/down/left/right (even outside the zone) and hit toward a side as the ball reaches the zone. Left click (Z) hits to the left (third-base side), right click (X) to the right: for righties left is pulling, for lefties right is pulling. On phones, drag the field to place the bat and use the [◀ Pull|Opposite field ▶] buttons (tapping the field as the ball arrives pulls). Square to bunt before the pitch (B or Bunt stance). Do nothing to take it.'
+            '타자: 배트를 위아래·좌우로 (존 밖까지) 옮겨 두고, 공이 존에 닿는 순간 보내고 싶은 쪽으로 쳐요. 왼쪽 클릭 (Z)은 왼쪽 (3루 쪽), 오른쪽 클릭 (X)은 오른쪽 (1루 쪽)으로: 우타는 왼쪽이 당겨치기, 좌타는 오른쪽이 당겨치기예요. 휴대폰은 판을 끌어 배트를 맞추고 아래 [◀ 당겨치기|밀어치기 ▶] 단추로 쳐요. 공이 올 때 판을 톡 누르면 치는 때로 방향이 정해져요 (일찍이면 당겨치기, 늦으면 밀어치기). 번트는 B (휴대폰은 판을 꾹 누르거나 [누르는 동안 번트])를 누르고 있는 동안 자세를 잡고, 공이 오면 저절로 대요. 그동안 배트를 옮길 수 있고, 떼면 거둬들여요. 안 휘두르면 지켜봐요.',
+            'Batter: move the bat up/down/left/right (even outside the zone) and hit toward a side as the ball reaches the zone. Left click (Z) hits to the left (third-base side), right click (X) to the right: for righties left is pulling, for lefties right is pulling. On phones, drag the field to place the bat and use the [◀ Pull|Opposite field ▶] buttons. Tapping the field as the ball arrives picks the side by timing (early pulls, late goes the other way). Hold B (on phones, press and hold the field or Hold to bunt) to square around; the bat meets the ball on its own as it arrives. You can still move the bat while holding, and letting go pulls it back. Do nothing to take it.'
           ),
           L(
             '당겨치기는 힘: 공을 조금 앞에서 (일찍) 맞혀야 하고 타이밍·좌우가 빡빡하지만 세게 날아가 장타·홈런이 나와요. 밀어치기는 맞히기: 조금 늦게 (끝까지 보고) 맞히고 타이밍·좌우가 넉넉하지만 덜 세게, 단타 위주예요. 몸쪽 공은 당겨치기가, 바깥쪽 공은 밀어치기가 잘 맞아요 (반대 끝 코스는 빗맞음).',
@@ -206,8 +206,8 @@ const text = (kind: GameId | 'tetris'): { title: string; items: Item[] } => {
             "Batted balls behave like the real thing: bat level with the ball makes a line drive (usually a hit), one row under the ball a fly ball (hard ones clear the fence, soft ones are caught), one row over a grounder (hard ones get through, most are outs), two rows off a mishit (pop-up or weak roller). Better timing, the sweet spot and faster pitches make it fly harder; balls outside the zone come off softer. A small field at the bottom right shows the ball's path, with exit speed, launch angle and distance at the top."
           ),
           L(
-            '번트: 타이밍은 넉넉하고 배트 높이·좌우를 공에 맞추면 앞에 굴려요. 주자가 있고 2아웃 전이면 희생번트 (주자가 한 베이스씩, 타자는 아웃), 주자가 없으면 가끔 번트 안타. 한 줄 어긋나면 파울이나 번트 뜬공, 2스트라이크에서 번트 파울은 삼진이에요.',
-            'Bunting: timing is easy, match the bat height and spot to the ball to roll it in front. With runners on and fewer than two outs it is a sacrifice (runners move up a base, the batter is out); with nobody on it is sometimes a bunt single. One row off fouls it or pops it up, and a foul bunt with two strikes is a strikeout.'
+            '번트: 배트 높이를 공에 맞추면 앞에 굴려요. 배트를 눕혀 대니 좌우는 두 칸까지 닿지만, 두 칸이면 배트 끝에 맞아 파울이 잘 나요. 주자가 있고 2아웃 전이면 희생번트 (주자가 한 베이스씩, 타자는 아웃), 주자가 없으면 가끔 번트 안타. 한 줄 어긋나면 파울이나 번트 뜬공, 2스트라이크에서 번트 파울은 삼진이에요.',
+            'Bunting: match the bat height to the ball to roll it in front. The bat is level, so it reaches two columns either side, but at two columns the ball comes off the end and often goes foul. With runners on and fewer than two outs it is a sacrifice (runners move up a base, the batter is out); with nobody on it is sometimes a bunt single. One row off fouls it or pops it up, and a foul bunt with two strikes is a strikeout.'
           ),
           L(
             '안 친 공: 존 안은 스트라이크, 밖은 볼. 4볼 볼넷, 3스트라이크 삼진, 2스트라이크 뒤 파울은 그대로.',

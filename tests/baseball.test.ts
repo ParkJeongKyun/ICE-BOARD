@@ -396,6 +396,25 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     expect(sac!.last!.ball!.ev).toBeLessThan(70);
     // 번트는 배트가 두 줄 어긋나면 못 댐
     expect(batted(pitchMove(0, 40), swingMove(22, 9, BUNT), 1)).toBeNull();
+    // 배트를 눕혀 대니 좌우는 두 칸까지 댐 (세 칸이면 못 댐)
+    expect(batted(pitchMove(0, 40), swingMove(42, 9, BUNT), 1)).not.toBeNull();
+    expect(batted(pitchMove(0, 40), swingMove(43, 9, BUNT), 1)).toBeNull();
+    // 두 칸 (배트 끝)이면 옆으로 크게 빗나가 절반쯤 파울 라인 밖, 가운데면 늘 안쪽
+    const wide = (aim: number) => {
+      let out = 0;
+      for (let n = 0; n < 200; n++)
+        if (
+          Math.abs(
+            batted(pitchMove(0, 40), swingMove(aim, 9, BUNT), n)!.spray
+          ) > 45
+        )
+          out++;
+      return out / 200;
+    };
+    expect(wide(40)).toBe(0);
+    expect(wide(41)).toBe(0);
+    expect(wide(42)).toBeGreaterThan(0.3);
+    expect(wide(42)).toBeLessThan(0.7);
     // 2스트라이크에서 번트 파울: 삼진
     let k2 = newBaseball();
     k2 = pa(k2, 0, 40, TAKE);

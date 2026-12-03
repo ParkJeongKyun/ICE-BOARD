@@ -153,6 +153,10 @@ const TYPE_EN = [
 const SPIN = [0, 1, 2, 0, 2, 2, 1, 0, 0, 0, 0, 2, 1];
 const SPIN_MS = [22, 30, 26, 30, 23, 24, 70, 140, 24, 900, 90, 28, 26];
 const KIND_EN = ['Pull', 'Opposite field', 'Bunt'];
+/** 판을 톡 눌러 칠 때: 방향을 치는 때로 정함 (swing의 방식 대신) */
+const AUTO = -1;
+/** 판을 이만큼 꾹 누르고 있으면 번트 자세 (ms, 톡 누르기 250ms보다 넉넉히 길게) */
+const BUNT_HOLD_MS = 400;
 /**
  * 보내고 싶은 쪽 (화면 왼쪽 'L' = 3루 쪽 · 오른쪽 'R' = 1루 쪽) → 타격 방식: 마우스 왼쪽·오른쪽 클릭, Z·X 키, 휴대폰 단추
  * 우타는 왼쪽이 당겨치기, 좌타는 오른쪽이 당겨치기
@@ -419,8 +423,15 @@ export default function BaseballBoard({
         : 0;
   const oppSlot =
     peer !== null ? infoSlot(peer) : oppPitch !== null ? slotOf(oppPitch) : 0;
+  // 온라인 새 판: 상대도 선수를 다 골라야 (고르면 상대가 알림을 보냄) 첫 공을 던짐
+  //  (예전에는 먼저 고른 투수가 상대가 고르는 중에도 던질 수 있었음)
+  const peerChoosing = onTell !== undefined && fresh && peer === null;
   const myTurn =
-    playable && !setup && game.result === null && toMove(game) === me;
+    playable &&
+    !setup &&
+    !peerChoosing &&
+    game.result === null &&
+    toMove(game) === me;
   /**
    * 승부 사이 쉼: 앞 승부 (공·타구·결과 글)가 끝나기 전엔 다음 공을 못 던짐 ('play'),
    * 공수 교대 때는 더 길게 쉬고 그동안 배트도 숨김 ('turn': 투수·타자 그림이 겹치지 않게)
@@ -446,11 +457,11 @@ export default function BaseballBoard({
   };
   /** 칸 가운데로 (키보드) */
   const placeCell = (z: number) => placeBat(...gridOf(z));
-  /** 번트 자세 (공이 오기 전에 잡음: 켜 두면 휘두르지 않고 배트를 대고, 타석이 끝나면 풀림) */
+  /**
+   * 번트 자세: B 키·[번트] 단추를 누르고 있는 동안만 (그동안 배트는 마우스·손가락·방향키를 따라 움직임)
+   * 공이 홈에 닿을 때까지 누르고 있으면 저절로 대고, 그 전에 떼면 번트를 거둬들인 것 (지켜봄)
+   */
   const [bunt, setBunt] = useState(false);
-  // 타석이 바뀌면 (볼·스트라이크가 처음으로) 번트 자세는 풀림
-  const atBat = `${game.inning}:${game.half}:${game.outs}:${game.bases.join()}:${game.runs.join()}`;
-  useEffect(() => setBunt(false), [atBat]);
   /** 투구 타이밍 막대가 움직이기 시작한 때 (null: 아직 안 누름) */
   const [meter, setMeter] = useState<number | null>(null);
   // 차례가 바뀌거나 (피치 클락 위반·무르기로 같은 투수 차례가 다시 와도) 막대는 처음부터
@@ -717,6 +728,13 @@ export default function BaseballBoard({
   const pitchTurn = game.result === null && game.pending === null;
   const [clock, setClock] = useState({ len, start: Date.now() });
   if (clock.len !== len) setClock({ len, start: Date.now() });
+  // 선수를 고르는 동안 (나든 상대든)은 시계를 멈추고, 둘 다 고르면 2분부터 다시
+  const clockPaused = setup || peerChoosing;
+  const [wasPaused, setWasPaused] = useState(clockPaused);
+  if (wasPaused !== clockPaused) {
+    setWasPaused(clockPaused);
+    if (!clockPaused) setClock({ len, start: Date.now() });
+  }
   const [tick, setTick] = useState(() => Date.now());
   useEffect(() => {
     if (!pitchTurn) return;
@@ -724,7 +742,7 @@ export default function BaseballBoard({
     return () => clearInterval(t);
   }, [pitchTurn]);
   const clockLeft =
-    clock.len === len
+    clock.len === len && !clockPaused
       ? Math.max(0, CLOCK_MS - Math.max(0, tick - clock.start))
       : CLOCK_MS;
   const fired = useRef(-1);
@@ -901,12 +919,19 @@ export default function BaseballBoard({
   /**
    * 스윙 (지금 때·배트 자리, 방식): 언제든 휘두를 수 있지만, 날아오는 공에 댄 첫 스윙만 수로 셈
    * 번트 자세면 어떤 단추·클릭이든 번트 (휘두르지 않고 댐)
+   * AUTO (판을 톡 누름): 실제 타격처럼 치는 때로 방향을 정함, 공이 존에 닿기 전이면 당겨치기 · 뒤면 밀어치기
    */
   const swing = (how: number = PULL) => {
     if (!readyBat) return;
-    const kind = bunt ? BUNT : how;
     const a = anim.current;
     const now = performance.now();
+    const kind = bunt
+      ? BUNT
+      : how !== AUTO
+        ? how
+        : a && ballLive(now) && now >= a.release + flightMs(a.pitch)
+          ? PUSH
+          : PULL;
     const [x, y] = pos.current;
     const h = Math.round(y) * GRID + Math.round(x);
     const shot: SwingShot = {
@@ -930,6 +955,41 @@ export default function BaseballBoard({
     );
     onMove(swingMove(h, time, kind, prefs.bats));
   };
+  const swingRef = useRef(swing);
+  swingRef.current = swing;
+  /** [번트] 단추: 누르고 있는 동안 번트 자세 (손가락이 단추 밖으로 미끄러져도 뗄 때까지) */
+  const holdBunt = {
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      // 눌러도 초점은 그대로 (Space가 스윙 대신 이 단추를 누르지 않게)
+      e.preventDefault();
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      setBunt(true);
+    },
+    onPointerUp: () => setBunt(false),
+    onPointerCancel: () => setBunt(false),
+    onLostPointerCapture: () => setBunt(false),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  };
+  // 번트 자세로 기다리면 공이 홈에 닿는 때 지금 배트 자리로 저절로 댐
+  useEffect(() => {
+    if (!batting || !bunt) return;
+    let raf = 0;
+    const check = () => {
+      const a = anim.current;
+      if (
+        a &&
+        a.live &&
+        !a.swing &&
+        performance.now() >= a.release + flightMs(a.pitch)
+      ) {
+        swingRef.current(BUNT);
+        return;
+      }
+      raf = requestAnimationFrame(check);
+    };
+    raf = requestAnimationFrame(check);
+    return () => cancelAnimationFrame(raf);
+  }, [batting, bunt]);
   /**
    * 던지기: 처음 누르면 타이밍 막대가 움직이기 시작, 한 번 더 누르면 그 자리에서 멈춰 던짐
    * 가운데에서 멀수록 노린 칸에서 무작위로 빗나감 (빗나간 실제 칸을 수에 담아 두 쪽이 같음)
@@ -975,6 +1035,10 @@ export default function BaseballBoard({
     t: number;
     x: number;
     y: number;
+    /** 길게 누르기 (번트 자세) 타이머, 끌기 시작하면 취소 */
+    hold?: ReturnType<typeof setTimeout>;
+    /** 이 손가락이 번트 자세를 잡고 있음 */
+    bunt?: boolean;
   } | null>(null);
 
   const onDown = (e: React.PointerEvent) => {
@@ -998,17 +1062,25 @@ export default function BaseballBoard({
     }
     // 손가락: 다른 손가락이 배트를 잡고 있으면 지금 배트 자리로 스윙 (두 손으로)
     if (batFinger.current && batFinger.current.id !== e.pointerId)
-      return swing();
+      return swing(AUTO);
     // 누른 자리로 배트
     placeBat(...cellPosAt(p.x, p.y));
     // 공이 날아오는 중이면 그 자리로 바로 스윙 (마우스 클릭처럼), 아니면 끄는 대로 배트가 따라옴
-    if (ballLive()) return swing();
-    batFinger.current = {
+    if (ballLive()) return swing(AUTO);
+    const finger: NonNullable<typeof batFinger.current> = {
       id: e.pointerId,
       t: performance.now(),
       x: e.clientX,
       y: e.clientY,
     };
+    // 끌지 않고 꾹 누르고 있으면 번트 자세 (투구 전에 잡음, 그 뒤로 끌면 번트 자세로 배트가 따라옴)
+    finger.hold = setTimeout(() => {
+      if (batFinger.current !== finger) return;
+      finger.bunt = true;
+      setBunt(true);
+      navigator.vibrate?.(15);
+    }, BUNT_HOLD_MS);
+    batFinger.current = finger;
     try {
       e.currentTarget.setPointerCapture?.(e.pointerId);
     } catch {
@@ -1021,7 +1093,13 @@ export default function BaseballBoard({
     if (!readyBat) return;
     if (e.pointerType === 'mouse') {
       if (performance.now() - keyAt.current < 1000) return;
-    } else if (batFinger.current?.id !== e.pointerId) return;
+    } else {
+      const f = batFinger.current;
+      if (f?.id !== e.pointerId) return;
+      // 끌기 시작하면 길게 누르기 (번트)는 아님
+      if (!f.bunt && Math.hypot(e.clientX - f.x, e.clientY - f.y) >= 10)
+        clearTimeout(f.hold);
+    }
     const p = at(e);
     placeBat(...cellPosAt(p.x, p.y));
   };
@@ -1031,11 +1109,14 @@ export default function BaseballBoard({
     const h = batFinger.current;
     if (h?.id !== e.pointerId) return;
     batFinger.current = null;
+    clearTimeout(h.hold);
+    // 번트 자세를 잡던 손가락을 떼면 번트를 거둬들임
+    if (h.bunt) return setBunt(false);
     const tap =
       e.type === 'pointerup' &&
       performance.now() - h.t < 250 &&
       Math.hypot(e.clientX - h.x, e.clientY - h.y) < 10;
-    if (tap) swing();
+    if (tap) swing(AUTO);
   };
 
   // 키보드: 투수 (1·2·3 구종, 방향키 코스, Space/Enter 던지기·멈추기), 타자 (방향키·WASD 배트 자리, Space/Enter 스윙)
@@ -1086,17 +1167,28 @@ export default function BaseballBoard({
         else return;
       } else {
         if (d) placeCell(nudge(aim, d[0], d[1]));
-        // Z 왼쪽으로 · X 오른쪽으로 (우타는 Z가 당겨치기), Space·Enter 당겨치기, B 번트 자세 켜고 끔
+        // Z 왼쪽으로 · X 오른쪽으로 (우타는 Z가 당겨치기), Space·Enter 당겨치기, B 누르는 동안 번트 자세
         else if (k === 'z' || k === 'Z') swing(kindToward('L', prefs.bats));
         else if (k === 'x' || k === 'X') swing(kindToward('R', prefs.bats));
-        else if (k === 'b' || k === 'B') setBunt((v) => !v);
+        else if (k === 'b' || k === 'B') setBunt(true);
         else if (k === ' ' || k === 'Enter') swing(PULL);
         else return;
       }
       e.preventDefault();
     };
+    // B를 떼거나 창을 벗어나면 번트 자세를 풂 (초점이 어디 있든)
+    const keyUp = (e: KeyboardEvent) => {
+      if (e.key === 'b' || e.key === 'B') setBunt(false);
+    };
+    const blur = () => setBunt(false);
     addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
+    addEventListener('keyup', keyUp);
+    addEventListener('blur', blur);
+    return () => {
+      removeEventListener('keydown', key);
+      removeEventListener('keyup', keyUp);
+      removeEventListener('blur', blur);
+    };
   });
 
   /** 터치패드: 끈 만큼 (칸 단위) 배트를 옮김 */
@@ -1104,54 +1196,75 @@ export default function BaseballBoard({
     placeBat(pos.current[0] + dx, pos.current[1] + dy);
   const side = (s: Side) => (s === 1 ? L('원정', 'Away') : L('홈', 'Home'));
   const hint =
-    rest === 'turn'
-      ? L('공수 교대 중…', 'Switching sides…')
-      : rest && myTurn && game.pending === null
-        ? L('다음 공 준비 중…', 'Getting ready…')
-        : pitching
+    !setup && peerChoosing
+      ? L('상대가 선수를 고르는 중…', 'Opponent is choosing a player…')
+      : rest === 'turn'
+        ? L('공수 교대 중…', 'Switching sides…')
+        : readyBat && bunt && !batting
           ? touch
-            ? meter !== null
-              ? L(
-                  '막대가 가운데일 때 [멈춰 던지기]·판을 눌러요 (어긋날수록 빗나감)',
-                  'Tap Release (or the field) when the bar is centered (off-center = wild)'
-                )
-              : L(
-                  '판을 눌러 코스 · 아래에서 구종 · [던지기]로 타이밍 막대',
-                  'Tap the field for a spot · pick a pitch below · Pitch for the timing bar'
-                )
-            : meter !== null
-              ? L(
-                  '막대가 가운데일 때 Space·클릭 (어긋날수록 빗나감)',
-                  'Space/click when the bar is centered (off-center = wild)'
-                )
-              : L(
-                  '코스: 클릭·방향키 · 구종: 1·2·3 · 던지기: 한 번 더 클릭·Space → 타이밍 막대',
-                  'Spot: click/arrows · Pitch: 1·2·3 · Throw: click again/Space → timing bar'
-                )
-          : batting
-            ? touch
-              ? L(
-                  bunt
-                    ? '번트 자세: 공이 올 때 판·[번트]를 누르면 배트를 대요 (배트 높이를 공에 맞춰요)'
-                    : '배트를 끌어 맞추고, 공이 올 때 아래 단추로 친 쪽으로 (판을 누르면 당겨치기)',
-                  bunt
-                    ? 'Bunt stance: tap the field or Bunt as the ball arrives (match the bat height to the ball)'
-                    : 'Drag the bat into place, then hit toward a side with the buttons below (tapping the field pulls)'
-                )
-              : L(
-                  '배트: 마우스·방향키 · 왼쪽 클릭 (Z)은 왼쪽, 오른쪽 클릭 (X)은 오른쪽으로 침 · Space 당겨치기 · B 번트 자세',
-                  'Bat: mouse/arrows · Left click (Z) hits to the left, right click (X) to the right · Space pulls · B bunt stance'
-                )
-            : game.result === null
-              ? game.pending === null
-                ? readyBat
+            ? L(
+                '번트: 누르고 있으면 공이 올 때 저절로 대요. 끌어서 배트 높이를 공에 맞춰요 (떼면 거둬들임)',
+                'Bunt: keep holding and the bat squares as the ball arrives. Drag to match the bat to the ball (let go to pull back)'
+              )
+            : L(
+                '번트: B를 누르고 있으면 공이 올 때 저절로 대요. 마우스·방향키로 배트 높이를 공에 맞춰요 (떼면 거둬들임)',
+                'Bunt: hold B and the bat squares as the ball arrives. Move it to the ball with the mouse/arrows (let go to pull back)'
+              )
+          : rest && myTurn && game.pending === null
+            ? L('다음 공 준비 중…', 'Getting ready…')
+            : pitching
+              ? touch
+                ? meter !== null
                   ? L(
-                      '투수가 공을 고르는 중… 배트 자리를 미리 맞춰 두세요',
-                      'Pitcher is choosing… set your bat position'
+                      '막대가 가운데일 때 [멈춰 던지기]·판을 눌러요 (어긋날수록 빗나감)',
+                      'Tap Release (or the field) when the bar is centered (off-center = wild)'
                     )
-                  : L('투수가 공을 고르는 중…', 'Pitcher is choosing…')
-                : L('타자가 치는 중…', 'Batter is up…')
-              : '';
+                  : L(
+                      '판을 눌러 코스 · 아래에서 구종 · [던지기]로 타이밍 막대',
+                      'Tap the field for a spot · pick a pitch below · Pitch for the timing bar'
+                    )
+                : meter !== null
+                  ? L(
+                      '막대가 가운데일 때 Space·클릭 (어긋날수록 빗나감)',
+                      'Space/click when the bar is centered (off-center = wild)'
+                    )
+                  : L(
+                      '코스: 클릭·방향키 · 구종: 1·2·3 · 던지기: 한 번 더 클릭·Space → 타이밍 막대',
+                      'Spot: click/arrows · Pitch: 1·2·3 · Throw: click again/Space → timing bar'
+                    )
+              : batting
+                ? touch
+                  ? L(
+                      bunt
+                        ? '번트: 누르고 있으면 공이 올 때 저절로 대요. 끌어서 배트 높이를 공에 맞춰요 (떼면 거둬들임)'
+                        : '배트를 끌어 맞추고 공이 올 때 판을 톡 (일찍 치면 당겨치기, 늦게 치면 밀어치기), 방향을 고르려면 아래 단추',
+                      bunt
+                        ? 'Bunt: keep holding and the bat squares as the ball arrives. Drag to match the bat to the ball (let go to pull back)'
+                        : 'Drag the bat into place and tap the field as the ball arrives (early pulls, late goes the other way), or pick a side with the buttons below'
+                    )
+                  : bunt
+                    ? L(
+                        '번트: B를 누르고 있으면 공이 올 때 저절로 대요. 마우스·방향키로 배트 높이를 공에 맞춰요 (떼면 거둬들임)',
+                        'Bunt: hold B and the bat squares as the ball arrives. Move it to the ball with the mouse/arrows (let go to pull back)'
+                      )
+                    : L(
+                        '배트: 마우스·방향키 · 왼쪽 클릭 (Z)은 왼쪽, 오른쪽 클릭 (X)은 오른쪽으로 침 · Space 당겨치기 · B 누르는 동안 번트',
+                        'Bat: mouse/arrows · Left click (Z) hits to the left, right click (X) to the right · Space pulls · hold B to bunt'
+                      )
+                : game.result === null
+                  ? game.pending === null
+                    ? readyBat
+                      ? L(
+                          touch
+                            ? '투수가 공을 고르는 중… 배트 자리를 미리 맞춰 두세요 (판을 꾹 누르면 번트)'
+                            : '투수가 공을 고르는 중… 배트 자리를 미리 맞춰 두세요',
+                          touch
+                            ? 'Pitcher is choosing… set your bat (press and hold the field to bunt)'
+                            : 'Pitcher is choosing… set your bat position'
+                        )
+                      : L('투수가 공을 고르는 중…', 'Pitcher is choosing…')
+                    : L('타자가 치는 중…', 'Batter is up…')
+                  : '';
   return (
     <Wrap>
       <Board aria-label={L('점수판', 'Scoreboard')}>
@@ -1265,23 +1378,17 @@ export default function BaseballBoard({
             </Types>
           )}
           {pitching && meter !== null && <PitchMeter t0={meter} />}
-          {readyBat && (
+          {/* PC: 클릭한 쪽으로 침 (우타는 왼쪽 클릭이 당겨치기), B를 누르는 동안 번트 (휴대폰은 아래 단추) */}
+          {readyBat && !touch && (
             <Types
               role="group"
               aria-label={L('타격', 'Batting')}
               data-kind="intent"
             >
-              <button
-                aria-pressed={bunt}
-                data-on={bunt}
-                // 눌러도 초점은 그대로 (Space가 스윙 대신 이 단추를 누르지 않게)
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={() => setBunt((v) => !v)}
-              >
-                {!touch && <kbd>B</kbd>} {L('번트 자세', 'Bunt stance')}
+              <button aria-pressed={bunt} data-on={bunt} {...holdBunt}>
+                <kbd>B</kbd> {L('누르는 동안 번트', 'Hold to bunt')}
               </button>
-              {/* PC: 클릭한 쪽으로 침 (우타는 왼쪽 클릭이 당겨치기) */}
-              {!touch && !bunt && (
+              {!bunt && (
                 <p className="legend">
                   <span>
                     <kbd>Z</kbd> {L('왼쪽 클릭', 'Left click')}{' '}
@@ -1372,28 +1479,44 @@ export default function BaseballBoard({
             name={L('배트 자리 터치패드', 'Bat position pad')}
             onSlide={slide}
           />
-          {/* 화면 왼쪽 단추는 왼쪽 (3루 쪽), 오른쪽 단추는 오른쪽 (1루 쪽)으로 침: 우타는 왼쪽이 당겨치기, 번트 자세면 번트 하나 */}
+          {/* 화면 왼쪽 단추는 왼쪽 (3루 쪽), 오른쪽 단추는 오른쪽 (1루 쪽)으로 침: 우타는 왼쪽이 당겨치기
+              그 아래 [번트]는 누르고 있는 동안 번트 자세 (다른 손가락으로 배트를 옮김) */}
           <div className="swings">
-            {(bunt
-              ? [BUNT]
-              : [kindToward('L', prefs.bats), kindToward('R', prefs.bats)]
-            ).map((kind, i) => (
-              <button
-                key={kind}
-                className="swing"
-                data-kind={kind}
-                aria-label={`${L('스윙', 'Swing')}: ${kindName(kind)}`}
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  swing(kind);
-                }}
-                onContextMenu={(e) => e.preventDefault()}
-              >
-                {!bunt && i === 0 && <i aria-hidden>◀</i>}
-                {kindName(kind)}
-                {!bunt && i === 1 && <i aria-hidden>▶</i>}
-              </button>
-            ))}
+            <div className="row">
+              {[kindToward('L', prefs.bats), kindToward('R', prefs.bats)].map(
+                (kind, i) => (
+                  <button
+                    key={kind}
+                    className="swing"
+                    data-kind={kind}
+                    aria-label={`${L('스윙', 'Swing')}: ${kindName(kind)}`}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      swing(kind);
+                    }}
+                    onContextMenu={(e) => e.preventDefault()}
+                  >
+                    {i === 0 && <i aria-hidden>◀</i>}
+                    {kindName(kind)}
+                    {i === 1 && <i aria-hidden>▶</i>}
+                  </button>
+                )
+              )}
+            </div>
+            <button
+              className="swing bunt"
+              data-kind={BUNT}
+              data-on={bunt}
+              aria-pressed={bunt}
+              {...holdBunt}
+            >
+              {bunt
+                ? L(
+                    '번트 자세 · 공이 오면 대요',
+                    'Bunting · squares on contact'
+                  )
+                : L('누르는 동안 번트', 'Hold to bunt')}
+            </button>
           </div>
         </BatPad>
       )}
@@ -2619,8 +2742,15 @@ const BatPad = styled.div`
       transition: none;
     }
   }
-  /* 스윙 단추: 왼쪽·오른쪽 둘 (번트 자세면 하나) */
+  /* 스윙 단추: 위에 왼쪽·오른쪽 둘, 아래에 누르고 있는 번트 (합쳐 터치패드 높이) */
   .swings {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+    height: 132px;
+  }
+  .swings .row {
     flex: 1;
     display: flex;
     gap: 0.5em;
@@ -2631,7 +2761,6 @@ const BatPad = styled.div`
     align-items: center;
     justify-content: center;
     gap: 0.25em;
-    min-height: 132px;
     padding: 0 0.2em;
     font-size: 1em;
     white-space: nowrap;
@@ -2641,8 +2770,16 @@ const BatPad = styled.div`
       font-size: 0.8em;
       color: ${C.iceDeep};
     }
-    &[data-kind='2'] {
+    &.bunt {
+      flex: none;
+      height: 40px;
+      font-size: 0.85em;
       background: #3a3214;
+    }
+    /* 누르고 있는 동안 (:active가 안 먹는 브라우저에서도) 눌린 모양 */
+    &.bunt[data-on='true'] {
+      color: ${C.ink};
+      background: ${C.ice};
     }
     &:active:not(:disabled) {
       color: ${C.ink};

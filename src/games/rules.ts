@@ -200,8 +200,9 @@ export const isGameId = (x: unknown): x is GameId =>
  * 불러오지 않고 새로 시작 (적지 않은 게임은 0)
  * - 야구 2: 타격이 당겨치기·밀어치기·번트와 타구 속도·발사각으로 바뀜
  * - 야구 3: 병살·희생플라이 (아웃 때 주자가 아웃되거나 들어옴)
+ * - 야구 4: 번트를 좌우 두 칸까지 댐 (두 칸이면 파울이 잘 남)
  */
-const RULE_VER: Partial<Record<GameId, number>> = { baseball: 3 };
+const RULE_VER: Partial<Record<GameId, number>> = { baseball: 4 };
 export const ruleVer = (kind: GameId) => RULE_VER[kind] ?? 0;
 
 /** 마지막 n수 무르기 (무를 수 없는 앞 수는 남김) */
