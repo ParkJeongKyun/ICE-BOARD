@@ -663,7 +663,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     let g = newBaseball();
     for (let k = 0; k < 9; k++) {
       g = play(g, pitchMove(0, 40))!;
-      g = play(g, swingMove(40, 0, PUSH, 1))!; // 아주 일러서 헛스윙 (밀어치기 정타 때보다 110ms 일찍)
+      g = play(g, swingMove(40, 18, PULL, 1))!; // 아주 늦어서 헛스윙 (당겨치기 정타 때보다 110ms 늦게, 스치지도 않음)
     }
     expect(g.half).toBe(1);
     expect(batter(g)).toBe(0);
@@ -671,6 +671,59 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     g = play(g, pitchMove(0, 40))!;
     g = play(g, swingMove(40, 0, PUSH, 0))!;
     expect(battingHands(g)).toEqual([0, 1]);
+  });
+
+  it('스친 파울: 한 가지만 조금 어긋난 스윙은 60%쯤 배트에 스쳐 파울, 많이 어긋나거나 두 가지가 어긋나면 헛스윙', async () => {
+    const { grazed, judgePitch } = await import('../src/games/baseball');
+    const p = pitchMove(0, 40);
+    const rate = (sw: number) => {
+      let n = 0;
+      for (let i = 0; i < 400; i++) if (grazed(p, sw, i)) n++;
+      return n / 400;
+    };
+    // 타이밍만 조금 늦음 (당겨치기 정타보다 90ms: 범위 70ms + 20ms)
+    expect(batted(p, swingMove(40, 16, PULL), 1)).toBeNull();
+    expect(rate(swingMove(40, 16, PULL))).toBeGreaterThan(0.45);
+    expect(rate(swingMove(40, 16, PULL))).toBeLessThan(0.75);
+    // 높이만 세 줄, 좌우만 세 칸 (타이밍은 정타)
+    expect(rate(swingMove(67, 7, PULL))).toBeGreaterThan(0.45);
+    expect(rate(swingMove(43, 7, PULL))).toBeGreaterThan(0.45);
+    // 많이 어긋남 (110ms 늦음, 네 줄) · 두 가지가 어긋남 (늦음 + 세 줄): 늘 헛스윙
+    expect(rate(swingMove(40, 18, PULL))).toBe(0);
+    expect(rate(swingMove(76, 7, PULL))).toBe(0);
+    expect(rate(swingMove(67, 16, PULL))).toBe(0);
+    // 맞힌 공·번트는 따로
+    expect(rate(swingMove(40, 7, PULL))).toBe(0);
+    expect(rate(swingMove(43, 9, BUNT))).toBe(0);
+    // 스친 공은 파울 라인 밖으로 힘없이, 2스트라이크 뒤에도 파울 (삼진 아님)
+    for (let i = 0; i < 100; i++) {
+      const j = judgePitch(
+        { bases: [false, false, false], outs: 0 },
+        p,
+        swingMove(40, 16, PULL),
+        i
+      );
+      expect(['foul', 'whiff']).toContain(j.outcome);
+      if (j.outcome === 'foul') {
+        expect(Math.abs(j.ball!.spray)).toBeGreaterThan(45);
+        expect(j.ball!.ev).toBeLessThan(85);
+      }
+    }
+  });
+
+  it('실투: 투구 타이밍이 크게 어긋나면 가끔 존 한가운데 (조금 높게)로 몰림, 조금 어긋나면 없음', () => {
+    const middle = (z: number) =>
+      gridRow(z) >= 3 && gridRow(z) <= 4 && gridCol(z) >= 3 && gridCol(z) <= 5;
+    const hang = (miss: number) => {
+      let n = 0;
+      // 구석 (0번 칸)을 노림: 가운데까지 빗나갈 수 없는 거리라 가운데면 실투
+      for (let i = 0; i < 2000; i++) if (middle(scatter(0, miss, 0))) n++;
+      return n / 2000;
+    };
+    expect(hang(0.3)).toBe(0);
+    expect(hang(0.5)).toBe(0);
+    expect(hang(1)).toBeGreaterThan(0.3);
+    expect(hang(1)).toBeLessThan(0.5);
   });
 
   it('너클볼은 제구가 안 됨: 타이밍이 딱 맞아도 노린 칸에서 빗나감 (다른 공은 그대로)', () => {

@@ -182,8 +182,8 @@ const text = (kind: GameId | 'tetris'): { title: string; items: Item[] } => {
             'Pitcher vs batter only, one inning (no fielding or running). Home pitches first, Away bats first.'
           ),
           L(
-            '투수: 고른 구종 3가지 중 하나와 코스 (9×9 칸: 가운데 존 5×5 + 둘레 볼 두 겹)를 고르고, 좌우로 오가는 타이밍 막대를 가운데에서 멈춰 던져요. 잘 맞추면 빠르고 정확하게 (포심 최고 154km/h), 어긋날수록 느리고 노린 곳에서 빗나가요. 2분 안에 안 던지면 볼 하나 (피치 클락).',
-            'Pitcher: pick one of your 3 chosen pitches and a location (9×9: 5×5 zone + two rings of balls), then stop the timing bar in the middle. Good timing = faster and on target (four-seam up to 154 km/h); the further off, the slower and wilder. No pitch within 2 minutes = a ball (pitch clock).'
+            '투수: 고른 구종 3가지 중 하나와 코스 (9×9 칸: 가운데 존 5×5 + 둘레 볼 두 겹)를 고르고, 좌우로 오가는 타이밍 막대를 가운데에서 멈춰 던져요. 잘 맞추면 빠르고 정확하게 (포심 최고 154km/h), 어긋날수록 느리고 노린 곳에서 빗나가요. 크게 어긋나면 가끔 공이 존 한가운데로 몰리는 실투가 돼요. 2분 안에 안 던지면 볼 하나 (피치 클락).',
+            'Pitcher: pick one of your 3 chosen pitches and a location (9×9: 5×5 zone + two rings of balls), then stop the timing bar in the middle. Good timing = faster and on target (four-seam up to 154 km/h); the further off, the slower and wilder, and a badly timed release sometimes hangs over the middle of the zone. No pitch within 2 minutes = a ball (pitch clock).'
           ),
           L(
             '판을 시작할 때 내 선수를 골라요: 투구·타격 손 (우투·좌투, 우타·좌타), 투구 폼, 구종 13가지 (포심 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 아리랑볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브): 포심은 기본이고 나머지 중 2가지를 골라요. 포심은 빠르고 곧게, 커브는 느리게 떠올랐다 떨어지고, 슬라이더는 늦게 옆으로 크게, 체인지업은 직구처럼 오다 느리게 가라앉고, 커터는 빠르다가 끝에서 살짝 꺾이고, 스위퍼는 옆으로 훨씬 크게 쓸고 나가고, 아리랑볼은 아주 느리게 무지개처럼 떨어지고, 포크볼은 직구처럼 오다 끝에서 뚝 떨어져요. 투심은 빠르게 팔 쪽으로 가라앉고, 너클볼은 날아오는 동안 이리저리 흔들리고 (던진 사람도 어디로 갈지 잘 몰라요), 스플리터는 포크볼보다 빠르고 덜 떨어지고, 슬러브는 대각선으로 크게, 너클 커브는 커브보다 빠르고 날카롭게 떨어져요. 왼손은 휘는 방향과 몸쪽·당겨치는 쪽이 거울처럼 반대예요.',
@@ -210,8 +210,8 @@ const text = (kind: GameId | 'tetris'): { title: string; items: Item[] } => {
             'Bunting: match the bat height to the ball to roll it in front. The bat is level, so it reaches two columns either side, but at two columns the ball comes off the end and often goes foul. With runners on and fewer than two outs it is a sacrifice (runners move up a base, the batter is out); with nobody on it is sometimes a bunt single. One row off fouls it or pops it up, and a foul bunt with two strikes is a strikeout.'
           ),
           L(
-            '안 친 공: 존 안은 스트라이크, 밖은 볼. 4볼 볼넷, 3스트라이크 삼진, 2스트라이크 뒤 파울은 그대로.',
-            'Taken pitches: in the zone is a strike, outside a ball. 4 balls walk, 3 strikes out, fouls with 2 strikes do nothing.'
+            '아깝게 빗나간 스윙 (타이밍이 조금 늦거나 이르거나, 배트가 한 줄·한 칸 더 어긋남)은 배트에 스쳐 파울이 되기도 해요. 안 친 공: 존 안은 스트라이크, 밖은 볼. 4볼 볼넷, 3스트라이크 삼진, 2스트라이크 뒤 파울은 그대로.',
+            'A swing that just misses (timing slightly off, or the bat one row or column too far) sometimes grazes the ball for a foul. Taken pitches: in the zone is a strike, outside a ball. 4 balls walk, 3 strikes out, fouls with 2 strikes do nothing.'
           ),
           L(
             '안타 종류만큼 주자가 진루해요. 2아웃 전 아웃 때: 1루 주자가 있으면 땅볼 아웃이 병살이 될 수 있고 (셀수록 잘 돼요, 다른 주자는 한 베이스씩), 3루 주자가 있으면 멀리 (70m 넘게) 뜬 공이 잡혀도 희생플라이로 들어와요. 직선타·팝플라이는 주자가 그대로예요. 3아웃이면 공수 교대, 한 공격 10점이면 그 공격은 끝 (콜드).',

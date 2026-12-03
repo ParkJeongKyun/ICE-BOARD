@@ -7,13 +7,15 @@
  *          구종 0 포심 · 1 커브 · 2 슬라이더 · 3 체인지업 · 4 커터 · 5 스위퍼 · 6 아리랑볼 · 7 포크볼 ·
  *          8 투심 · 9 너클볼 · 10 스플리터 · 11 슬러브 · 12 너클 커브, 구속 0~4 (느림~빠름: 구종마다 ±6km/h),
  *          코스 0~80: 9×9 칸 (줄 × 9 + 칸, 0이 위 왼쪽), 가운데 5×5 (줄·칸 2~6)가 스트라이크존, 둘레 두 겹은 볼)
- *          → 투수가 노린 곳에서 투구 타이밍이 어긋난 만큼 빗나간 '실제로 간 곳' (빗나감은 던진 쪽 화면이 정해 수에 담음)
+ *          → 투수가 노린 곳에서 투구 타이밍이 어긋난 만큼 빗나간 '실제로 간 곳' (빗나감은 던진 쪽 화면이 정해 수에 담음),
+ *            크게 어긋나면 가끔 존 한가운데로 몰린 실투
  *   타격 = TAKE (안 침) 또는 SWING + ((타격 손 × 3 + 방식) × 81 + 배트 자리) × 20 + 타이밍 칸 (타격 손 0 우타 · 1 좌타)
  *          (방식 0 당겨치기 · 1 밀어치기 · 2 번트, 배트 자리: 같은 9×9 칸, 존 밖까지 위아래·좌우로 옮김,
  *          타이밍 칸 0~18: (칸 − 9) × 10ms만큼 늦음, 9가 공이 존을 지나는 때)
  *   → 타이밍은 타자 화면에서 재서 수로 보내니 통신이 느려도 공정함, 결과는 수에서 정해져 두 쪽이 같음
  * - 결과: 안 치면 존 안은 스트라이크·밖은 볼. 치면 실제 타구처럼 (batted·landing):
- *   1) 맞힘: 타이밍 (방식마다 정타 때·범위), 배트와 공의 높이 차·좌우 차, 코스 → 세기 (못 맞히면 헛스윙)
+ *   1) 맞힘: 타이밍 (방식마다 정타 때·범위), 배트와 공의 높이 차·좌우 차, 코스 → 세기
+ *      (못 맞히면 헛스윙, 그중 한 가지만 조금 어긋났으면 60%는 배트에 스쳐 파울: grazed)
  *   2) 타구: 세기·구속 → 타구 속도, 높이 차 → 발사각 (배트가 공보다 아래면 뜬공, 위면 땅볼), 타이밍·코스 → 방향
  *   3) 결과: 뜬공은 비거리가 펜스를 넘으면 홈런, 라인드라이브는 대개 안타, 땅볼은 셀수록 빠져나감, 팝플라이는 아웃, 파울 라인 밖은 파울
  *   당겨치기 (힘): 조금 일찍 (공을 앞에서), 타이밍이 좁고 좌우 한 칸까지, 세게 (장타), 몸쪽 공에 좋고 바깥쪽 끝은 빗맞음
@@ -136,7 +138,7 @@ export function speedFor(miss: number, rnd: () => number = Math.random) {
   const base = miss < 0.15 ? 3.4 : miss < 0.4 ? 2.4 : miss < 0.7 ? 1.4 : 0.6;
   return Math.max(0, Math.min(SPEEDS - 1, Math.round(base + rnd() - 0.5)));
 }
-/** 타격 방식: 0 당겨치기 · 1 밀어치기 · 2 번트 (휘두르는 순간 고름, 번트는 공이 오기 전 자세) */
+/** 타격 방식: 0 당겨치기 · 1 밀어치기 · 2 번트 (휘두르는 순간 고름, 번트는 누르고 있는 동안 자세를 잡고 공이 오면 저절로 댐) */
 export type Kind = 0 | 1 | 2;
 export const PULL = 0;
 export const PUSH = 1;
@@ -172,9 +174,14 @@ export const inZone = (zone: number) => {
 };
 const clampG = (v: number) => Math.max(0, Math.min(GRID - 1, v));
 
+/** 실투: 투구 타이밍이 이만큼 넘게 어긋나면 가끔 공이 가운데로 몰림 (어긋날수록 잘, 끝까지 어긋나면 40%) */
+const HANG_FROM = 0.5;
+const HANG_RATE = 0.8;
+
 /**
  * 투구가 빗나감: 노린 칸에서 투구 타이밍 어긋남 (0 딱 맞음 ~ 1 크게 어긋남)만큼 무작위로 벗어난 칸
  * 휘는 공 (커브·슬라이더 등)은 조금 더, 너클볼은 가장 많이 벗어남 (타이밍이 딱 맞아도 늘 조금은 빗나감). rnd는 0~1 (던지는 쪽 화면이 한 번 정해 수에 담음: 두 쪽이 같은 결과)
+ * 크게 어긋나면 가끔 실투: 노린 곳과 상관없이 존 한가운데 (조금 높게)로 몰림 (실제 야구에서 맞아 나가는 공)
  */
 export function scatter(
   zone: number,
@@ -188,6 +195,8 @@ export function scatter(
     Math.min(1, type === KNUCKLE ? Math.max(miss, 0.4) : miss)
   );
   if (m < 0.12) return zone;
+  if (m > HANG_FROM && rnd() < (m - HANG_FROM) * HANG_RATE)
+    return gridZone(rnd() < 0.6 ? 3 : 4, 3 + Math.floor(rnd() * 3));
   // 너클볼은 회전이 없어 던진 사람도 어디로 갈지 잘 모름: 가장 크게 빗나감
   const reach = m * (type === 0 ? 2.6 : type === KNUCKLE ? 4.2 : 3.2);
   const ang = rnd() * Math.PI * 2;
@@ -362,6 +371,40 @@ export const carryOf = (ev: number, la: number) =>
  * 세기 → 타구 속도 (빠른 공일수록 맞으면 더 세게, 당겨치기는 더 세고 밀어치기는 덜), 높이 → 발사각, 타이밍·코스 → 방향
  * 번트: 타이밍은 넉넉하고 높이가 중요 (같은 줄이면 잘 댐), 배트를 눕혀 대니 좌우는 두 칸까지 (두 칸이면 배트 끝에 맞아 옆으로), 힘없이 앞에 굴러감
  */
+/** 아깝게 빗나간 스윙: 타이밍이 범위를 이만큼 (ms) 넘었거나, 배트가 한 줄·한 칸 더 (세 줄·세 칸) 어긋났을 때 */
+const NEAR_MS = 30;
+/** 그중 이만큼은 배트에 스쳐 파울 (나머지는 헛스윙) */
+const GRAZE = 0.6;
+
+/**
+ * 스친 파울: 못 맞힌 스윙 가운데 한 가지 (타이밍·높이·좌우)만 조금 어긋난 것은 60% 배트에 스침
+ * 힘없이 옆·뒤로 빗나가는 파울 타구 (스치지 않았으면 null, 번트는 따로)
+ */
+export function grazed(pitch: number, swing: number, n: number): Batted | null {
+  if (swing === TAKE) return null;
+  const kind = kindOf(swing);
+  if (kind === BUNT) return null;
+  const zone = zoneOf(pitch);
+  const aim = aimOf(swing);
+  const dy = Math.abs(gridRow(aim) - gridRow(zone));
+  const dx = Math.abs(gridCol(aim) - gridCol(zone));
+  const e = Math.abs(offsetMs(timeOf(swing)) - IDEAL[kind]);
+  const w = WINDOW[kind][2];
+  if (e > w + NEAR_MS || dy > 3 || dx > 3) return null;
+  const off = [e > w, dy === 3, dx === 3].filter(Boolean).length;
+  if (off !== 1) return null;
+  const r = (salt: number) => roll(n, pitch, swing, salt);
+  if (r(9) >= GRAZE) return null;
+  return {
+    ev: 50 + r(10) * 30,
+    // 뒤로 높이 뜨거나 발 앞에 꽂히고, 옆으로 크게 (파울 라인 밖)
+    la: r(11) < 0.5 ? 55 + r(12) * 20 : -25,
+    spray: (r(13) < 0.5 ? -1 : 1) * (50 + r(14) * 25),
+    dist: 0,
+    power: 0.05,
+  };
+}
+
 export function batted(pitch: number, swing: number, n: number): Batted | null {
   if (swing === TAKE) return null;
   const kind = kindOf(swing);
@@ -489,7 +532,11 @@ export function judgePitch(
   if (swing === TAKE)
     return { outcome: inZone(zoneOf(pitch)) ? 'strike' : 'ball', ball: null };
   const b = batted(pitch, swing, n);
-  if (!b) return { outcome: 'whiff', ball: null };
+  if (!b) {
+    // 아깝게 빗나가면 배트에 스쳐 파울 (2스트라이크 뒤에도 카운트 그대로)
+    const g = grazed(pitch, swing, n);
+    return g ? { outcome: 'foul', ball: g } : { outcome: 'whiff', ball: null };
+  }
   const rr = (salt: number) => roll(n, pitch, swing, salt);
   if (kindOf(swing) === BUNT) {
     // 높이가 한 줄 어긋나면 파울이나 번트 뜬공
