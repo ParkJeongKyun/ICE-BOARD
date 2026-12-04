@@ -704,12 +704,13 @@ export default function BaseballBoard({
               off: a?.swing && a.pitch === last.pitch ? a.swing.off : NO_OFF,
             },
     };
-    // 홈런더비: 떨어진 자리를 지도에 남김 (공이 다 날아간 뒤부터 보임)
+    // 홈런더비: 날아간 길과 떨어진 자리를 지도에 남김 (공이 다 날아간 뒤부터 보임)
     const path = anim.current.path;
     if (latest.current.derby && path && last.swing !== TAKE)
       marks.current.push({
-        x: path[path.length - 1][0],
-        z: path[path.length - 1][2],
+        path: path
+          .filter((_, k) => k % 4 === 0 || k === path.length - 1)
+          .map(([x, , z]) => [x, z] as [number, number]),
         homer: last.outcome === 'homer',
         at: release + flight + path.length * PATH_DT * 1000,
       });
@@ -731,15 +732,11 @@ export default function BaseballBoard({
         Math.max(0, settled - now)
       );
     // 결과 글: 아웃은 타구 모양, 안타는 방향 (당겨친·밀어친)
-    // 홈런더비는 홈런인지만 (아웃·안타 모양은 상관없음, 타구 속도·방향은 구속 표시와 지도에)
-    const { text, big } =
-      latest.current.derby && last.outcome !== 'homer'
-        ? { text: L('홈런 아님', 'No homer'), big: false }
-        : resultText(
-            last.outcome,
-            last.ball,
-            last.swing === TAKE ? PULL : kindOf(last.swing)
-          );
+    const { text, big } = resultText(
+      last.outcome,
+      last.ball,
+      last.swing === TAKE ? PULL : kindOf(last.swing)
+    );
     clearTimeout(sayTimer.current);
     clearTimeout(feelTimer.current);
     // 배트에 맞은 순간: 타구 속도만큼 진동·타격음, 세게 맞으면 화면이 살짝 흔들림 (헛스윙·지켜봄은 조용히)
@@ -778,8 +775,8 @@ export default function BaseballBoard({
         holding.current = false;
         setShown(latest.current);
         const d = latest.current.derby;
-        // 홈런더비에서 지켜본 공은 세지 않으니 글 없이 (볼·스트라이크가 없음)
-        if (!d || last.swing !== TAKE)
+        // 홈런더비는 홈런일 때만 글 (아웃·안타 모양은 상관없음, 타구 속도·방향은 구속 표시와 지도에)
+        if (!d || last.outcome === 'homer')
           say(
             last.scored > 0
               ? `${text} ${L(`+${last.scored}점`, `+${last.scored}`)}`
@@ -2481,8 +2478,8 @@ const MAP = { w: 66, h: 54, sc: 0.38 };
  * 위에서 본 작은 구장의 타구 길: 포수 뒤 시점은 좁아 높이·멀리 간 공이 곧 화면 밖으로 나가므로 (중계 화면처럼)
  * 타자 그림보다 나중에 그려 가리지 않게 (drawPlay와 같은 때에만)
  */
-/** 홈런더비 지도에 남기는 떨어진 자리 (3D 자리 x·z, m), 보이기 시작하는 때 */
-type Mark = { x: number; z: number; homer: boolean; at: number };
+/** 홈런더비 지도에 남기는 타구: 날아간 길 (3D 자리 x·z, m, 마지막이 떨어진 자리), 보이기 시작하는 때 */
+type Mark = { path: [number, number][]; homer: boolean; at: number };
 function drawPlayMap(
   g: CanvasRenderingContext2D,
   a: Anim | null,
@@ -2551,14 +2548,24 @@ function drawHitMap(
   g.lineTo(...at(-d, d));
   g.closePath();
   g.fill();
-  // 홈런더비: 이 라운드에 떨어진 자리 (홈런은 노란 점, 아닌 공은 옅은 점)
+  // 홈런더비: 이 라운드에 친 공이 날아간 길과 떨어진 자리 (홈런은 노랗게, 아닌 공은 옅게)
   for (const m of marks ?? []) {
     if (m.at > now) continue;
-    // 지도보다 멀리 간 홈런은 지도 가장자리에 (방향은 그대로)
-    const [mx, my] = at(m.x, m.z);
+    // 지나온 길 (옅게, 홈런은 노랗게)
+    g.fillStyle = m.homer
+      ? 'rgba(255, 211, 107, 0.4)'
+      : 'rgba(255, 255, 255, 0.22)';
+    for (const [x, z] of m.path) {
+      const [px, py] = at(x, z);
+      if (px > x0 && px < x0 + MAP.w - 1 && py > y0 && py < y0 + MAP.h - 1)
+        g.fillRect(Math.round(px), Math.round(py), 1, 1);
+    }
+    // 떨어진 자리: 지도보다 멀리 간 홈런은 지도 가장자리에 (방향은 그대로)
+    const [ex, ez] = m.path[m.path.length - 1];
+    const [mx, my] = at(ex, ez);
     const px = Math.max(x0 + 1, Math.min(x0 + MAP.w - 3, Math.round(mx)));
     const py = Math.max(y0 + 1, Math.min(y0 + MAP.h - 3, Math.round(my)));
-    g.fillStyle = m.homer ? '#ffd36b' : 'rgba(255, 255, 255, 0.5)';
+    g.fillStyle = m.homer ? '#ffd36b' : 'rgba(255, 255, 255, 0.6)';
     g.fillRect(px, py, m.homer ? 2 : 1, m.homer ? 2 : 1);
   }
   if (!path) return;

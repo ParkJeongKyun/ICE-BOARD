@@ -56,15 +56,12 @@ const stageName = (r: MyRound) => {
     : base;
 };
 
+/**
+ * 내 라운드 판: 컴퓨터 기록은 라운드가 끝난 뒤에 보여 주므로 넘길 기록 없이 스윙을 다 씀
+ * (뒤에 쳐도 넘기는 순간 끝나면 기록이 새어 나감, 이기고 지는 것은 같음)
+ */
 const roundGame = (r: MyRound | null): Baseball =>
-  newDerbyRound(r?.swings ?? 0, r?.beat ?? null, r?.extend ?? true);
-
-/** 1라운드에서 준결승에 오르려면 넘겨야 하는 기록: 컴퓨터 7명 중 4위 */
-const cutOf = (t: Tour) =>
-  t.r1
-    .filter((s, i) => i !== ME && s)
-    .map((s) => s!.hr)
-    .sort((a, b) => b - a)[3];
+  newDerbyRound(r?.swings ?? 0, null, r?.extend ?? true);
 
 export default function DerbyMatch({
   level,
@@ -155,15 +152,11 @@ export default function DerbyMatch({
   };
 
   const UI = GAMES.baseball;
+  // 컴퓨터 기록은 라운드가 끝난 뒤 결과 창에서: 점수판에는 맞대결 상대 이름만
   const mark =
-    mine?.stage === 'r1'
-      ? L(`4위 기록 ${cutOf(tour)}개`, `4th place: ${cutOf(tour)}`)
-      : mine?.beat != null
-        ? L(
-            `${nameOf(mine.vs!)} ${mine.beat}개`,
-            `${nameOf(mine.vs!)}: ${mine.beat}`
-          )
-        : null;
+    mine?.vs != null
+      ? L(`상대 ${nameOf(mine.vs)}`, `vs ${nameOf(mine.vs)}`)
+      : null;
 
   return (
     <MatchView
@@ -246,21 +239,16 @@ export default function DerbyMatch({
   );
 }
 
-/** 라운드 중 상태 글 */
+/** 라운드 중 상태 글 (컴퓨터 기록은 끝난 뒤에 보여 줌) */
 function statusOf(r: MyRound) {
   if (r.stage === 'r1')
     return L(
-      '컴퓨터 7명은 다 쳤어요. 4위 안에 들면 준결승이에요',
-      'The other 7 have hit. Finish top 4 to reach the semis'
-    );
-  if (r.beat === null)
-    return L(
-      '먼저 쳐요. 상대는 이 기록을 넘겨야 해요',
-      'You hit first. Your opponent has to beat this'
+      '8명 중 홈런 상위 4명이 준결승이에요. 컴퓨터 기록은 끝나고 나와요',
+      'Top 4 of 8 reach the semis. CPU scores show after the round'
     );
   return L(
-    `${r.beat + 1}개를 치면 이겨요 (같으면 3스윙 승부)`,
-    `Hit ${r.beat + 1} to win (a tie goes to a swing-off)`
+    '홈런이 더 많으면 이겨요 (같으면 3스윙 승부). 상대 기록은 끝나고 나와요',
+    'More homers wins (a tie goes to a swing-off). Their score shows after'
   );
 }
 
@@ -315,9 +303,10 @@ function resultOf(r: MyRound, g: Baseball, t: Tour) {
 
 const isMine = (d: Duel) => d.a === ME || d.b === ME;
 
-/** 결과 창 안 기록: 1라운드 순위 (상위 4명 표시), 준결승·결승 맞대결 */
+/** 결과 창 안 기록: 1라운드 순위 (상위 4명 표시), 끝난 준결승·결승 맞대결 */
 function Standings({ tour }: { tour: Tour }) {
   const order = ranking(tour.r1);
+  const semisDone = !!tour.semi && tour.semi.every((d) => d.winner !== null);
   const duel = (d: Duel, name: string) => {
     const sum = (k: 'a' | 'b') =>
       d.rounds
@@ -349,11 +338,12 @@ function Standings({ tour }: { tour: Tour }) {
           </li>
         ))}
       </ol>
-      {tour.semi && (
+      {/* 맞대결은 끝난 것만 (미리 계산해 둔 다음 라운드 컴퓨터 기록이 먼저 보이지 않게) */}
+      {semisDone && (
         <ul aria-label={L('맞대결', 'Matchups')}>
-          {duel(tour.semi[0], L('준결승 1', 'Semi 1'))}
-          {duel(tour.semi[1], L('준결승 2', 'Semi 2'))}
-          {tour.final && duel(tour.final, L('결승', 'Final'))}
+          {duel(tour.semi![0], L('준결승 1', 'Semi 1'))}
+          {duel(tour.semi![1], L('준결승 2', 'Semi 2'))}
+          {tour.final?.winner != null && duel(tour.final, L('결승', 'Final'))}
         </ul>
       )}
     </Box>
