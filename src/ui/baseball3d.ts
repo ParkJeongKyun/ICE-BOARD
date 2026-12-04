@@ -966,6 +966,8 @@ const VIDEO: Record<number, VideoPitcher> = {
   // 공은 실제 잠수함 투수의 릴리스 높이 (Statcast 약 0.31~0.37m)에서 출발
   3: {
     releaseY: 0.35,
+    // 높이만 내리면 손끝 오른쪽 아래에 붙어 보여서 화면 두 점 (12cm) 왼쪽으로 (막 손을 떠난 공처럼)
+    releaseX: -1.34,
     src: underSheet,
     ...UNDER_SHEET,
     count: UNDER_FRAMES.length,
