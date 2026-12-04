@@ -61,9 +61,11 @@ describe('야구 공 궤적', () => {
       expect(l).toEqual([-r[0], r[1], r[2]]);
       expect(r[2] - front).toBeLessThan(0.15);
     }
-    // 놓는 높이: 오버핸드 > 스리쿼터 > 사이드암 > 언더핸드 (무릎 높이)
+    // 놓는 높이: 오버핸드·스리쿼터 > 사이드암 > 언더핸드 (무릎 높이)
+    // 영상 투수는 손 자리가 영상 그대로라, 오버핸드 (178cm)가 스리쿼터 (193cm)보다 낮을 수 있음
     const ys = [0, 1, 2, 3].map((s) => releasePoint(0, s)[1]);
-    expect(ys[0]).toBeGreaterThan(ys[1]);
+    expect(Math.min(ys[0], ys[1])).toBeGreaterThan(1.5);
+    expect(ys[0]).toBeGreaterThan(ys[2]);
     expect(ys[1]).toBeGreaterThan(ys[2]);
     expect(ys[2]).toBeGreaterThan(ys[3]);
     expect(ys[3]).toBeLessThan(0.6);

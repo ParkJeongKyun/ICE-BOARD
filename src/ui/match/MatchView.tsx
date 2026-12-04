@@ -122,6 +122,24 @@ export default function MatchView({
   const [rules, setRules] = useState(false);
   const [settings, setSettings] = useState(false);
   const UI = GAMES[kind];
+  // 화면을 꽉 채우는 게임 (야구): 이 화면에 있는 동안 페이지가 위아래로 스크롤·출렁이지 않게
+  useEffect(() => {
+    if (!UI.fill) return;
+    const els = [document.documentElement, document.body];
+    const before = els.map((e) => [
+      e.style.overflow,
+      e.style.overscrollBehavior,
+    ]);
+    for (const e of els) {
+      e.style.overflow = 'hidden';
+      e.style.overscrollBehavior = 'none';
+    }
+    return () =>
+      els.forEach((e, i) => {
+        e.style.overflow = before[i][0];
+        e.style.overscrollBehavior = before[i][1];
+      });
+  }, [UI.fill]);
   const leave = async () => {
     if (
       online !== 'on' ||
@@ -137,7 +155,7 @@ export default function MatchView({
       onExit();
   };
   return (
-    <Wrap>
+    <Wrap $fill={!!UI.fill}>
       <section className="side">
         <Top>
           <Button onClick={leave} aria-label={L('나가기', 'Leave')}>
@@ -341,13 +359,38 @@ const rise = keyframes`
   to { opacity: 1; transform: none; }
 `;
 
-const Wrap = styled.main`
+const Wrap = styled.main<{ $fill: boolean }>`
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.6em;
   min-height: 100dvh;
+  /* 꽉 채우는 게임: 화면 높이 그대로, 넘치는 것 없이 (판이 남은 자리에 맞춰 줄어듦) */
+  ${(p) =>
+    p.$fill &&
+    `
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    && .stage {
+      align-items: stretch;
+    }
+    /* 휴대폰: 경기장에 자리를 더 주려고 둘레를 조금씩 줄임 */
+    ${PHONE} {
+      gap: 0.35em;
+      && .side {
+        gap: 0.35em;
+      }
+      && .p {
+        padding: 0.35em 0.7em;
+      }
+      && .bar {
+        padding-top: 0.3em;
+        padding-bottom: max(0.5em, env(safe-area-inset-bottom));
+      }
+    }
+  `}
   padding: max(0.8em, env(safe-area-inset-top)) 0.8em 0;
   overflow-x: hidden;
   user-select: none;

@@ -271,9 +271,17 @@ export function stoneIcon(s: Stone) {
  * 도트 그림을 화면에 키울 배율 (CSS 픽셀 기준)
  * 기기 픽셀의 정수 배로 키워 도트가 고르게 보이게, 단 픽셀이 촘촘한 화면 (휴대폰 등)에서는 1/4 단위도 허용 (티가 안 나고 판이 커짐)
  */
-export function fitScale(w: number, h: number, availW: number, availH: number) {
+export function fitScale(
+  w: number,
+  h: number,
+  availW: number,
+  availH: number,
+  /** 정수 배로 끊지 않고 자리에 딱 맞춤 (도트가 조금 고르지 않아도 꽉 차게: 야구 경기장) */
+  exact = false
+) {
   const dpr = devicePixelRatio || 1;
   const raw = Math.min((availW * dpr) / w, (availH * dpr) / h);
+  if (exact) return Math.max(1, raw) / dpr;
   // 픽셀이 촘촘하면 (기기 픽셀 2배 이상) 1/4 단위도: 도트 한 칸이 기기 픽셀 2~3개라 크기 차이가 눈에 띄지 않음
   const k = dpr >= 2 ? Math.floor(raw * 4) / 4 : Math.floor(raw);
   return Math.max(1, k) / dpr;

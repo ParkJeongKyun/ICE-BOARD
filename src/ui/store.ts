@@ -33,6 +33,7 @@ const KEY = {
   screen: 'ice-board/screen',
   tetrisBest: 'ice-board/tetris-best',
   baseballPlayer: 'ice-board/baseball-player',
+  units: 'ice-board/units',
 };
 
 function read(key: string): unknown {
@@ -144,6 +145,12 @@ export const loadTetrisBest = () => {
 };
 export const saveTetrisBest = (n: number) => write(KEY.tetrisBest, n);
 /** 진동 (처음에는 켜짐) */
+/** 야구 속도 단위 (km/h·m 또는 mph·ft), 고른 적 없으면 null (말을 따름: units.ts) */
+export const loadUnits = (): 'kmh' | 'mph' | null => {
+  const v = read(KEY.units);
+  return v === 'kmh' || v === 'mph' ? v : null;
+};
+export const saveUnits = (v: 'kmh' | 'mph') => write(KEY.units, v);
 export const loadBuzz = () => read(KEY.buzz) !== false;
 export const saveBuzz = (v: boolean) => write(KEY.buzz, v);
 

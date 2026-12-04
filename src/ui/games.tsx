@@ -151,6 +151,11 @@ export type GameUi = {
   cpuTell?: (g: AnyGame, side: Side) => number;
   /** 상대가 둘 때 진동하지 않음 (야구: 공을 던질 때마다 울리면 거슬림, 판 그림이 공을 맞힌 순간에만 울림) */
   quietMoves?: boolean;
+  /**
+   * 판이 남은 화면 높이를 꽉 채움 (야구): 대전 화면이 화면 높이와 같고 위아래로 스크롤되지 않음,
+   * 판 그림은 점수판·단추를 뺀 남은 자리에 맞춰 줄어듦 (게임 중에 화면이 위아래로 밀리지 않게)
+   */
+  fill?: boolean;
   /** 판 밖 단추로 두는 수 (장기 한수쉼): 둘 수 있을 때만 눌림 */
   extra?: { label: string; move: number };
 };
@@ -328,6 +333,7 @@ export const GAMES: Record<GameId, GameUi> = {
     views3d: false,
     // 투수가 고른 공을 타자가 같은 화면에서 보게 되니 한 화면 둘이는 없음
     hotSeat: false,
+    fill: true,
     // 회·아웃은 판 위 점수판에 (점수판은 공이 홈에 닿을 때 바뀜: 여기 적으면 다시 보기 전에 결과가 먼저 새어 나감)
     note: () => '',
     // 마지막 승부를 다시 보여 주는 동안 (와인드업 + 날아옴 + 결과 글) 결과 창을 미룸

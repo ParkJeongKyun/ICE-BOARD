@@ -19,7 +19,9 @@ export function useFitScale(
   h: number,
   wrap: RefObject<HTMLElement | null>,
   /** 높이도 wrap 크기로 (남은 자리를 꽉 채우는 화면), 아니면 화면 높이에서 위아래 몫을 뺀 만큼 */
-  ownHeight = false
+  ownHeight = false,
+  /** 정수 배로 끊지 않고 자리에 딱 맞춤 (fitScale의 exact) */
+  exact = false
 ) {
   const [scale, setScale] = useState(2);
   // 그리기 전에 맞춤 (처음 한 장면이 다른 크기로 번쩍이지 않게)
@@ -32,7 +34,8 @@ export function useFitScale(
           w,
           h,
           el.clientWidth,
-          ownHeight ? el.clientHeight : boardHeight()
+          ownHeight ? el.clientHeight : boardHeight(),
+          exact
         )
       );
     fit();
@@ -43,7 +46,7 @@ export function useFitScale(
       ro.disconnect();
       removeEventListener('resize', fit);
     };
-  }, [w, h, wrap, ownHeight]);
+  }, [w, h, wrap, ownHeight, exact]);
   return scale;
 }
 

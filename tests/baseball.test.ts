@@ -220,7 +220,8 @@ describe('야구 컴퓨터', () => {
   it('늘 둘 수 있는 수, 판은 끝남, 어려움 타자가 쉬움 타자보다 점수를 더 냄', () => {
     const score = (bat: 'easy' | 'hard') => {
       let total = 0;
-      for (let n = 0; n < 40; n++) {
+      // 판마다 흔들림이 커서 (실책·스친 파울) 넉넉히 100번씩: 우연히 뒤집히지 않게
+      for (let n = 0; n < 100; n++) {
         let g = newBaseball();
         while (g.result === null) {
           // 원정 (1)이 치는 초만 셈: 투수는 보통
@@ -235,7 +236,7 @@ describe('야구 컴퓨터', () => {
       return total;
     };
     expect(score('hard')).toBeGreaterThan(score('easy'));
-  });
+  }, 30_000);
 
   it('피치 클락 위반: 볼 하나 (투구 수는 그대로), 4번이면 볼넷, 투수 차례에만', () => {
     let g = newBaseball();
@@ -431,6 +432,66 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       const t = pa(newBaseball(), 0, 40, swingMove(40, 9, BUNT));
       expect(['single', 'out', 'foul']).toContain(t.last!.outcome);
     }
+  });
+
+  it('실책: 아웃이 될 타구를 가끔 놓침 (땅볼이 가장 잦음), 타자는 1루·주자는 한 베이스씩, 안타·아웃으로 세지 않음', async () => {
+    const { judgePitch } = await import('../src/games/baseball');
+    const empty = {
+      bases: [false, false, false] as [boolean, boolean, boolean],
+      outs: 0,
+    };
+    // 공 위를 친 땅볼 (한 줄 위) · 같은 줄 (라인드라이브·뜬공 위주)
+    const rate = (aim: number) => {
+      let out = 0,
+        err = 0;
+      for (let n = 0; n < 4000; n++) {
+        const o = judgePitch(
+          empty,
+          pitchMove(0, 40),
+          swingMove(aim, 7, PULL),
+          n
+        ).outcome;
+        if (o === 'out') out++;
+        if (o === 'error') err++;
+      }
+      return err / (out + err);
+    };
+    const ground = rate(31);
+    const air = rate(40);
+    expect(ground).toBeGreaterThan(0.04);
+    expect(ground).toBeLessThan(0.1);
+    expect(air).toBeLessThan(ground);
+    // 실책이면: 타자 1루, 1루 주자는 2루로, 아웃은 그대로
+    let g = newBaseball();
+    for (let b = 0; b < 4; b++) g = pa(g, 0, 13, TAKE); // 볼넷으로 1루
+    // 한 판의 흔들림은 기록에서 정해지므로 코스·구종·타이밍을 바꿔 가며 (공 위를 쳐 땅볼)
+    let e: Baseball | null = null;
+    for (const zone of [38, 39, 40, 41, 42, 47, 48, 49, 50, 51])
+      for (const type of [0, 1, 2])
+        for (const time of [7, 8, 9]) {
+          if (e) break;
+          const t = pa(g, type, zone, swingMove(zone - 9, time, PULL));
+          if (t.last!.outcome === 'error') e = t;
+        }
+    expect(e).not.toBeNull();
+    expect(e!.outs).toBe(0);
+    expect(e!.bases).toEqual([true, true, false]);
+  });
+
+  it('투수 앞 직선타: 가운데 (±10°)로 간 라인드라이브만 (보여 주는 것만 다르고 결과는 같은 아웃)', async () => {
+    const { comebacker } = await import('../src/games/baseball');
+    const b = (la: number, spray: number) => ({
+      ev: 140,
+      la,
+      spray,
+      dist: 30,
+      power: 0.8,
+    });
+    expect(comebacker(b(15, 0))).toBe(true);
+    expect(comebacker(b(15, -10))).toBe(true);
+    expect(comebacker(b(15, 12))).toBe(false);
+    expect(comebacker(b(30, 0))).toBe(false); // 뜬공
+    expect(comebacker(b(5, 0))).toBe(false); // 땅볼
   });
 
   it('2아웃 전 아웃: 1루 주자가 있으면 땅볼 병살 (셀수록 잘 됨), 3루 주자가 있으면 멀리 뜬 공은 늘 희생플라이', () => {

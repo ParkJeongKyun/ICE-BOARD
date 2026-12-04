@@ -202,8 +202,9 @@ export const isGameId = (x: unknown): x is GameId =>
  * - 야구 3: 병살·희생플라이 (아웃 때 주자가 아웃되거나 들어옴)
  * - 야구 4: 번트를 좌우 두 칸까지 댐 (두 칸이면 파울이 잘 남)
  * - 야구 5: 아깝게 빗나간 스윙은 스쳐 파울이 되기도 함
+ * - 야구 6: 아웃이 될 타구를 가끔 놓침 (실책)
  */
-const RULE_VER: Partial<Record<GameId, number>> = { baseball: 5 };
+const RULE_VER: Partial<Record<GameId, number>> = { baseball: 6 };
 export const ruleVer = (kind: GameId) => RULE_VER[kind] ?? 0;
 
 /** 마지막 n수 무르기 (무를 수 없는 앞 수는 남김) */

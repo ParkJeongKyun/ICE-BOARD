@@ -25,6 +25,7 @@
  *   (몸쪽·바깥쪽, 당기는 쪽은 우타 기준: 좌타는 좌우가 거울처럼 반대)
  *   타구의 흔들림 (속도·각도·방향 조금씩)과 애매한 타구의 안타 여부는 판 기록에서 만든 수 (해시)로 정함 (두 쪽이 늘 같은 결과)
  * - 4볼 볼넷 (밀어내기), 3스트라이크 삼진, 2스트라이크 뒤 파울은 그대로 (번트 파울은 삼진), 주자는 안타 종류만큼 진루
+ * - 실책: 아웃이 될 타구를 가끔 놓침 (땅볼 7% · 직선타·뜬공 3% · 팝플라이 1%) → 타자 1루, 주자 한 베이스씩
  * - 2아웃 전 아웃: 1루 주자가 있을 때 땅볼 아웃은 병살이 될 수 있음 (셀수록 잘 됨, 다른 주자는 한 베이스씩),
  *   3루 주자가 있을 때 70m 넘게 뜬 공이 잡히면 희생플라이 (3루 주자만 들어옴). 직선타·팝플라이는 주자가 그대로
  * - 말에 홈이 앞서면 바로 끝 (끝내기), 1회가 끝나 같으면 연장 (3회까지), 그래도 같으면 무승부, 한 공격 10점이면 그 공격 끝
@@ -224,7 +225,9 @@ export type Outcome =
   /** 병살: 타자와 1루 주자가 아웃, 다른 주자는 한 베이스씩 */
   | 'dp'
   /** 희생플라이: 타자는 아웃, 3루 주자가 들어옴 */
-  | 'sacfly';
+  | 'sacfly'
+  /** 실책: 잡을 공을 놓쳐 타자는 1루, 주자는 한 베이스씩 (안타는 아님) */
+  | 'error';
 
 export type Baseball = {
   /** 회 (0부터), 초 0 · 말 1 */
@@ -552,6 +555,9 @@ export function judgePitch(
     return { outcome: rr(4) < 0.22 ? 'single' : 'out', ball: b };
   }
   const outcome = landing(b, rr);
+  // 실책: 잡을 공을 놓쳐 타자가 삼 (병살·희생플라이보다 먼저: 놓친 공으로는 아웃을 못 잡음)
+  if (outcome === 'out' && rr(15) < errorRate(b))
+    return { outcome: 'error', ball: b };
   if (outcome === 'out' && g.outs < 2) {
     // 병살: 1루 주자가 있을 때 땅볼 아웃, 셀수록 내야수가 빨리 잡아 잘 됨
     if (
@@ -566,6 +572,21 @@ export function judgePitch(
   }
   return { outcome, ball: b };
 }
+
+/**
+ * 실책: 아웃이 될 타구를 수비가 놓칠 확률. 실제 야구처럼 땅볼 (잡고 던질 게 많음)이 가장 잦고,
+ * 직선타·뜬공은 드물고 팝플라이는 거의 없음 (실제보다 조금 후하게: 사람 타자가 너무 어렵지 않게)
+ */
+const ERROR_RATE = { ground: 0.07, air: 0.03, pop: 0.01 };
+const errorRate = (b: Batted) =>
+  b.la < 10 ? ERROR_RATE.ground : b.la >= 50 ? ERROR_RATE.pop : ERROR_RATE.air;
+
+/**
+ * 투수 앞 직선타: 가운데 (투수 쪽 ±10°)로 간 라인드라이브 아웃은 투수가 잡음 (화면에서 공이 마운드 앞에서 멈춤, 글은 '투수 직선타')
+ * 결과 (아웃)는 다른 직선타와 같고 보여 주는 것만 다름
+ */
+export const comebacker = (b: Batted) =>
+  b.la >= 10 && b.la < 25 && Math.abs(b.spray) <= 10;
 
 /** 결과만 (규칙 약속·테스트용, 주자 없는 0아웃 기준) */
 export function judge(pitch: number, swing: number, n: number) {
@@ -687,6 +708,11 @@ function settle(
       outs++;
       scored = 1;
       bases = [bases[0], bases[1], false];
+      next = true;
+      break;
+    case 'error':
+      // 실책: 타자는 1루, 주자는 한 베이스씩 (안타처럼 나가지만 안타는 아님)
+      ({ bases, scored } = advance(bases, 1));
       next = true;
       break;
     default: {

@@ -9,6 +9,37 @@
  *   체인지업은 느리게 팔 쪽으로 가라앉고, 커터는 끝에서 살짝 꺾임 (왼손 투수는 좌우 거울)
  */
 import { KNUCKLE, MIDDLE, kmhOf, pitchKmh, slotOf } from '../games/baseball';
+import threeQuarterSheet from './threequarter-sheet.png';
+import underSheet from './under-sheet.png';
+import {
+  UNDER_SET,
+  UNDER_SHEET,
+  UNDER_RELEASE,
+  UNDER_FRAMES,
+} from './underMocap';
+import sideSheet from './side-sheet.png';
+import { SIDE_SET, SIDE_SHEET, SIDE_RELEASE, SIDE_FRAMES } from './sideMocap';
+import overhandSheet from './overhand-sheet.png';
+import {
+  THREE_QUARTER_FRAMES,
+  THREE_QUARTER_JOINTS,
+  THREE_QUARTER_RELEASE,
+  THREE_QUARTER_SET,
+  THREE_QUARTER_SHEET,
+} from './threeQuarterMocap';
+import { OVERHAND_SHEET } from './overhandSprite';
+import {
+  STADIUM_PALETTE,
+  STADIUM_WALL,
+  STADIUM_STANDS,
+  STADIUM_GROUND,
+  STADIUM_GROUND_PALETTE,
+} from './stadiumBackdrop';
+import batterSheet from './batter-sheet.png';
+import batterBodySheet from './batter-body-sheet.png';
+import { BATTER_SHEET } from './batterSprite';
+import buntSheet from './bunt-sheet.png';
+import { BUNT_SHEET } from './buntSprite';
 
 export const W = 240;
 export const H = 180;
@@ -71,6 +102,12 @@ export const PLATE = 0.432;
 export const ZONE = { x: PLATE / 2, y0: 0.46, y1: 1.07, z: -0.1 };
 const RUBBER_Z = 18.44 - PLATE;
 const MOUND_C = RUBBER_Z - 0.46;
+/** 마운드 높이 (m): 투수판 둘레는 0.254로 평평, 가장자리 (반지름 2.745)로 갈수록 부드럽게 0 */
+function moundH(x: number, z: number) {
+  const r = Math.hypot(x, z - MOUND_C);
+  const k = Math.max(0, Math.min(1, (r - 0.9) / (2.745 - 0.9)));
+  return 0.254 * (1 - k * k * (3 - 2 * k));
+}
 /**
  * 코스·배트 자리 칸: 9×9 (가운데 5×5가 존, 둘레 두 겹이 볼). 존을 5로 나눈 칸 크기 그대로 바깥으로 두 칸씩
  * (옆 두 칸 ≈ 17cm, 위아래 두 칸 ≈ 24cm)
@@ -200,7 +237,12 @@ const ACC: V[][] = [
 /** 공을 놓는 곳: 던지는 순간 투수 손 (투수판 앞 약 1.5m, 높이는 폼마다: 오버핸드 가장 높게 · 스리쿼터 약 1.85m · 사이드암 옆으로 넓게 · 언더핸드 낮게), 왼손 투수는 좌우 반대 */
 const released: (V | undefined)[] = [];
 export const releasePoint = (hand = 0, slot = 0): V => {
-  const r = (released[slot] ??= poseAt(RELEASE_PHASE, slot).haR);
+  const r = (released[slot] ??=
+    PITCHER_MODE === 'mocap'
+      ? mocapPoseAt(RELEASE_PHASE).haR
+      : videoSlot(slot)
+        ? spriteHand(slot)
+        : poseAt(RELEASE_PHASE, slot).haR);
   return hand ? [-r[0], r[1], r[2]] : r;
 };
 /**
@@ -247,14 +289,41 @@ export function pitchAt(
 /* ---------- 경기장 (한 번) ---------- */
 const cache = new Map<string, { c: HTMLCanvasElement; x: number; y: number }>();
 
-function seeded(seed: number) {
-  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-}
 function hex(c: string): V {
   const n = parseInt(c.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+/** 고정 잡음 (0~1): 땅·관중 결을 자리마다 같게 (그릴 때마다 바뀌지 않게) */
+function hash2(a: number, b: number) {
+  let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+/** 부드러운 잡음 (0~1): 칸 꼭짓점의 고정 잡음을 이어 섞음 (얼룩이 네모로 보이지 않게) */
+function vnoise(x: number, z: number) {
+  const i = Math.floor(x);
+  const j = Math.floor(z);
+  const u = x - i;
+  const v = z - j;
+  const a = hash2(i, j) + (hash2(i + 1, j) - hash2(i, j)) * u;
+  const b = hash2(i, j + 1) + (hash2(i + 1, j + 1) - hash2(i, j + 1)) * u;
+  return a + (b - a) * v;
+}
+/** 4×4 순서 점무늬 (0~1): 색 사이를 도트답게 섞음 */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(
+  (v) => (v + 0.5) / 16
+);
+const tint = (c: V, k: number): V =>
+  c.map((v) => Math.max(0, Math.min(255, Math.round(v * k)))) as V;
+const mixC = (a: V, b: V, k: number): V => lerp(a, b, k).map(Math.round) as V;
+
+/**
+ * 경기장 (실제 구장, 포수 뒤 망원): 땅은 광선 → 바닥 (마운드는 솟음), 위는 높이각·방위각으로
+ * - 잔디: 홈에서 중견수 쪽으로 깎은 줄무늬 (1.5m), 가까운 곳은 풀결, 멀수록 어둡게
+ * - 흙: 알갱이·얼룩, 잔디와 닿는 가장자리는 짙게, 마운드는 언덕 명암 (투수판은 디딤발 바로 뒤)
+ * - 투수 뒤: 실제 영상에서 딴 구장 펜스·가운데 외야 관중석과 배터스 아이 (stadiumBackdrop: 심판 캠이 홈에서 본 방향 그대로)
+ */
 export function stadium() {
   const hit = cache.get('stadium');
   if (hit) return hit.c;
@@ -263,7 +332,6 @@ export function stadium() {
   c.height = H;
   const g = c.getContext('2d')!;
   const img = g.createImageData(W, H);
-  const rnd = seeded(9);
   const put = (x: number, y: number, col: V) => {
     const i = (y * W + x) * 4;
     img.data[i] = col[0];
@@ -273,56 +341,139 @@ export function stadium() {
   };
   const MOUND: V = [0, 0, MOUND_C];
   const FENCE = 98;
+  const GRASS_L = hex('#5aa84a');
+  const GRASS_D = hex('#489340');
+  const FOG = hex('#2a5e33');
+  const DIRT = hex('#b9784a');
+  const DIRT_D = hex('#9a6038');
+  const MOUND_L = hex('#cc915e');
+  const CHALK = hex('#f4f2ea');
+  // 위쪽 (펜스·관중석) 높이각: 카메라 높이에서 그 높이·거리를 보는 각
+  const elevOf = (h: number, dist: number) => Math.atan2(h - CAM[1], dist);
+  /** 내야 흙인지: 홈 둘레·베이스 길·내야 둥근 띠 (그 안쪽 다이아몬드는 잔디), 파울 지역은 잔디 */
+  const isDirt = (x: number, z: number) => {
+    if (Math.abs(x) > z + 0.3) return false;
+    const fromMound = Math.hypot(x, z - MOUND_C);
+    if (fromMound < 2.745 || Math.hypot(x, z) < 4) return true;
+    if (
+      Math.hypot(x - 19.4, z - 19.4) < 2.2 ||
+      Math.hypot(x + 19.4, z - 19.4) < 2.2 ||
+      Math.hypot(x, z - 38.8) < 2.2
+    )
+      return true;
+    return fromMound < 29 && Math.abs(x) + Math.abs(z - 19.4) >= 17.2;
+  };
+  // 언덕 명암: 위·앞 (카메라 쪽)에서 비추는 조명
+  const LAMP = norm([0.25, 0.9, -0.45]);
+  const moundLight = (x: number, z: number) => {
+    const e = 0.05;
+    const dx = (moundH(x + e, z) - moundH(x - e, z)) / (2 * e);
+    const dz = (moundH(x, z + e) - moundH(x, z - e)) / (2 * e);
+    return 0.82 + 0.3 * dot(norm([-dx, 1, -dz]), LAMP);
+  };
+  // 실제 구장 먼 배경 (펜스·외야 관중석 도트 그림): 화면 가로 = 방위각, 세로 = 펜스 높이 / 펜스 위 높이각
+  const pal = STADIUM_PALETTE.map(hex);
+  const unpack = (b64: string) =>
+    Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+  const wallTex = unpack(STADIUM_WALL.data);
+  const groundTex = unpack(STADIUM_GROUND.data);
+  const groundPal = STADIUM_GROUND_PALETTE.map(hex);
+  // 영상에서 딴 칸 (바닥·펜스·관중석): 그 자체에 낮 햇빛이 있어 밤 조명 (가장자리 어둡게)을 안 씀
+  let fromVideo = false;
+  const standTex = unpack(STADIUM_STANDS.data);
+  const azOf = (q: V) => Math.atan2(q[0], q[2]);
+  const elOf = (q: V) => Math.atan2(q[1], Math.hypot(q[0], q[2]));
+  const AZ0 = azOf(ray(0, 20));
+  const AZ1 = azOf(ray(W, 20));
+  const EL_TOP = elOf(ray(W / 2, 0));
+  const tex = (t: Uint8Array, tw: number, th: number, u: number, v: number) =>
+    pal[
+      t[
+        Math.min(th - 1, Math.max(0, Math.floor(v * th))) * tw +
+          Math.min(tw - 1, Math.max(0, Math.floor(u * tw)))
+      ]
+    ];
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const d = ray(x + 0.5, y + 0.5);
+      const bay = BAYER[(y & 3) * 4 + (x & 3)];
       let col: V;
       if (d[1] < -0.0005) {
-        const t = -CAM[1] / d[1];
+        let t = -CAM[1] / d[1];
+        // 마운드는 솟아 있음 (투수판 높이 0.254): 광선이 그 높이로 내려온 곳부터 땅에 닿을 때까지 따라가며
+        // 언덕에 먼저 닿는지 찾음 (투수가 평평하게 칠한 마운드 위에 떠 보이지 않게)
+        const t1 = (MOUND_TOP[1] - CAM[1]) / d[1];
+        for (let i = 0; i <= 48; i++) {
+          const s = t1 + ((t - t1) * i) / 48;
+          const q = add(CAM, mul(d, s));
+          if (q[1] <= moundH(q[0], q[2])) {
+            t = s;
+            break;
+          }
+        }
         const p = add(CAM, mul(d, t));
         const [gx, , gz] = p;
         const fromMound = Math.hypot(gx - MOUND[0], gz - MOUND[2]);
         const fromHome = Math.hypot(gx, gz);
         const foul = Math.abs(gx) > gz + 0.3;
+        // 가까운 곳만 결 (한 칸이 화면 점 하나보다 클 때): 멀리서 반짝이지 않게
+        const near = t < 45;
+        const grain = (cell: number) =>
+          near ? hash2(Math.floor(gx / cell), Math.floor(gz / cell)) : 0.5;
         if (fromHome > FENCE) {
-          col = hex('#1e4a2c'); // 펜스 밑 (멀리, 짙은 잔디)
+          // 수평선 아래로 보이는 펜스 아랫부분: 위쪽과 같은 실제 구장 펜스 그림
+          const az = Math.atan2(d[0], d[2]);
+          const el = Math.atan2(d[1], Math.hypot(d[0], d[2]));
+          const w0 = elevOf(0, FENCE);
+          col = tex(
+            wallTex,
+            STADIUM_WALL.w,
+            STADIUM_WALL.h,
+            (az - AZ0) / (AZ1 - AZ0),
+            1 - Math.max(0, (el - w0) / (elevOf(3.2, FENCE) - w0))
+          );
         } else if (Math.abs(Math.abs(gx) - gz) < 0.06 + t * 0.0016 && gz > 0) {
-          col = hex('#ffffff'); // 파울 라인
+          col = CHALK; // 파울 라인
         } else if (fromMound < 2.745) {
-          // 마운드 (지름 5.49m) + 투수판 (61×15cm)
+          // 마운드 (지름 5.49m) + 투수판 (61×15cm): 꼭대기는 밝은 흙, 비탈은 빛 방향대로, 가장자리는 짙게
           const rubber =
             Math.abs(gx) < 0.305 && gz > RUBBER_Z && gz < RUBBER_Z + 0.152;
-          col = rubber
-            ? hex('#ffffff')
-            : hex(fromMound < 1.6 ? '#c08452' : '#ad7344');
+          const base = fromMound < 1.5 ? MOUND_L : DIRT;
+          col = tint(base, moundLight(gx, gz) * (0.96 + 0.08 * grain(0.07)));
+          if (fromMound > 2.55) col = mixC(col, DIRT_D, 0.55);
+          if (rubber) col = CHALK;
         } else {
-          // 내야 흙: 홈 둘레·베이스 길·내야 둥근 띠, 그 안쪽은 잔디
-          const diamond = Math.abs(gx) + Math.abs(gz - 19.4) < 19.4;
-          const nearBase =
-            Math.hypot(gx - 19.4, gz - 19.4) < 2.2 ||
-            Math.hypot(gx + 19.4, gz - 19.4) < 2.2 ||
-            Math.hypot(gx, gz - 38.8) < 2.2;
-          const dirt =
-            !foul &&
-            (fromHome < 4 ||
-              nearBase ||
-              (fromMound < 29 &&
-                !(diamond && Math.abs(gx) + Math.abs(gz - 19.4) < 17.2)));
           const base =
             Math.max(Math.abs(gx - 19.4), Math.abs(gz - 19.4)) < 0.25 ||
             Math.max(Math.abs(gx + 19.4), Math.abs(gz - 19.4)) < 0.25 ||
             Math.max(Math.abs(gx), Math.abs(gz - 38.8)) < 0.25;
-          if (base) col = hex('#ffffff');
-          else if (dirt && !foul) {
-            const speck = rnd() < 0.07 ? -16 : 0;
-            col = add(hex('#b67c4a'), [speck, speck, speck]);
+          if (base) col = CHALK;
+          else if (isDirt(gx, gz)) {
+            // 알갱이 (5cm) + 부드러운 얼룩 (1.2m), 잔디와 닿는 곳 (0.2m 안에 잔디가 있으면)은 짙음
+            const n = grain(0.05);
+            const blot = vnoise(gx / 1.2, gz / 1.2);
+            col = tint(
+              DIRT,
+              0.94 + 0.08 * blot + (n > 0.86 ? 0.06 : n < 0.1 ? -0.07 : 0)
+            );
+            const e = 0.2;
+            if (
+              !isDirt(gx + e, gz) ||
+              !isDirt(gx - e, gz) ||
+              !isDirt(gx, gz + e) ||
+              !isDirt(gx, gz - e)
+            )
+              col = mixC(col, DIRT_D, 0.45);
           } else {
-            // 잔디: 체크 무늬로 깎은 결 (5m 칸), 멀수록 흐리게
-            const band = (Math.floor(gz / 5) + Math.floor((gx + 100) / 5)) % 2;
-            const base2 = band ? hex('#3f8b3b') : hex('#4c9b45');
-            const fog = Math.min(1, t / 140);
-            col = lerp(base2, hex('#2f6a35'), fog * 0.5).map(Math.round) as V;
-            if (foul) col = lerp(col, hex('#357a36'), 0.4).map(Math.round) as V;
+            // 잔디: 홈에서 중견수 쪽으로 깎은 줄무늬 (1.5m), 가까운 곳은 풀결, 멀수록 어둡게 (점무늬로 섞음)
+            const stripe = Math.floor((gx + 100.75) / 1.5) % 2;
+            col = stripe ? GRASS_L : GRASS_D;
+            const n = grain(0.09);
+            if (n > 0.82) col = tint(col, 1.07);
+            else if (n < 0.14) col = tint(col, 0.93);
+            const fog = Math.min(1, t / 130) * 0.6;
+            col = mixC(col, FOG, fog + (bay - 0.5) * 0.08);
+            if (foul) col = tint(col, 0.9);
           }
         }
         // 홈 플레이트: 앞 (z 0 ~ −0.216) 네모, 뒤 (~ −0.432) 뾰족
@@ -343,75 +494,82 @@ export function stadium() {
           (ax - bx0 < 0.05 ||
             bx0 + 1.22 - ax < 0.05 ||
             0.915 - Math.abs(gz + PLATE / 2) < 0.05);
-        if (edge) col = hex('#f4f2ea');
+        if (edge) col = CHALK;
       } else {
-        // 위: 펜스 → 관중석 → 하늘 (높이각으로)
-        const ang = Math.atan2(d[1], Math.hypot(d[0], d[2]));
-        const fenceTop = Math.atan2(3.2 - CAM[1], FENCE);
-        const standTop = Math.atan2(5.2, FENCE + 20);
-        if (ang < fenceTop) {
-          const k =
-            (ang - Math.atan2(-CAM[1], FENCE)) /
-            (fenceTop - Math.atan2(-CAM[1], FENCE));
-          // 펜스: 위 노란 홈런 라인 + 광고판 띠 + 짙은 초록 쿠션 벽
-          col =
-            k > 0.84
-              ? hex('#f2c230')
-              : k > 0.5
-                ? hex(
-                    ['#b8342c', '#1f5fae', '#d99a17', '#2a7d4f'][
-                      Math.floor(x / 30) % 4
-                    ]
-                  )
-                : hex('#1f5a35');
-          if (k > 0.58 && k < 0.76 && x % 30 > 6 && x % 30 < 18)
-            col = hex('#f4f1e6');
-        } else if (ang < standTop) {
-          // 관중석: 회색 계단 줄에 관중 (팀 색 옷), 줄 사이 난간
-          const kk = (ang - fenceTop) / (standTop - fenceTop);
-          const row = Math.floor(kk * 7);
-          const rowEdge = (kk * 7) % 1 > 0.82;
-          const shirts = [
-            '#d94040',
-            '#ecece4',
-            '#2a5db0',
-            '#f2b632',
-            '#3a9a5b',
-            '#e07a2e',
-          ];
-          col = hex(rowEdge ? '#4a4f58' : row % 2 ? '#2a2e35' : '#33373f');
-          if (!rowEdge && (x + row * 2) % 3 === 0 && rnd() < 0.7)
-            col = hex(
-              rnd() < 0.35
-                ? '#d8b49a'
-                : shirts[Math.floor(rnd() * shirts.length)]
-            );
+        // 위: 방위각 (0 = 중견수)·높이각으로 펜스 → 관중석 → 하늘
+        const az = Math.atan2(d[0], d[2]);
+        const el = Math.atan2(d[1], Math.hypot(d[0], d[2]));
+        const wallTop = elevOf(3.2, FENCE);
+        const wallK = (el - elevOf(0, FENCE)) / (wallTop - elevOf(0, FENCE));
+        if (wallK < 1) {
+          // 실제 구장 외야 펜스 (파란 쿠션 + 실제 광고판)
+          col = tex(
+            wallTex,
+            STADIUM_WALL.w,
+            STADIUM_WALL.h,
+            (az - AZ0) / (AZ1 - AZ0),
+            1 - Math.max(0, wallK)
+          );
+        } else if (el < EL_TOP + 0.01) {
+          // 실제 구장 외야 관중석 (파빌리온 지붕·간판·관중)
+          crowdAt.push(y * W + x);
+          col = tex(
+            standTex,
+            STADIUM_STANDS.w,
+            STADIUM_STANDS.h,
+            (az - AZ0) / (AZ1 - AZ0),
+            1 - (el - wallTop) / (EL_TOP - wallTop)
+          );
         } else {
-          const k = Math.min(1, (ang - standTop) / 0.25);
-          // 밤하늘 (조명 경기)
-          col = lerp(hex('#1b2c4c'), hex('#070d1c'), k).map(Math.round) as V;
-          if (rnd() < 0.006) col = hex('#f2f2e6');
+          col = hex('#8fc3ea'); // 화면 위 바깥 (하늘)
         }
       }
-      put(x, y, col);
+      // 바닥: 실제 구장 영상 그림 (게임 카메라로 옮김), 단 분필 (파울 선·타석·홈·베이스)은 게임 그대로
+      const gi = groundTex[y * STADIUM_GROUND.w + x];
+      fromVideo = col !== CHALK && gi !== 255;
+      if (fromVideo) col = groundPal[gi];
+      else if (y < 40 && d[1] >= -0.0005) fromVideo = true; // 펜스·관중석도 영상 그림
+      // 원래 그림만 밤 조명: 가운데가 밝고 가장자리는 조금 어둡게 (점무늬로)
+      const vx = (x - W / 2) / (W / 2);
+      const vy = (y - H * 0.45) / H;
+      const vig = fromVideo
+        ? 1
+        : 1 - 0.13 * (vx * vx + vy * vy * 0.8) + (bay - 0.5) * 0.03;
+      put(x, y, tint(col, vig));
     }
   g.putImageData(img, 0, 0);
-  // 조명탑 (양옆 하늘): 기둥 + 불판 + 아래로 퍼지는 빛
-  for (const lx of [22, W - 22]) {
-    for (let k = 0; k < 30; k++) {
-      g.fillStyle = `rgba(255, 244, 200, ${0.08 - k * 0.0025})`;
-      g.fillRect(lx - 6 - k, 9 + k, 13 + k * 2, 1);
-    }
-    g.fillStyle = '#4a4f58';
-    g.fillRect(lx - 1, 8, 2, 18);
-    g.fillStyle = '#2b2f36';
-    g.fillRect(lx - 8, 1, 17, 8);
-    g.fillStyle = '#fff6d0';
-    for (let i = 0; i < 4; i++)
-      for (let j = 0; j < 2; j++) g.fillRect(lx - 7 + i * 4, 2 + j * 3, 3, 2);
-  }
+  // 관중 자리 (밝은 사람 칸만: 지붕·배터스 아이 같은 어두운 칸은 움직이지 않게)
+  crowd = crowdAt
+    .filter((i) => {
+      const k = i * 4;
+      return img.data[k] + img.data[k + 1] + img.data[k + 2] > 330;
+    })
+    .map((i) => [
+      i % W,
+      Math.floor(i / W),
+      img.data[i * 4],
+      img.data[i * 4 + 1],
+      img.data[i * 4 + 2],
+    ]);
   cache.set('stadium', { c, x: 0, y: 0 });
   return c;
+}
+/** 관중석 칸 [x, y, r, g, b] (stadium()이 채움) */
+let crowd: number[][] = [];
+const crowdAt: number[] = [];
+/**
+ * 관중이 조금씩 움직이는 느낌: 0.18초마다 관중 칸의 2%쯤을 조금 밝게·어둡게 (배경 위에 덧그림, 과하지 않게)
+ */
+export function drawCrowd(g: CanvasRenderingContext2D, now: number) {
+  const tick = Math.floor(now / 180);
+  for (let i = 0; i < crowd.length; i++) {
+    const h = hash2(i, tick);
+    if (h > 0.02) continue;
+    const [x, y, r, gg, b] = crowd[i];
+    const k = h < 0.01 ? 0.82 : 1.12;
+    g.fillStyle = `rgb(${Math.min(255, r * k) | 0},${Math.min(255, gg * k) | 0},${Math.min(255, b * k) | 0})`;
+    g.fillRect(x, y, 1, 1);
+  }
 }
 
 /* ---------- 입체 (거리장) 그리기 ---------- */
@@ -745,6 +903,327 @@ const KEYS: [number, Pose][] = [
 /** 던지는 순간 (동작 단계) */
 export const RELEASE_PHASE = 0.78;
 
+/*
+ * 투수 그림 (기본 sprite, 주소에 ?pitcher=rig 면 원래 리그, ?pitcher=mocap 이면 영상 관절로 리그를 움직임)
+ * - mocap: 영상에서 뽑은 관절로 이 리그 (구·캡슐)를 움직임 → 그림체는 그대로, 동작만 실제 투구
+ *   (mocap은 투구 폼을 무시하고 모두 이 동작)
+ * - sprite: 영상 도트 그림을 그대로 (게임 팔레트로 다시 칠함): 오버핸드·스리쿼터는 각각의 투구 영상, 언더핸드는
+ *   잠수함 투수 영상, 사이드암은 헬멧 캠 영상
+ * 영상 동작은 영상 시간 그대로: 와인드업은 멈춤 없이 고르게 (영상 51장 = 1.7초), 마무리는 영상 길이 (0.9초)
+ * 왼손 투수는 원래처럼 거울
+ */
+export const PITCHER_MODE: 'rig' | 'mocap' | 'sprite' = (() => {
+  const q = new URLSearchParams(globalThis.location?.search ?? '').get(
+    'pitcher'
+  );
+  return q === 'mocap' || q === 'rig' ? q : 'sprite';
+})();
+/**
+ * sprite 시험의 영상 투수 (폼마다): 그림 칸 크기·한 줄 칸 수·장 수·던지는 장 (공을 쥔 마지막 장),
+ * 디딤발 신발 바닥·던지는 손 (칸 안 점), 손 깊이 (m, 투수판 위 기준), 디딤발이 딛는 x (m), 장마다 옆으로 옮김 (화면 점)
+ */
+type VideoPitcher = {
+  src: string;
+  frame: readonly [number, number];
+  cols: number;
+  count: number;
+  release: number;
+  /** 세트 자세의 장: 기다릴 때와 와인드업 첫 SET_HOLD_MS 동안 이 장, 그 앞 장은 쓰지 않음 */
+  setFrame: number;
+  /** 원본 영상 프레임 속도: 던진 뒤 마무리를 영상 시간 그대로 보여 주는 데 씀 */
+  fps: number;
+  /** 영상 재생 배속 (없으면 1): 슬로 모션으로 찍힌 영상은 올려서 제 속도로 (와인드업·마무리 모두) */
+  rate?: number;
+  /** 마무리에만 더 곱하는 배속 (없으면 1) */
+  followRate?: number;
+  pivot: readonly [number, number];
+  hand: readonly [number, number];
+  handZ: number;
+  groundX: number;
+  dx: readonly number[];
+};
+const THREE_QUARTER_N = THREE_QUARTER_FRAMES.length;
+const VIDEO: Record<number, VideoPitcher> = {
+  // 오버핸드 (불펜 정면 영상)
+  0: { src: overhandSheet, ...OVERHAND_SHEET, setFrame: 0, fps: 30 },
+  // 사이드암 (포수 헬멧 캠 영상, 철망 너머라 거칠음)
+  2: {
+    src: sideSheet,
+    ...SIDE_SHEET,
+    count: SIDE_FRAMES.length,
+    release: SIDE_RELEASE,
+    setFrame: SIDE_SET,
+    fps: 30,
+  },
+  // 언더핸드: 잠수함 투수 (고속 카메라가 따라가는 영상, 발 고정으로 맞춤)
+  3: {
+    src: underSheet,
+    ...UNDER_SHEET,
+    count: UNDER_FRAMES.length,
+    release: UNDER_RELEASE,
+    setFrame: UNDER_SET,
+    fps: 30,
+    // 고속 촬영 (슬로 모션) 영상: 2배속이 제 속도에 가깝고, 놓은 뒤 줌아웃 구간은 더 느려서 추가 1.5배
+    rate: 2,
+    followRate: 1.5,
+  },
+  // 스리쿼터 (손 깊이는 관절 동작과 같게)
+  1: {
+    src: threeQuarterSheet,
+    ...THREE_QUARTER_SHEET,
+    count: THREE_QUARTER_N,
+    release: THREE_QUARTER_RELEASE,
+    setFrame: THREE_QUARTER_SET,
+    fps: 60,
+    handZ:
+      THREE_QUARTER_FRAMES[THREE_QUARTER_RELEASE][
+        THREE_QUARTER_JOINTS.indexOf('haR')
+      ][2],
+  },
+};
+/** 이 폼을 영상 동작 (영상 시간)으로 보여 주는지 */
+export const videoSlot = (slot: number) =>
+  PITCHER_MODE === 'mocap' || (PITCHER_MODE === 'sprite' && slot in VIDEO);
+/** 영상 투수 마무리의 가장 긴 길이 (ms): 영상 시간 그대로면 스리쿼터 투수의 다리 돌리기가 느리게 느껴짐 */
+const FOLLOW_MAX_MS = 900;
+/** 던진 뒤 마무리 동작 길이 (ms): 영상 투수는 남은 장을 영상 시간대로 (장 수 / fps), 단 FOLLOW_MAX_MS까지 */
+export const followMs = (slot: number) => {
+  const v = VIDEO[slot];
+  return videoSlot(slot) && v
+    ? Math.min(
+        FOLLOW_MAX_MS,
+        Math.round(
+          ((v.count - 1 - v.release) /
+            v.fps /
+            ((v.rate ?? 1) * (v.followRate ?? 1))) *
+            1000
+        )
+      )
+    : 350;
+};
+/** 영상 투수: 던지기를 고른 뒤 세트 자세로 가만히 서 있는 시간 (ms); 그 뒤 동작은 영상 속도 그대로 */
+export const SET_HOLD_MS = 600;
+/** 와인드업 길이 (ms): 던지기를 고른 때부터 공을 놓을 때까지. 영상 투수는 세트 정지 + (세트 → 놓는 장)을 영상 시간 그대로 */
+export const windupMs = (slot: number) => {
+  const v = VIDEO[slot];
+  return videoSlot(slot) && v
+    ? SET_HOLD_MS +
+        Math.round(((v.release - v.setFrame) / v.fps / (v.rate ?? 1)) * 1000)
+    : 1700;
+};
+/** 영상 투수의 와인드업 (t 0~1) → 동작 단계: 세트로 SET_HOLD_MS 동안 가만히 → 다리 들기 → 던지는 순간 (영상 속도) */
+export function videoWindupPhase(t: number, slot: number) {
+  const hold = SET_HOLD_MS / windupMs(slot);
+  return Math.max(0, (t - hold) / (1 - hold)) * RELEASE_PHASE;
+}
+/**
+ * 동작 단계 → 영상 장 (실수): 세트 자세 (start)에서 시작해 던지는 순간 (RELEASE_PHASE)이 공을 쥔 마지막 장.
+ * 영상처럼 세트로 가만히 서 있다가 던짐
+ */
+function videoFrame(p: number, count: number, release: number, start = 0) {
+  const q = Math.max(0, Math.min(1, p));
+  return q <= RELEASE_PHASE
+    ? start + (q / RELEASE_PHASE) * (release - start)
+    : release +
+        ((q - RELEASE_PHASE) / (1 - RELEASE_PHASE)) * (count - 1 - release);
+}
+const threeQuarterFrame = (p: number) =>
+  videoFrame(p, THREE_QUARTER_N, THREE_QUARTER_RELEASE, THREE_QUARTER_SET);
+/** 영상 장 → 동작 단계 (threeQuarterFrame의 거꾸로) */
+function threeQuarterPhase(f: number) {
+  return f <= THREE_QUARTER_RELEASE
+    ? (Math.max(0, f - THREE_QUARTER_SET) /
+        (THREE_QUARTER_RELEASE - THREE_QUARTER_SET)) *
+        RELEASE_PHASE
+    : RELEASE_PHASE +
+        ((f - THREE_QUARTER_RELEASE) /
+          (THREE_QUARTER_N - 1 - THREE_QUARTER_RELEASE)) *
+          (1 - RELEASE_PHASE);
+}
+function mocapPoseAt(p: number): Pose {
+  const f = threeQuarterFrame(p);
+  const i = Math.min(THREE_QUARTER_N - 2, Math.floor(f));
+  const k = f - i;
+  const out = {} as Pose;
+  THREE_QUARTER_JOINTS.forEach((n, j) => {
+    out[n] = add(
+      MOUND_TOP,
+      lerp(THREE_QUARTER_FRAMES[i][j], THREE_QUARTER_FRAMES[i + 1][j], k)
+    );
+  });
+  return out;
+}
+/** 영상 도트 그림 (sprite 시험, 폼마다): 다 불러오기 전에는 원래 리그로 그림 */
+const sheets: Record<number, HTMLImageElement> =
+  PITCHER_MODE === 'sprite' && typeof Image !== 'undefined'
+    ? Object.fromEntries(
+        Object.entries(VIDEO).map(([slot, v]) => [
+          slot,
+          Object.assign(new Image(), { src: v.src }),
+        ])
+      )
+    : {};
+/**
+ * 영상 도트 그림 한 장의 왼쪽 위 (화면 점): 디딤발 신발 바닥을 투수판 위에 맞추고,
+ * 장마다 옆으로 옮김 (홈 쪽으로 곧게 · 마무리는 가운데로)
+ */
+/** 영상 투수의 디딤발 자리 (m, MOUND_TOP 기준 z): 투수판 위가 아니라 앞 끝 바로 앞 (실제처럼 투수판이 발 뒤에 보이게) */
+const SPRITE_SOLE_DZ = -0.16;
+function spriteOrigin(v: VideoPitcher, f: number) {
+  const pv = project(add(MOUND_TOP, [v.groundX, 0, SPRITE_SOLE_DZ]));
+  return {
+    x: Math.round(pv.x - v.pivot[0] + v.dx[f]),
+    y: Math.round(pv.y - v.pivot[1]),
+  };
+}
+function spriteAt(p: number, slot: number) {
+  const v = VIDEO[slot];
+  const sheet = sheets[slot];
+  if (!v || !sheet?.complete || !sheet.naturalWidth) return null;
+  const f = Math.round(videoFrame(p, v.count, v.release, v.setFrame));
+  const key = `video${slot}:${f}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const [fw, fh] = v.frame;
+  const c = document.createElement('canvas');
+  c.width = fw;
+  c.height = fh;
+  const col = f % v.cols;
+  const row = Math.floor(f / v.cols);
+  c.getContext('2d')!.drawImage(
+    sheet,
+    col * fw,
+    row * fh,
+    fw,
+    fh,
+    0,
+    0,
+    fw,
+    fh
+  );
+  const out = { c, ...spriteOrigin(v, f) };
+  cache.set(key, out);
+  return out;
+}
+/** 영상 도트 그림의 던지는 손 → 3D (손 깊이의 면 위로) */
+function spriteHand(slot: number): V {
+  const v = VIDEO[slot];
+  const o = spriteOrigin(v, v.release);
+  const z = MOUND_TOP[2] + SPRITE_SOLE_DZ + v.handZ;
+  const q = onPlane(o.x + v.hand[0], o.y + v.hand[1], z);
+  return [q.x, q.y, z];
+}
+
+/*
+ * 타자 그림 (기본 video, 주소에 ?batter=body 면 몸만 영상 + 게임 배트, ?batter=none 이면 원래 배트·장갑만)
+ * - video: 타자 연습 영상의 몸 + 배트 (게임 배트는 안 그림: 노리는 칸은 존 표시로)
+ * - body: 몸만 영상, 배트는 원래 게임 배트 (노리는 칸을 따라 움직임)
+ * 장: 세트 (기다림) → 공이 오는 동안 내딛음 → 휘두름 (k 0~1, 맞히는 장이 k 0.48) → 마무리 (k 1~1.8)
+ */
+export const BATTER_MODE: 'none' | 'video' | 'body' = (() => {
+  const q = new URLSearchParams(globalThis.location?.search ?? '').get(
+    'batter'
+  );
+  return q === 'none' || q === 'body' ? q : 'video';
+})();
+const batterImg: HTMLImageElement | null =
+  BATTER_MODE !== 'none' && typeof Image !== 'undefined'
+    ? Object.assign(new Image(), {
+        src: BATTER_MODE === 'video' ? batterSheet : batterBodySheet,
+      })
+    : null;
+type BatterSheet = typeof BATTER_SHEET | typeof BUNT_SHEET;
+const buntImg: HTMLImageElement | null =
+  BATTER_MODE !== 'none' && typeof Image !== 'undefined'
+    ? Object.assign(new Image(), { src: buntSheet })
+    : null;
+/** 스윙 k 가운데 맞히는 때 (배트 그림과 같음) */
+export const SWING_CONTACT_K = 0.48;
+/** 기다리는 동안 살짝 왔다 갔다 하는 구간 (내딛기 끝 무렵, 스윙 직전 준비 자세: 손만 조금 움직임) 과 그 속도 (영상 속도의 몇 배) */
+const IDLE_PART: readonly [number, number] = [0.5, 0.55];
+const IDLE_RATE = 0.08;
+/** 번트 대고 기다리는 장 범위 (번트 시트) */
+const BUNT_HOLD: readonly [number, number] = [52, 58];
+/**
+ * 타자 기다리는 장 (투구와 무관하게 타자 쪽 시간으로만): 번트 자세면 배트를 댄 장을 고정,
+ * 아니면 준비 자세 구간을 천천히 왔다 갔다 (가만히 서 있지 않으면서, 스윙 시작 장과 가깝게). 스윙은 이 장에서 바로 이어짐
+ */
+export function batterIdleFrame(now: number, bunt = false) {
+  const B: BatterSheet = bunt ? BUNT_SHEET : BATTER_SHEET;
+  if (bunt) {
+    // 번트를 대고 기다리는 동안도 살짝 (시트 52~58: 배트를 댄 자세, 60부터는 뒷발이 갈라져 안 씀)
+    const n = BUNT_HOLD[1] - BUNT_HOLD[0];
+    const t = Math.floor((now / 1000) * B.fps * IDLE_RATE) % (2 * n);
+    return BUNT_HOLD[0] + (t < n ? t : 2 * n - t);
+  }
+  const len = B.stride[1] - B.stride[0];
+  const a = Math.round(B.stride[0] + len * IDLE_PART[0]);
+  const n = Math.max(1, Math.round(len * (IDLE_PART[1] - IDLE_PART[0])));
+  const t = Math.floor((now / 1000) * B.fps * IDLE_RATE) % (2 * n);
+  return a + (t < n ? t : 2 * n - t);
+}
+/**
+ * 휘두르는 장: 스윙이 시작된 순간의 장 start에서 이어서 맞히는 장까지 (k 0~0.48), 스윙 끝 (~1), 마무리 (1~1.8),
+ * 그 뒤엔 마무리 마지막 장에 멈춤 — 일찍 휘둘러도 장이 건너뛰지 않음
+ */
+export function batterSwingFrame(k: number, start: number, bunt = false) {
+  const B: BatterSheet = bunt ? BUNT_SHEET : BATTER_SHEET;
+  let f: number;
+  if (k <= SWING_CONTACT_K)
+    f = Math.round(start + (B.contact - start) * (k / SWING_CONTACT_K));
+  else if (k <= 1)
+    // 맞힌 다음 장은 B.follow부터
+    f = Math.round(
+      B.follow +
+        (B.swing[1] - B.follow) *
+          ((k - SWING_CONTACT_K) / (1 - SWING_CONTACT_K))
+    );
+  else
+    f = Math.round(
+      B.finish[0] + (B.finish[1] - B.finish[0]) * Math.min(1, (k - 1) / 0.8)
+    );
+  // 팔·배트가 한 덩어리 블러인 장은 건너뜀: 바로 다음 쓸 수 있는 장으로
+  const skip: readonly number[] = B.skip;
+  while (skip.includes(f)) f++;
+  return f;
+}
+/** 영상 타자의 발 자리 (m): 실제 타석 (원래 타자와 같은 자리, 실제 크기) */
+const VIDEO_BATTER_X = -1.0;
+/** 영상 타자 투명도: 실제 크기라 존을 조금 가리므로 비쳐 보이게 */
+export const VIDEO_BATTER_ALPHA = 0.7;
+/** 오른손 타자 그림 (장): 세트 자세의 발 가운데를 타석의 발 자리에 (좌타는 그리는 쪽에서 뒤집음) */
+export function batterAt(f: number, bunt = false) {
+  const img = bunt ? buntImg : batterImg;
+  const B: BatterSheet = bunt ? BUNT_SHEET : BATTER_SHEET;
+  if (!img?.complete || !img.naturalWidth) return null;
+  const key = `batter${bunt ? 'B' : ''}:${f}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const [fw, fh] = B.frame;
+  const c = document.createElement('canvas');
+  c.width = fw;
+  c.height = fh;
+  c.getContext('2d')!.drawImage(
+    img,
+    (f % B.cols) * fw,
+    Math.floor(f / B.cols) * fh,
+    fw,
+    fh,
+    0,
+    0,
+    fw,
+    fh
+  );
+  const feet = project([VIDEO_BATTER_X, 0, -0.3]);
+  const out = {
+    c,
+    x: Math.round(feet.x - B.feet[0]),
+    y: Math.round(feet.y - B.feet[1]),
+  };
+  cache.set(key, out);
+  return out;
+}
+
 /**
  * 투구 폼마다 자세 (팔을 뒤로 뺀 뒤부터 놓을 때까지 바뀌고, 마무리에서 기본 자세 스리쿼터로 돌아옴):
  * - turn: 던지는 팔 (어깨 → 팔꿈치·손)을 앞뒤 축으로 돌리는 각 (도, −는 위로 세움)
@@ -971,8 +1450,18 @@ function poseAt(p: number, slot = 0): Pose {
 
 /** 투수 (동작 단계 0~1, 32단계로 나눠 그려 둠, 투구 폼마다) */
 export function pitcherAt(phase: number, slot = 0) {
-  const step = Math.round(Math.max(0, Math.min(1, phase)) * 32);
-  const P = poseAt(step / 32, slot);
+  if (PITCHER_MODE === 'sprite') {
+    const s = spriteAt(phase, slot);
+    if (s) return s;
+  }
+  const mocap = PITCHER_MODE === 'mocap';
+  // mocap: 영상 장마다 한 번씩 그림 (32단계로는 영상 51장의 와인드업이 뭉개짐)
+  const step = mocap
+    ? Math.round(threeQuarterFrame(phase))
+    : Math.round(Math.max(0, Math.min(1, phase)) * 32);
+  const P = mocap
+    ? mocapPoseAt(threeQuarterPhase(step))
+    : poseAt(step / 32, slot);
   const cap = (a: V, b: V, ra: number, rb: number, m: Mat): Prim => ({
     k: 'c',
     a,
@@ -1055,7 +1544,7 @@ export function pitcherAt(phase: number, slot = 0) {
       'cap'
     ),
   ];
-  return render(prims, `pitcher${slot}:${step}`);
+  return render(prims, mocap ? `mocap:${step}` : `pitcher${slot}:${step}`);
 }
 
 /* ---------- 배트 (앞쪽 타자의 손과 배트) ---------- */
@@ -1210,8 +1699,12 @@ function runJobs(jobs: (() => void)[], onDone?: () => void) {
 /** 투수 동작·배트 (한가운데 칸의 휘두름 전부, 존 칸들의 기다리는 자세)를 미리 만들어 둠 (처음 휘두를 때 끊기지 않게) */
 export function warm(onDone?: () => void) {
   const jobs: (() => void)[] = [];
-  for (let a = 0; a < SLOT_POSE.length; a++)
-    for (let s = 0; s <= 32; s++) jobs.push(() => pitcherAt(s / 32, a));
+  if (PITCHER_MODE === 'mocap')
+    for (let f = 0; f < THREE_QUARTER_N; f++)
+      jobs.push(() => pitcherAt(threeQuarterPhase(f)));
+  else
+    for (let a = 0; a < SLOT_POSE.length; a++)
+      for (let s = 0; s <= 32; s++) jobs.push(() => pitcherAt(s / 32, a));
   const mid = 4 * G + 4;
   for (const kind of [0, 1])
     for (let s = 0; s <= 20; s++) jobs.push(() => batAt(mid, s / 20, kind));
@@ -1247,7 +1740,7 @@ export function battedPath(
   b: { ev: number; la: number; spray: number; dist: number },
   hand: number,
   from: V,
-  caught: 'air' | 'ground' | null = null,
+  caught: 'air' | 'ground' | 'pitcher' | null = null,
   fence?: (spray: number) => number
 ): V[] {
   const sp = b.ev / 3.6;
@@ -1273,6 +1766,8 @@ export function battedPath(
     // 잡힌 공: 뜬 공은 땅에 닿기 직전, 땅볼은 내야 끝에서
     if (caught === 'air' && y <= 0.3 && vy < 0) break;
     if (caught === 'ground' && Math.hypot(x, z) >= 35) break;
+    // 투수 앞 직선타: 마운드 (18.4m) 바로 앞에서 투수가 잡음
+    if (caught === 'pitcher' && Math.hypot(x, z) >= 17) break;
     // 땅에 닿은 뒤 굴러가는 공은 펜스 앞에서 멈춤 (넘어가는 건 날아가는 공만)
     if (fence && landed && Math.hypot(x, z) >= fence(b.spray)) break;
     if (y <= 0) {

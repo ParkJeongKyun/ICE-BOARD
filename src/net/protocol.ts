@@ -5,8 +5,8 @@
  */
 import { isGameId, type GameId } from '../games/rules';
 
-/** 9: 야구 타격 규칙이 바뀜 (당겨치기·밀어치기·번트, 타구 속도·발사각), 10: 야구 병살·희생플라이, 11: 야구 번트 좌우 범위, 12: 야구 스친 파울 */
-export const PROTOCOL = 12;
+/** 9: 야구 타격 규칙이 바뀜 (당겨치기·밀어치기·번트, 타구 속도·발사각), 10: 야구 병살·희생플라이, 11: 야구 번트 좌우 범위, 12: 야구 스친 파울, 13: 야구 실책 */
+export const PROTOCOL = 13;
 /** 감정 표현 가짓수 (그림은 화면 쪽 ui/match/Emotes.tsx) */
 export const EMOTE_COUNT = 8;
 
