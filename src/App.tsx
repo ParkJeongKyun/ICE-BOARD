@@ -35,6 +35,7 @@ import { useLang } from './ui/i18n';
 
 // 첫 화면에 없는 화면은 열 때 불러옴 (처음 받는 양을 줄임)
 const TetrisGame = lazyLoad(() => import('./ui/TetrisGame'));
+const DerbyMatch = lazyLoad(() => import('./ui/match/DerbyMatch'));
 const OgCard = lazyLoad(() => import('./ui/OgCard'));
 const Room = lazyLoad(() => import('./ui/Room'));
 const Connect = lazyLoad(() => import('./ui/Connect'));
@@ -46,6 +47,8 @@ type Screen =
   | { t: 'home' }
   /** 혼자 하기 (테트리스) */
   | { t: 'solo' }
+  /** 야구 홈런더비 (혼자) */
+  | { t: 'derby'; level: Level }
   /** 응답 링크 (QR)로 연 창: 방장 화면으로 응답 코드를 넘겨줌 */
   | { t: 'relay'; code: string }
   | { t: 'local'; kind: GameId }
@@ -202,6 +205,7 @@ export default function App() {
               onPick={(p) => {
                 // 테트리스 (혼자 하기)는 따로, 나머지는 1대1 게임
                 if (p === 'solo') return setScreen({ t: 'solo' });
+                if (p === 'derby') return setScreen({ t: 'derby', level });
                 if (kind === 'tetris') return;
                 if (p === 'ai') {
                   // 새로 시작 (이어하기는 onResume)
@@ -250,6 +254,9 @@ export default function App() {
             />
           )}
           {screen.t === 'solo' && <TetrisGame onExit={home} />}
+          {screen.t === 'derby' && (
+            <DerbyMatch level={screen.level} onExit={home} />
+          )}
           {screen.t === 'og' && <OgCard kind={screen.kind} />}
           {screen.t === 'relay' && (
             <AnswerRelay code={screen.code} onHome={home} />

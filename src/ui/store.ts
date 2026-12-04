@@ -32,6 +32,8 @@ const KEY = {
   online: 'ice-board/save/online',
   screen: 'ice-board/screen',
   tetrisBest: 'ice-board/tetris-best',
+  derbyBest: 'ice-board/derby-best',
+  derbyPitch: 'ice-board/derby-pitch',
   baseballPlayer: 'ice-board/baseball-player',
   units: 'ice-board/units',
 };
@@ -144,6 +146,27 @@ export const loadTetrisBest = () => {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
 };
 export const saveTetrisBest = (n: number) => write(KEY.tetrisBest, n);
+/** 홈런더비 기록: 한 라운드 최다 홈런, 가장 먼 홈런 (m), 우승 횟수 */
+export type DerbyBest = { homers: number; long: number; wins: number };
+export const loadDerbyBest = (): DerbyBest => {
+  const v = read(KEY.derbyBest) as Partial<DerbyBest> | null;
+  const n = (x: unknown) =>
+    typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0;
+  return { homers: n(v?.homers), long: n(v?.long), wins: n(v?.wins) };
+};
+export const saveDerbyBest = (b: DerbyBest) => write(KEY.derbyBest, b);
+/** 홈런더비 배팅볼 투수 (구종 0 포심 · 1 이퓨스볼, 투구 폼), 고른 적 없으면 포심 오버핸드 */
+export const loadDerbyPitch = (): { kind: number; slot: number } => {
+  const v = read(KEY.derbyPitch) as { kind?: unknown; slot?: unknown } | null;
+  const ok = (x: unknown, n: number) =>
+    Number.isInteger(x) && (x as number) >= 0 && (x as number) < n;
+  return {
+    kind: ok(v?.kind, 2) ? (v!.kind as number) : 0,
+    slot: ok(v?.slot, SLOTS) ? (v!.slot as number) : 0,
+  };
+};
+export const saveDerbyPitch = (p: { kind: number; slot: number }) =>
+  write(KEY.derbyPitch, { kind: p.kind, slot: p.slot });
 /** 진동 (처음에는 켜짐) */
 /** 야구 속도 단위 (km/h·m 또는 mph·ft), 고른 적 없으면 null (말을 따름: units.ts) */
 export const loadUnits = (): 'kmh' | 'mph' | null => {

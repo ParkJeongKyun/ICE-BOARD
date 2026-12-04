@@ -19,6 +19,7 @@ import {
 } from './games';
 import { useConfirm } from './Confirm';
 import { L, getLang } from './i18n';
+import { distText } from './units';
 import { gameIcon } from './gameIcon';
 import { isFontReady, whenFontReady } from './janggiPixel';
 import Rules from './Rules';
@@ -27,6 +28,7 @@ import {
   loadAi,
   loadOnline,
   loadTetrisBest,
+  loadDerbyBest,
   type AiSave,
   type SidePick,
 } from './store';
@@ -39,7 +41,7 @@ const COPYRIGHT_YEARS = YEAR > 2026 ? `2026-${YEAR}` : '2026';
 export type Resume =
   { t: 'ai'; save: AiSave } | { t: 'online'; session: Session };
 
-export type Pick = 'ai' | 'local' | 'host' | 'guest' | 'solo';
+export type Pick = 'ai' | 'local' | 'host' | 'guest' | 'solo' | 'derby';
 
 export default function Home({
   name,
@@ -69,6 +71,7 @@ export default function Home({
   /** 1대1 게임 (테트리스면 null: 혼자 하기) */
   const game: GameId | null = kind === 'tetris' ? null : kind;
   const tetrisBest = useMemo(loadTetrisBest, []);
+  const derbyBest = useMemo(loadDerbyBest, []);
   /** 게임 줄: 고른 게임을 가운데로 (처음엔 바로, 그 뒤로는 부드럽게) */
   const strip = useRef<HTMLElement>(null);
   const firstScroll = useRef(true);
@@ -286,6 +289,21 @@ export default function Home({
                 {L('방 들어가기', 'Join room')}
               </Button>
             </div>
+            {/* 야구: 혼자 하는 홈런더비 (난이도는 위 컴퓨터 난이도) */}
+            {game === 'baseball' && (
+              <div className="derby">
+                <Button onClick={() => onPick('derby')}>
+                  {L('홈런더비 (혼자)', 'Home Run Derby (solo)')}
+                </Button>
+                {derbyBest.homers > 0 && (
+                  <p className="best">
+                    {L('최다', 'Most')} <b>{derbyBest.homers}</b> ·{' '}
+                    {L('최장', 'Longest')} <b>{distText(derbyBest.long)}</b> ·{' '}
+                    {L('우승', 'Titles')} <b>{derbyBest.wins}</b>
+                  </p>
+                )}
+              </div>
+            )}
           </section>
         </>
       ) : (
@@ -490,7 +508,16 @@ const Wrap = styled.main`
     }
   }
 
-  .solo .best {
+  .derby {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3em;
+    > button {
+      min-height: 3em;
+    }
+  }
+  .solo .best,
+  .derby .best {
     margin: 0;
     text-align: center;
     color: ${C.sub};

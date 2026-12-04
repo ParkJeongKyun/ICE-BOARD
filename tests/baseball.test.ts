@@ -624,7 +624,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     expect(pitchKmh(pitchMove(3, 40, 2))).toBe(130); // 체인지업
     expect(pitchKmh(pitchMove(4, 40, 2))).toBe(142); // 커터
     expect(pitchKmh(pitchMove(5, 40, 2))).toBe(130); // 스위퍼
-    expect(pitchKmh(pitchMove(6, 40, 2))).toBe(82); // 아리랑볼
+    expect(pitchKmh(pitchMove(6, 40, 2))).toBe(82); // 이퓨스볼
     expect(pitchKmh(pitchMove(7, 40, 2))).toBe(132); // 포크볼
     expect(pitchKmh(pitchMove(8, 40, 2))).toBe(145); // 투심
     expect(pitchKmh(pitchMove(9, 40, 2))).toBe(110); // 너클볼

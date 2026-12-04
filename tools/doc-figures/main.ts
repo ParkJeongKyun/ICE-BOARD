@@ -234,7 +234,7 @@ function pitchSlotPaths() {
   return c;
 }
 
-/** 옆에서 본 높이 (스리쿼터, 한가운데로): 포심·커브·포크볼·아리랑볼 */
+/** 옆에서 본 높이 (스리쿼터, 한가운데로): 포심·커브·포크볼·이퓨스볼 */
 function pitchSide() {
   const [c, g] = canvas(840, 400);
   g.fillStyle = '#0b1326';

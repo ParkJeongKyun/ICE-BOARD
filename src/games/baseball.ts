@@ -4,7 +4,7 @@
  * - 수는 숫자 하나, 투수와 타자가 번갈아:
  *   투구 = PITCH + (((투구 폼 × 2 + 투구 손) × 5 + 구속) × 13 + 구종) × 96 + 코스
  *          (투구 폼 0 오버핸드 · 1 스리쿼터 · 2 사이드암 · 3 언더핸드: 놓는 곳·휘는 모양·구속이 다름, 투구 손 0 우투 · 1 좌투,
- *          구종 0 포심 · 1 커브 · 2 슬라이더 · 3 체인지업 · 4 커터 · 5 스위퍼 · 6 아리랑볼 · 7 포크볼 ·
+ *          구종 0 포심 · 1 커브 · 2 슬라이더 · 3 체인지업 · 4 커터 · 5 스위퍼 · 6 이퓨스볼 · 7 포크볼 ·
  *          8 투심 · 9 너클볼 · 10 스플리터 · 11 슬러브 · 12 너클 커브, 구속 0~4 (느림~빠름: 구종마다 ±6km/h),
  *          코스 0~80: 9×9 칸 (줄 × 9 + 칸, 0이 위 왼쪽), 가운데 5×5 (줄·칸 2~6)가 스트라이크존, 둘레 두 겹은 볼)
  *          → 투수가 노린 곳에서 투구 타이밍이 어긋난 만큼 빗나간 '실제로 간 곳' (빗나감은 던진 쪽 화면이 정해 수에 담음),
@@ -42,7 +42,7 @@ export const TAKE = 0;
 export const SWING = 50100;
 /** 구속 단계 (0 느림 ~ 4 빠름) */
 export const SPEEDS = 5;
-/** 구종마다 가운데 구속 (km/h): 포심 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 아리랑볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브 */
+/** 구종마다 가운데 구속 (km/h): 포심 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 이퓨스볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브 */
 const BASE_KMH = [
   148, 118, 134, 130, 142, 130, 82, 132, 145, 110, 140, 124, 124,
 ];
@@ -79,7 +79,7 @@ export const PITCH_NAMES = [
   '체인지업',
   '커터',
   '스위퍼',
-  '아리랑볼',
+  '이퓨스볼',
   '포크볼',
   '투심',
   '너클볼',
@@ -112,27 +112,73 @@ export const pitchMove = (
   hand = 0,
   slot = 0
 ) => PITCH + (((slot * 2 + hand) * SPEEDS + speed) * TYPES + type) * 96 + zone;
+/** 가장 큰 보통 투구 수 (언더핸드·좌투·가장 빠름·마지막 구종·마지막 칸) */
+const LAST_PITCH = pitchMove(TYPES - 1, ZONES - 1, SPEEDS - 1, 1, SLOTS - 1);
+/**
+ * 홈런더비 투구 (배팅볼 투수, 오른손): 구종 (0 포심 배팅볼 · 1 이퓨스볼)·투구 폼·구속 단계·코스
+ * DERBY + ((폼 × 2 + 구종) × 구속 단계 + 구속) × 81 + 코스 (60000~63239: 가장 큰 타격 수 59818 뒤),
+ * 홈런더비에서만 받고 통신으로는 보내지 않음
+ */
+export const DERBY = 60000;
+/** 홈런더비 구종 → 구종 번호 (포심 · 이퓨스볼) */
+export const DERBY_TYPES = [0, 6] as const;
+export const derbyPitch = (kind: number, zone: number, speed = 2, slot = 0) =>
+  DERBY + ((slot * 2 + kind) * SPEEDS + speed) * ZONES + zone;
+export const isDerbyPitch = (m: number) =>
+  m >= DERBY && m < DERBY + SLOTS * 2 * SPEEDS * ZONES;
+/** 홈런더비 투구의 (폼 × 2 + 구종) × 구속 단계 + 구속 */
+const derbyIdx = (m: number) => Math.floor((m - DERBY) / ZONES);
+/** 홈런더비 구종 (0 포심 배팅볼 · 1 이퓨스볼) */
+export const derbyKind = (m: number) => Math.floor(derbyIdx(m) / SPEEDS) % 2;
+/** 배팅볼 포심 가운데 구속 (km/h): 실제 홈런더비 배팅볼 투수처럼 약 70mph, 한 단계 2km/h, 팔을 낮출수록 느림 */
+export const BP_KMH = 113;
+/**
+ * 홈런더비 공을 칠 때 더해지는 타구 속도 (km/h): 홈런더비 타자는 맞히려고 줄이지 않고 끝까지 세게 휘두름
+ * (실제 홈런더비 홈런 타구는 대개 170~185km/h, 경기보다 셈), 느린 공이라 덜 나가는 것 대신 (배팅볼 포심 기준)
+ */
+export const DERBY_EV = 14;
+/**
+ * 홈런더비에서 배트가 공과 같은 높이일 때 발사각 (도, 경기는 16°): 홈런더비 타자는 띄우려고 올려 침 (어퍼 스윙),
+ * 정타가 라인드라이브 대신 홈런이 잘 나오는 각도 (25~30°)로
+ */
+export const DERBY_LAUNCH = 26;
 export const typeOf = (m: number) =>
-  (Math.floor((m - PITCH) / 96) % TYPES) as PitchType;
+  (isDerbyPitch(m)
+    ? DERBY_TYPES[derbyKind(m)]
+    : Math.floor((m - PITCH) / 96) % TYPES) as PitchType;
 export const speedOf = (m: number) =>
-  Math.floor(Math.floor((m - PITCH) / 96) / TYPES) % SPEEDS;
+  isDerbyPitch(m)
+    ? derbyIdx(m) % SPEEDS
+    : Math.floor(Math.floor((m - PITCH) / 96) / TYPES) % SPEEDS;
 /** 던진 손 (0 우투 · 1 좌투) */
 export const throwHandOf = (m: number) =>
-  (Math.floor(Math.floor((m - PITCH) / 96) / (TYPES * SPEEDS)) % 2) as Hand;
+  (isDerbyPitch(m)
+    ? 0
+    : Math.floor(Math.floor((m - PITCH) / 96) / (TYPES * SPEEDS)) % 2) as Hand;
 /** 투구 폼 (0 오버핸드 · 1 스리쿼터 · 2 사이드암 · 3 언더핸드) */
 export const slotOf = (m: number) =>
-  Math.floor(Math.floor((m - PITCH) / 96) / (TYPES * SPEEDS * 2)) as Slot;
+  (isDerbyPitch(m)
+    ? Math.floor(derbyIdx(m) / SPEEDS / 2)
+    : Math.floor(Math.floor((m - PITCH) / 96) / (TYPES * SPEEDS * 2))) as Slot;
+/** 홈런더비 구속: 배팅볼 포심은 BP_KMH 둘레, 이퓨스볼은 경기의 이퓨스볼과 같음 */
+const derbyKmh = (m: number) =>
+  derbyKind(m) === 0
+    ? BP_KMH + (speedOf(m) - 2) * 2 + SLOT_KMH[slotOf(m)]
+    : kmhOf(6, speedOf(m), slotOf(m));
 /** 투구 → 구속 (km/h) */
-export const pitchKmh = (m: number) => kmhOf(typeOf(m), speedOf(m), slotOf(m));
-export const zoneOf = (m: number) => (m - PITCH) % 96;
+export const pitchKmh = (m: number) =>
+  isDerbyPitch(m) ? derbyKmh(m) : kmhOf(typeOf(m), speedOf(m), slotOf(m));
+export const zoneOf = (m: number) =>
+  isDerbyPitch(m) ? (m - DERBY) % ZONES : (m - PITCH) % 96;
 /** 칸 ↔ 9×9 자리 (줄 0 위 · 8 아래, 칸 0 왼쪽 · 8 오른쪽) */
 export const gridZone = (row: number, col: number) => row * GRID + col;
 export const gridRow = (zone: number) => Math.floor(zone / GRID);
 export const gridCol = (zone: number) => zone % GRID;
 /** 한가운데 칸 */
 export const MIDDLE = gridZone(4, 4);
+/** 보통 투구 (배팅볼은 아님) */
 export const isPitch = (m: number) =>
-  m >= PITCH && m < SWING && slotOf(m) < SLOTS && zoneOf(m) < ZONES;
+  m >= PITCH && m <= LAST_PITCH && zoneOf(m) < ZONES;
 
 /** 투구 타이밍 어긋남 (0 딱 맞음 ~ 1) → 구속 단계: 잘 맞을수록 빠르게 (조금씩 들쭉날쭉) */
 export function speedFor(miss: number, rnd: () => number = Math.random) {
@@ -258,7 +304,44 @@ export type Baseball = {
     /** 배트에 맞은 타구 (헛스윙·지켜봄·볼넷이면 null): 화면이 이 값대로 공을 날림 */
     ball: Batted | null;
   } | null;
+  /** 홈런더비 한 라운드 (없으면 보통 경기): 원정 (1)이 치고 홈 (0) 배팅볼 투수가 던짐 */
+  derby?: Derby;
 };
+
+/**
+ * 홈런더비 한 라운드 (메이저리그 2026 규칙): 정해진 스윙 수 안에서 홈런 수를 셈
+ * 휘두른 공만 셈 (지켜본 공은 안 셈), 파울·헛스윙·안타도 스윙 하나, 아웃·볼카운트·주자는 없음
+ * 마지막 스윙이 홈런이면 홈런이 아닐 때까지 이어 침, 뒤에 치는 사람은 앞 사람을 넘기면 바로 끝 (beat)
+ */
+export type Derby = {
+  /** 이 라운드 스윙 수 (1라운드 20 · 준결승·결승 15 · 동점 승부 3) */
+  swings: number;
+  /** 휘두른 수 */
+  used: number;
+  homers: number;
+  /** 가장 멀리 친 홈런 (m, 1라운드 동점은 이것으로) */
+  longest: number;
+  /** 넘겨야 할 홈런 수 (앞에 친 상대 기록, 넘기면 바로 끝), 없으면 null */
+  beat: number | null;
+  /** 마지막 스윙 홈런 뒤 이어 치기 (동점 승부는 없음) */
+  extend: boolean;
+};
+
+/** 이 판이 시작한 모습 (기록을 처음부터 다시 둘 때): 홈런더비면 같은 라운드의 처음 */
+export const startOf = (g: Baseball): Baseball =>
+  g.derby
+    ? newDerbyRound(g.derby.swings, g.derby.beat, g.derby.extend)
+    : newBaseball();
+
+/** 홈런더비 새 라운드 */
+export const newDerbyRound = (
+  swings: number,
+  beat: number | null = null,
+  extend = true
+): Baseball => ({
+  ...newBaseball(),
+  derby: { swings, used: 0, homers: 0, longest: 0, beat, extend },
+});
 
 export const newBaseball = (): Baseball => ({
   inning: 0,
@@ -333,6 +416,17 @@ const WINDOW = [
   [25, 50, 90],
   [90, 90, 90],
 ];
+/** 타이밍 범위를 늘리는 기준 구속 (km/h): 홈런더비 공은 이보다 느린 만큼 범위가 넓음 */
+const WINDOW_KMH = 145;
+/**
+ * 이 공의 타이밍 범위 (ms): 홈런더비 공은 느린 만큼 넓게 (공이 느리면 맞는 구간을 지나는 시간이 길어 실제로도 타이밍 여유가 큼,
+ * 배팅볼 포심 113km/h는 약 1.3배, 이퓨스볼은 약 1.8배), 경기의 공은 그대로 (온라인 규칙이 바뀌지 않게)
+ */
+const windowOf = (kind: number, pitch: number) => {
+  if (!isDerbyPitch(pitch)) return WINDOW[kind];
+  const k = Math.max(1, WINDOW_KMH / pitchKmh(pitch));
+  return WINDOW[kind].map((v) => v * k);
+};
 /** 배트 높이 (공보다 아래 +, 위 −) → 발사각 (도): 공 밑을 치면 뜨고, 위를 치면 땅볼 */
 const LAUNCH: Record<number, number> = {
   [-2]: -28,
@@ -392,7 +486,7 @@ export function grazed(pitch: number, swing: number, n: number): Batted | null {
   const dy = Math.abs(gridRow(aim) - gridRow(zone));
   const dx = Math.abs(gridCol(aim) - gridCol(zone));
   const e = Math.abs(offsetMs(timeOf(swing)) - IDEAL[kind]);
-  const w = WINDOW[kind][2];
+  const w = windowOf(kind, pitch)[2];
   if (e > w + NEAR_MS || dy > 3 || dx > 3) return null;
   const off = [e > w, dy === 3, dx === 3].filter(Boolean).length;
   if (off !== 1) return null;
@@ -417,7 +511,7 @@ export function batted(pitch: number, swing: number, n: number): Batted | null {
   const dx = Math.abs(gridCol(aim) - gridCol(zone));
   const off = offsetMs(timeOf(swing));
   const late = off - IDEAL[kind];
-  const w = WINDOW[kind];
+  const w = windowOf(kind, pitch);
   const e = Math.abs(late);
   const tq = e <= w[0] ? 3 : e <= w[1] ? 2 : e <= w[2] ? 1 : 0;
   if (tq === 0 || Math.abs(dy) >= 3 || dx >= 3) return null;
@@ -464,11 +558,15 @@ export function batted(pitch: number, swing: number, n: number): Batted | null {
   const ev =
     60 +
     power * 100 +
-    (pitchKmh(pitch) - 130) * 0.3 +
+    (isDerbyPitch(pitch)
+      ? DERBY_EV + (pitchKmh(pitch) - BP_KMH) * 0.3
+      : (pitchKmh(pitch) - 130) * 0.3) +
     (kind === PULL ? 6 : -14) +
     (r(1) - 0.5) * 10;
   const la =
-    LAUNCH[dy] + SINK[typeOf(pitch)] + (r(2) - 0.5) * LAUNCH_SPREAD[dy];
+    (isDerbyPitch(pitch) && dy === 0 ? DERBY_LAUNCH : LAUNCH[dy]) +
+    SINK[typeOf(pitch)] +
+    (r(2) - 0.5) * LAUNCH_SPREAD[dy];
   // 방향: 당겨치면 당기는 쪽, 밀면 미는 쪽, 정타 때보다 일찍 칠수록 당겨지고 늦을수록 밀림, 몸쪽 공일수록 당겨짐
   const spray =
     (kind === PULL ? 20 : -18) - late * 0.4 + ins * 3 + (r(3) - 0.5) * 8;
@@ -634,6 +732,11 @@ export function play(g: Baseball, m: number): Baseball | null {
   if (g.result !== null || !Number.isInteger(m)) return null;
   const moves = [...g.moves, m];
   if (g.pending === null) {
+    // 홈런더비는 홈런더비 투구만 (피치 클락도 없음)
+    if (g.derby) {
+      if (!isDerbyPitch(m)) return null;
+      return { ...g, pending: m, moves };
+    }
     // 피치 클락 위반: 안 던졌으니 타자는 지켜본 셈, 볼 하나
     if (m === CLOCK) return settle(g, moves, CLOCK, TAKE, 'ball', null);
     if (!isPitch(m)) return null;
@@ -642,8 +745,47 @@ export function play(g: Baseball, m: number): Baseball | null {
     return { ...g, pending: m, pitches, moves };
   }
   if (m !== TAKE && !isSwing(m)) return null;
+  if (g.derby) {
+    // 홈런더비는 번트가 없음
+    if (m !== TAKE && kindOf(m) === BUNT) return null;
+    return derbySwing(g, g.derby, moves, g.pending, m);
+  }
   const { outcome, ball } = judgePitch(g, g.pending, m, moves.length);
   return settle(g, moves, g.pending, m, outcome, ball);
+}
+
+/** 홈런더비 한 공: 휘둘렀으면 스윙 하나, 홈런이면 홈런 수·가장 먼 거리, 라운드가 끝나면 result 1 (친 쪽) */
+function derbySwing(
+  g: Baseball,
+  d: Derby,
+  moves: number[],
+  pitch: number,
+  m: number
+): Baseball {
+  let { outcome, ball } = judgePitch(g, pitch, m, moves.length);
+  // 수비 실책은 없음 (홈런이 아니면 모두 같음): 놓친 공도 그냥 아웃으로 보여 줌
+  if (outcome === 'error') outcome = 'out';
+  const swung = m !== TAKE;
+  const homer = outcome === 'homer';
+  const next: Derby = {
+    ...d,
+    used: d.used + (swung ? 1 : 0),
+    homers: d.homers + (homer ? 1 : 0),
+    longest: homer && ball ? Math.max(d.longest, ball.dist) : d.longest,
+  };
+  // 끝: 앞 사람을 넘김, 스윙을 다 씀 (마지막이 홈런이면 홈런이 아닐 때까지 이어 침)
+  const over =
+    (next.beat !== null && next.homers > next.beat) ||
+    (swung && next.used >= next.swings && !(homer && next.extend));
+  return {
+    ...g,
+    pending: null,
+    moves,
+    derby: next,
+    result: over ? 1 : null,
+    reason: over ? '라운드 끝' : null,
+    last: { pitch, swing: m, outcome, scored: 0, ball },
+  };
 }
 
 /** 한 승부 끝: 볼카운트·아웃·주자·점수·공수 교대·끝 */
@@ -787,7 +929,7 @@ function settle(
 export function seenBySide(g: Baseball) {
   const bats: [number | null, number | null] = [null, null];
   const pitch: [number | null, number | null] = [null, null];
-  let s = newBaseball();
+  let s = startOf(g);
   for (const m of g.moves) {
     if (isSwing(m)) bats[toMove(s)] = batHandOf(m);
     else if (isPitch(m)) pitch[toMove(s)] = m;

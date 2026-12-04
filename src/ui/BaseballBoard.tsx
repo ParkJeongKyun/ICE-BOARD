@@ -44,7 +44,6 @@ import {
   kindOf,
   isPitch,
   isSwing,
-  newBaseball,
   offsetMs,
   play,
   pitchKmh,
@@ -57,10 +56,14 @@ import {
   slotOf,
   infoBats,
   infoSlot,
+  derbyKind,
+  derbyPitch,
+  isDerbyPitch,
   infoThrows,
   pitcher,
   playerInfo,
   seenBySide,
+  startOf,
   swingMove,
   throwHandOf,
   timeOf,
@@ -174,10 +177,17 @@ const TYPE_EN = [
   'Slurve',
   'Knuckle curve',
 ];
-/** 구종마다 실밥 회전 (0 역회전 · 1 앞회전 · 2 옆회전)과 한 바퀴 빠르기 (아리랑볼은 느릿, 포크볼·스플리터는 거의 안 돎, 너클볼은 멈춘 듯) */
+/** 구종마다 실밥 회전 (0 역회전 · 1 앞회전 · 2 옆회전)과 한 바퀴 빠르기 (이퓨스볼은 느릿, 포크볼·스플리터는 거의 안 돎, 너클볼은 멈춘 듯) */
 const SPIN = [0, 1, 2, 0, 2, 2, 1, 0, 0, 0, 0, 2, 1];
 const SPIN_MS = [22, 30, 26, 30, 23, 24, 70, 140, 24, 900, 90, 28, 26];
 const KIND_EN = ['Pull', 'Opposite field', 'Bunt'];
+/** 구종 이름 (배팅볼은 따로) */
+const pitchName = (pitch: number) =>
+  isDerbyPitch(pitch) && derbyKind(pitch) === 0
+    ? L('배팅볼', 'BP fastball')
+    : L(PITCH_NAMES[typeOf(pitch)], TYPE_EN[typeOf(pitch)]);
+/** 홈런더비 배팅볼 투수 고르기: 구종 (0 포심 배팅볼 · 1 이퓨스볼)과 투구 폼 */
+type BpPick = { kind: number; slot: number };
 /** 판을 톡 눌러 칠 때: 방향을 치는 때로 정함 (swing의 방식 대신) */
 const AUTO = -1;
 /** 판을 이만큼 꾹 누르고 있으면 번트 자세 (ms, 톡 누르기 250ms보다 넉넉히 길게) */
@@ -370,7 +380,7 @@ const PITCH_NOTE: [string, string][] = [
 function playerOf(g: Baseball, me: Side): Player {
   const p = { ...lastPlayer };
   const used: number[] = [];
-  let s = newBaseball();
+  let s = startOf(g);
   for (const m of g.moves) {
     if (toMove(s) === me) {
       if (isPitch(m)) {
@@ -394,6 +404,20 @@ function playerOf(g: Baseball, me: Side): Player {
 const isTouch = () =>
   typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
+/** 홈런더비 라운드의 점수판 글 (DerbyMatch가 넘김) */
+export type DerbyBoard = {
+  /** 라운드 이름 (1라운드·준결승·결승·3스윙 승부) */
+  round: string;
+  /** 넘겨야 할 기록이나 비교할 기록 (예: '상대 7개', '4위 6개'), 없으면 null */
+  mark: string | null;
+  /** 이 라운드를 시작할 때 타격 손과 배팅볼 투수를 고름 (대회 첫 라운드만) */
+  ask: boolean;
+  /** 배팅볼 투수 (고르기 창의 처음 값) */
+  bp: BpPick;
+  /** 배팅볼 투수를 고름 */
+  onBp: (p: BpPick) => void;
+};
+
 export default function BaseballBoard({
   game,
   playable,
@@ -401,6 +425,7 @@ export default function BaseballBoard({
   onMove,
   peer = null,
   onTell,
+  derby,
 }: {
   game: Baseball;
   playable: boolean;
@@ -410,6 +435,8 @@ export default function BaseballBoard({
   peer?: number | null;
   /** 내 타격 손을 상대에게 알림 (온라인) */
   onTell?: (info: number) => void;
+  /** 홈런더비 (나는 치기만, 배팅볼은 DerbyMatch가 던짐) */
+  derby?: DerbyBoard;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -426,7 +453,8 @@ export default function BaseballBoard({
   // 새 판 (기록 0수)이면 먼저 선수 고르기: 고르는 동안은 던지지도 치지도 않음 (컴퓨터도 기다림)
   //  (playable은 '지금 내 차례'라 먼저 치는 쪽은 처음에 거짓: 차례와 상관없이 고름)
   const len = game.moves.length;
-  const fresh = game.result === null && len === 0;
+  // 홈런더비는 대회 첫 라운드에만 고름 (타격 손과 배팅볼 투수)
+  const fresh = game.result === null && len === 0 && (!derby || derby.ask);
   const [setup, setSetup] = useState(fresh);
   const [seenLen, setSeenLen] = useState(len);
   if (seenLen !== len) {
@@ -516,6 +544,7 @@ export default function BaseballBoard({
     oppBat: null as number | null,
     pitcherHand: 0,
     pitcherSlot: 0,
+    derby: false,
   });
   // 기다리는 투수 그림의 손·폼: 지금 던지는 쪽 (나면 내 선수, 상대면 상대가 알린 것·상대가 던진 공), 공수가 바뀌어도 쪽마다 따로
   const myMound = pitcher(game) === me;
@@ -532,9 +561,12 @@ export default function BaseballBoard({
         : null,
     pitcherHand: myMound ? prefs.throws : oppThrows,
     pitcherSlot: myMound ? prefs.slot : oppSlot,
+    derby: !!derby,
   };
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
+  /** 홈런더비: 이 라운드에 친 공이 떨어진 자리 (작은 구장 지도에 계속 남김, 공이 떨어진 때부터) */
+  const marks = useRef<Mark[]>([]);
 
   // 승부가 끝남: last가 새것일 때만 (공을 던진 것만으로는 기록이 늘어도 승부가 끝난 게 아님)
   //  내가 친 것이면 그 자리에서 결과만, 상대·컴퓨터 것이면 처음부터 다시 보여 줌, 무르기·다시 맞춤이면 지움
@@ -571,7 +603,7 @@ export default function BaseballBoard({
   /** 방금 공의 구속과 맞았으면 타구 속도·발사각·비거리 (판 오른쪽 위에 잠깐, 중계 화면처럼) */
   const [speedTag, setSpeedTag] = useState<{
     kmh: number;
-    type: number;
+    pitch: number;
     at: number;
     hit: Batted | null;
   } | null>(null);
@@ -672,6 +704,15 @@ export default function BaseballBoard({
               off: a?.swing && a.pitch === last.pitch ? a.swing.off : NO_OFF,
             },
     };
+    // 홈런더비: 떨어진 자리를 지도에 남김 (공이 다 날아간 뒤부터 보임)
+    const path = anim.current.path;
+    if (latest.current.derby && path && last.swing !== TAKE)
+      marks.current.push({
+        x: path[path.length - 1][0],
+        z: path[path.length - 1][2],
+        homer: last.outcome === 'homer',
+        at: release + flight + path.length * PATH_DT * 1000,
+      });
     // 다음 공까지 쉼: 공이 홈에 닿고 결과 글을 볼 만큼 (타구는 날아가는 동안 더), 공수 교대면 더 길게
     const g = latest.current;
     const turn =
@@ -690,11 +731,15 @@ export default function BaseballBoard({
         Math.max(0, settled - now)
       );
     // 결과 글: 아웃은 타구 모양, 안타는 방향 (당겨친·밀어친)
-    const { text, big } = resultText(
-      last.outcome,
-      last.ball,
-      last.swing === TAKE ? PULL : kindOf(last.swing)
-    );
+    // 홈런더비는 홈런인지만 (아웃·안타 모양은 상관없음, 타구 속도·방향은 구속 표시와 지도에)
+    const { text, big } =
+      latest.current.derby && last.outcome !== 'homer'
+        ? { text: L('홈런 아님', 'No homer'), big: false }
+        : resultText(
+            last.outcome,
+            last.ball,
+            last.swing === TAKE ? PULL : kindOf(last.swing)
+          );
     clearTimeout(sayTimer.current);
     clearTimeout(feelTimer.current);
     // 배트에 맞은 순간: 타구 속도만큼 진동·타격음, 세게 맞으면 화면이 살짝 흔들림 (헛스윙·지켜봄은 조용히)
@@ -732,16 +777,21 @@ export default function BaseballBoard({
       () => {
         holding.current = false;
         setShown(latest.current);
-        say(
-          last.scored > 0
-            ? `${text} ${L(`+${last.scored}점`, `+${last.scored}`)}`
-            : text,
-          big || last.scored > 0
-        );
+        const d = latest.current.derby;
+        // 홈런더비에서 지켜본 공은 세지 않으니 글 없이 (볼·스트라이크가 없음)
+        if (!d || last.swing !== TAKE)
+          say(
+            last.scored > 0
+              ? `${text} ${L(`+${last.scored}점`, `+${last.scored}`)}`
+              : d && last.outcome === 'homer'
+                ? `${text} ${L(`${d.homers}개`, `#${d.homers}`)}`
+                : text,
+            big || last.scored > 0
+          );
         // 중계 화면처럼 구속 (공이 홈에 닿은 뒤)
         setSpeedTag({
           kmh: pitchKmh(last.pitch),
-          type: typeOf(last.pitch),
+          pitch: last.pitch,
           at: performance.now(),
           // 번트·파울은 타구 정보 없이
           hit:
@@ -760,7 +810,8 @@ export default function BaseballBoard({
 
   // 피치 클락: 투수 차례가 될 때마다 2분, 다 되면 던질 차례인 쪽 화면이 위반 (볼 하나)을 둠
   //  (차례가 바뀐 것은 그리는 중에 바로: 효과에서 하면 한 장면 동안 옛 시작 시각으로 0초가 될 수 있음)
-  const pitchTurn = game.result === null && game.pending === null;
+  const pitchTurn =
+    !game.derby && game.result === null && game.pending === null;
   const [clock, setClock] = useState({ len, start: Date.now() });
   if (clock.len !== len) setClock({ len, start: Date.now() });
   // 선수를 고르는 동안 (나든 상대든)은 시계를 멈추고, 둘 다 고르면 2분부터 다시
@@ -1007,7 +1058,9 @@ export default function BaseballBoard({
         g.restore();
       }
       // 타구 길 작은 구장은 타자 위에
-      if (a) drawPlayMap(g, a, now);
+      // 홈런더비는 지도를 늘 (이 라운드에 떨어진 자리와 함께)
+      if (a || view.current.derby)
+        drawPlayMap(g, a, now, view.current.derby ? marks.current : null);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
@@ -1088,7 +1141,7 @@ export default function BaseballBoard({
       // 눌러도 초점은 그대로 (Space가 스윙 대신 이 단추를 누르지 않게)
       e.preventDefault();
       e.currentTarget.setPointerCapture?.(e.pointerId);
-      setBunt(true);
+      setBunt(!derby);
     },
     onPointerUp: () => setBunt(false),
     onPointerCancel: () => setBunt(false),
@@ -1137,7 +1190,8 @@ export default function BaseballBoard({
   };
 
   /** 선수를 고름: 이 판은 이 선수로, 피치 클락은 지금부터 */
-  const startWith = (p: Player) => {
+  const startWith = (p: Player, bp?: BpPick) => {
+    if (bp) derby?.onBp(bp);
     lastPlayer = p;
     saveBaseballPlayer(p);
     setPrefs(p);
@@ -1198,9 +1252,9 @@ export default function BaseballBoard({
       x: e.clientX,
       y: e.clientY,
     };
-    // 끌지 않고 꾹 누르고 있으면 번트 자세 (투구 전에 잡음, 그 뒤로 끌면 번트 자세로 배트가 따라옴)
+    // 끌지 않고 꾹 누르고 있으면 번트 자세 (투구 전에 잡음, 그 뒤로 끌면 번트 자세로 배트가 따라옴), 홈런더비는 번트 없음
     finger.hold = setTimeout(() => {
-      if (batFinger.current !== finger) return;
+      if (batFinger.current !== finger || derby) return;
       finger.bunt = true;
       setBunt(true);
       navigator.vibrate?.(15);
@@ -1295,7 +1349,7 @@ export default function BaseballBoard({
         // Z 왼쪽으로 · X 오른쪽으로 (우타는 Z가 당겨치기), Space·Enter 당겨치기, B 누르는 동안 번트 자세
         else if (k === 'z' || k === 'Z') swing(kindToward('L', prefs.bats));
         else if (k === 'x' || k === 'X') swing(kindToward('R', prefs.bats));
-        else if (k === 'b' || k === 'B') setBunt(true);
+        else if ((k === 'b' || k === 'B') && !derby) setBunt(true);
         else if (k === ' ' || k === 'Enter') swing(PULL);
         else return;
       }
@@ -1372,59 +1426,96 @@ export default function BaseballBoard({
                         '번트: B를 누르고 있으면 공이 올 때 저절로 대요. 마우스·방향키로 배트 높이를 공에 맞춰요 (떼면 거둬들임)',
                         'Bunt: hold B and the bat squares as the ball arrives. Move it to the ball with the mouse/arrows (let go to pull back)'
                       )
-                    : L(
-                        '배트: 마우스·방향키 · 왼쪽 클릭 (Z)은 왼쪽, 오른쪽 클릭 (X)은 오른쪽으로 침 · Space 당겨치기 · B 누르는 동안 번트',
-                        'Bat: mouse/arrows · Left click (Z) hits to the left, right click (X) to the right · Space pulls · hold B to bunt'
-                      )
+                    : derby
+                      ? L(
+                          '배트: 마우스·방향키 · 왼쪽 클릭 (Z)은 왼쪽, 오른쪽 클릭 (X)은 오른쪽으로 침 · Space 당겨치기',
+                          'Bat: mouse/arrows · Left click (Z) hits to the left, right click (X) to the right · Space pulls'
+                        )
+                      : L(
+                          '배트: 마우스·방향키 · 왼쪽 클릭 (Z)은 왼쪽, 오른쪽 클릭 (X)은 오른쪽으로 침 · Space 당겨치기 · B 누르는 동안 번트',
+                          'Bat: mouse/arrows · Left click (Z) hits to the left, right click (X) to the right · Space pulls · hold B to bunt'
+                        )
                 : game.result === null
                   ? game.pending === null
                     ? readyBat
-                      ? L(
-                          touch
-                            ? '투수가 고르는 중… 배트를 미리 맞춰요 · 판을 꾹 누르면 번트'
-                            : '투수가 공을 고르는 중… 배트 자리를 미리 맞춰 두세요',
-                          touch
-                            ? 'Pitcher is choosing… set your bat · hold the field to bunt'
-                            : 'Pitcher is choosing… set your bat position'
-                        )
-                      : L('투수가 공을 고르는 중…', 'Pitcher is choosing…')
+                      ? derby
+                        ? L(
+                            '배팅볼 투수가 준비 중… 배트 자리를 미리 맞춰 두세요',
+                            'BP pitcher is getting ready… set your bat'
+                          )
+                        : L(
+                            touch
+                              ? '투수가 고르는 중… 배트를 미리 맞춰요 · 판을 꾹 누르면 번트'
+                              : '투수가 공을 고르는 중… 배트 자리를 미리 맞춰 두세요',
+                            touch
+                              ? 'Pitcher is choosing… set your bat · hold the field to bunt'
+                              : 'Pitcher is choosing… set your bat position'
+                          )
+                      : derby
+                        ? L(
+                            '배팅볼 투수가 준비 중…',
+                            'BP pitcher is getting ready…'
+                          )
+                        : L('투수가 공을 고르는 중…', 'Pitcher is choosing…')
                     : L('타자가 치는 중…', 'Batter is up…')
                   : '';
   return (
     <Wrap>
-      <Board aria-label={L('점수판', 'Scoreboard')}>
-        <div className="inn">
-          {L(
-            `${shown.inning + 1}회 ${shown.half === 0 ? '초' : '말'}`,
-            `${shown.half === 0 ? 'Top' : 'Bot'} ${shown.inning + 1}`
-          )}
-          <small>
-            {game.result !== null
-              ? ''
-              : batter(game) === me
-                ? L(' · 내 공격', ' · You bat')
-                : L(' · 내 수비', ' · You pitch')}
-          </small>
-        </div>
-        <div className="score">
-          <span data-me={me === 1}>
-            {side(1)} <b>{shown.runs[1]}</b>
-          </span>
-          <span data-me={me === 0}>
-            {side(0)} <b>{shown.runs[0]}</b>
-          </span>
-        </div>
-        <div className="count">
-          <Dots label="B" n={shown.balls} of={3} tone="ball" />
-          <Dots label="S" n={shown.strikes} of={2} tone="strike" />
-          <Dots label="O" n={shown.outs} of={2} tone="out" />
-        </div>
-        <div className="bases" aria-label={L('주자', 'Runners')}>
-          <i data-on={shown.bases[1]} className="b2" />
-          <i data-on={shown.bases[2]} className="b3" />
-          <i data-on={shown.bases[0]} className="b1" />
-        </div>
-      </Board>
+      {derby && shown.derby ? (
+        <Board aria-label={L('점수판', 'Scoreboard')} data-derby>
+          <div className="inn">{derby.round}</div>
+          <div className="score">
+            <span data-me>
+              {L('홈런', 'HR')} <b>{shown.derby.homers}</b>
+            </span>
+            {derby.mark && <span>{derby.mark}</span>}
+          </div>
+          <div className="swings">
+            {shown.derby.used < shown.derby.swings
+              ? L(
+                  `남은 스윙 ${shown.derby.swings - shown.derby.used}`,
+                  `${shown.derby.swings - shown.derby.used} swings left`
+                )
+              : shown.derby.extend && shown.result === null
+                ? L('홈런이면 계속', 'Keep going while it flies')
+                : L('스윙 끝', 'Out of swings')}
+          </div>
+        </Board>
+      ) : (
+        <Board aria-label={L('점수판', 'Scoreboard')}>
+          <div className="inn">
+            {L(
+              `${shown.inning + 1}회 ${shown.half === 0 ? '초' : '말'}`,
+              `${shown.half === 0 ? 'Top' : 'Bot'} ${shown.inning + 1}`
+            )}
+            <small>
+              {game.result !== null
+                ? ''
+                : batter(game) === me
+                  ? L(' · 내 공격', ' · You bat')
+                  : L(' · 내 수비', ' · You pitch')}
+            </small>
+          </div>
+          <div className="score">
+            <span data-me={me === 1}>
+              {side(1)} <b>{shown.runs[1]}</b>
+            </span>
+            <span data-me={me === 0}>
+              {side(0)} <b>{shown.runs[0]}</b>
+            </span>
+          </div>
+          <div className="count">
+            <Dots label="B" n={shown.balls} of={3} tone="ball" />
+            <Dots label="S" n={shown.strikes} of={2} tone="strike" />
+            <Dots label="O" n={shown.outs} of={2} tone="out" />
+          </div>
+          <div className="bases" aria-label={L('주자', 'Runners')}>
+            <i data-on={shown.bases[1]} className="b2" />
+            <i data-on={shown.bases[2]} className="b3" />
+            <i data-on={shown.bases[0]} className="b1" />
+          </div>
+        </Board>
+      )}
       <Clock aria-live="off">
         {pitchTurn ? (
           <span
@@ -1444,13 +1535,24 @@ export default function BaseballBoard({
         {/* 직전 공의 구종·구속 (중계 화면처럼, 던진 뒤에만) */}
         <span className="last">
           {shown.last && shown.last.pitch !== CLOCK
-            ? `${L(PITCH_NAMES[typeOf(shown.last.pitch)], TYPE_EN[typeOf(shown.last.pitch)])} ${speedText(pitchKmh(shown.last.pitch))}`
+            ? `${pitchName(shown.last.pitch)} ${speedText(pitchKmh(shown.last.pitch))}`
             : ''}
         </span>
-        <span className="pc">
-          {L('투구 수', 'Pitches')} · {side(0)} <b>{shown.pitches[0]}</b> ·{' '}
-          {side(1)} <b>{shown.pitches[1]}</b>
-        </span>
+        {derby ? (
+          <span className="pc">
+            {shown.derby && shown.derby.longest > 0
+              ? L(
+                  `가장 멀리 ${distText(shown.derby.longest)}`,
+                  `Longest ${distText(shown.derby.longest)}`
+                )
+              : ''}
+          </span>
+        ) : (
+          <span className="pc">
+            {L('투구 수', 'Pitches')} · {side(0)} <b>{shown.pitches[0]}</b> ·{' '}
+            {side(1)} <b>{shown.pitches[1]}</b>
+          </span>
+        )}
       </Clock>
       <BoardWrap ref={wrap} className="field">
         {/* 캔버스 크기 그대로의 틀: 구종 칩·안내 글을 경기장 안에 겹쳐 놓음 */}
@@ -1510,9 +1612,11 @@ export default function BaseballBoard({
               aria-label={L('타격', 'Batting')}
               data-kind="intent"
             >
-              <button aria-pressed={bunt} data-on={bunt} {...holdBunt}>
-                <kbd>B</kbd> {L('누르는 동안 번트', 'Hold to bunt')}
-              </button>
+              {!derby && (
+                <button aria-pressed={bunt} data-on={bunt} {...holdBunt}>
+                  <kbd>B</kbd> {L('누르는 동안 번트', 'Hold to bunt')}
+                </button>
+              )}
               {!bunt && (
                 <p className="legend">
                   <span>
@@ -1543,9 +1647,7 @@ export default function BaseballBoard({
               <SpeedTag key={`speed-${speedTag.at}`} aria-live="polite">
                 <b>{speedOf(speedTag.kmh)}</b>
                 <small>{speedLabel()}</small>
-                <span>
-                  {L(PITCH_NAMES[speedTag.type], TYPE_EN[speedTag.type])}
-                </span>
+                <span>{pitchName(speedTag.pitch)}</span>
                 {/* 맞았으면 타구 속도·발사각 (뜬공은 비거리도) */}
                 {speedTag.hit && (
                   <em>
@@ -1628,39 +1730,52 @@ export default function BaseballBoard({
                 )
               )}
             </div>
-            <button
-              className="swing bunt"
-              data-kind={BUNT}
-              data-on={bunt}
-              aria-pressed={bunt}
-              {...holdBunt}
-            >
-              {bunt
-                ? L(
-                    '번트 자세 · 공이 오면 대요',
-                    'Bunting · squares on contact'
-                  )
-                : L('누르는 동안 번트', 'Hold to bunt')}
-            </button>
+            {!derby && (
+              <button
+                className="swing bunt"
+                data-kind={BUNT}
+                data-on={bunt}
+                aria-pressed={bunt}
+                {...holdBunt}
+              >
+                {bunt
+                  ? L(
+                      '번트 자세 · 공이 오면 대요',
+                      'Bunting · squares on contact'
+                    )
+                  : L('누르는 동안 번트', 'Hold to bunt')}
+              </button>
+            )}
           </div>
         </BatPad>
       )}
       {/* 판 아래에 (판 위에 띄우면 맨 아래 볼 칸을 가림) */}
       <p className="hint">{hint || '\u00a0'}</p>
-      {setup && <PlayerSetup first={prefs} onDone={startWith} />}
+      {setup && <PlayerSetup first={prefs} bp={derby?.bp} onDone={startWith} />}
     </Wrap>
   );
 }
 
-/** 판을 시작할 때 내 선수 고르기: 투구 손·투구 폼·타격 손, 구종 5가지 중 3가지 */
+/**
+ * 판을 시작할 때 내 선수 고르기: 투구 손·투구 폼·타격 손, 구종 5가지 중 3가지
+ * 홈런더비 (bp가 있으면)는 타격 손과 배팅볼 투수 (구종 포심·이퓨스볼, 투구 폼)
+ */
 function PlayerSetup({
   first,
+  bp: firstBp,
   onDone,
 }: {
   first: Player;
-  onDone: (p: Player) => void;
+  bp?: BpPick;
+  onDone: (p: Player, bp?: BpPick) => void;
 }) {
   const [p, setP] = useState(first);
+  const batOnly = !!firstBp;
+  const [bp, setBp] = useState<BpPick>(firstBp ?? { kind: 0, slot: 0 });
+  /** 배팅볼 구속 범위 (km/h, 가장 느린·빠른 단계) */
+  const bpKmh = [0, SPEEDS - 1].map((v) =>
+    pitchKmh(derbyPitch(bp.kind, MIDDLE, v, bp.slot))
+  );
   useSpeedUnit();
   /** 포심 말고 고른 구종 (2가지) */
   const others = p.pitches.filter((x) => x !== BASE_PITCH);
@@ -1696,7 +1811,7 @@ function PlayerSetup({
       </div>
     </div>
   );
-  const ready = validPitches(p.pitches);
+  const ready = batOnly || validPitches(p.pitches);
   // 처음엔 시작 단추에 초점 (Enter로 바로), 창이 아래로 밀리지 않게 스크롤 없이
   const go = useRef<HTMLButtonElement>(null);
   useEffect(() => go.current?.focus({ preventScroll: true }), []);
@@ -1712,107 +1827,181 @@ function PlayerSetup({
           <small>PLAYER</small>
           <h2>{L('내 선수', 'Your player')}</h2>
           <p>
-            {L(
-              '이 판에서 던지고 칠 선수를 골라요',
-              'Set up who pitches and bats for you this game'
-            )}
+            {batOnly
+              ? L(
+                  '홈런더비에서 칠 타석과 배팅볼 투수를 골라요',
+                  'Pick your side of the plate and your BP pitcher'
+                )
+              : L(
+                  '이 판에서 던지고 칠 선수를 골라요',
+                  'Set up who pitches and bats for you this game'
+                )}
           </p>
         </header>
-        <div className="top">
-          <PitcherPreview slot={p.slot} hand={p.throws} />
-          <div className="hands">
-            {pair(
-              L('투구', 'Throws'),
-              p.throws,
-              [L('우투', 'Right'), L('좌투', 'Left')],
-              (v) => setP({ ...p, throws: v })
-            )}
-            {pair(
-              L('타격', 'Bats'),
-              p.bats,
-              [L('우타', 'Right'), L('좌타', 'Left')],
-              (v) => setP({ ...p, bats: v })
-            )}
-            <p className="top-speed">
-              {L('포심 최고', 'Four-seam up to')}{' '}
-              <b>{speedOf(kmhOf(0, SPEEDS - 1, p.slot))}</b> {speedLabel()}
-            </p>
-          </div>
-        </div>
-        <section>
-          <h3>{L('투구 폼', 'Arm slot')}</h3>
-          <div
-            className="slots"
-            role="radiogroup"
-            aria-label={L('투구 폼', 'Arm slot')}
-          >
-            {SLOT_NAMES.map((name, k) => (
-              <button
-                key={k}
-                role="radio"
-                aria-checked={p.slot === k}
-                aria-label={L(name, SLOT_EN[k])}
-                data-on={p.slot === k}
-                onClick={() => setP({ ...p, slot: k })}
-              >
-                <ArmIcon angle={SLOT_ANGLE[k]} left={p.throws === 1} />
-                <span>{L(name, SLOT_EN[k])}</span>
-              </button>
-            ))}
-          </div>
-          <p className="note">{L(...SLOT_NOTE[p.slot])}</p>
-        </section>
-        <section>
-          <h3>
-            {L('구종', 'Pitches')} <b data-full={ready}>{others.length}/2</b>
-            <small>
-              {L(
-                '포심은 기본, 나머지 2가지를 골라요',
-                'Four-seam is standard, pick 2 more'
-              )}
-            </small>
-          </h3>
-          {/* 비슷한 구종끼리 한 줄에 */}
-          <div
-            className="pitches"
-            role="group"
-            aria-label={L('구종 (포심 + 2가지)', 'Pitches (four-seam + 2)')}
-          >
-            {PITCH_GROUPS.map(([ko, en, types]) => (
-              <div className="family" key={ko}>
-                <span>{L(ko, en)}</span>
-                <div>
-                  {types.map((t) => (
-                    <button
-                      key={t}
-                      role="checkbox"
-                      aria-checked={p.pitches.includes(t)}
-                      aria-disabled={t === BASE_PITCH || undefined}
-                      aria-label={L(PITCH_NAMES[t], TYPE_EN[t])}
-                      data-on={p.pitches.includes(t)}
-                      data-fixed={t === BASE_PITCH || undefined}
-                      onClick={() => toggle(t)}
-                    >
-                      <b>
-                        {L(PITCH_NAMES[t], TYPE_EN[t])}
-                        {t === BASE_PITCH && <em>{L('기본', 'Standard')}</em>}
-                      </b>
-                      <small>{L(...PITCH_NOTE[t])}</small>
-                      <i>
-                        {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
-                      </i>
-                    </button>
-                  ))}
-                </div>
+        {batOnly ? (
+          <>
+            <div className="top">
+              <PitcherPreview slot={bp.slot} hand={0} />
+              <div className="hands">
+                {pair(
+                  L('타격', 'Bats'),
+                  p.bats,
+                  [L('우타', 'Right'), L('좌타', 'Left')],
+                  (v) => setP({ ...p, bats: v })
+                )}
+                {pair(
+                  L('배팅볼', 'BP pitch'),
+                  bp.kind,
+                  [L('포심', 'Four-seam'), L('이퓨스볼', 'Eephus')],
+                  (v) => setBp({ ...bp, kind: v })
+                )}
+                <p className="top-speed">
+                  {L('구속', 'Speed')}{' '}
+                  <b>
+                    {speedOf(bpKmh[0])}~{speedOf(bpKmh[1])}
+                  </b>{' '}
+                  {speedLabel()}
+                </p>
               </div>
-            ))}
-          </div>
-        </section>
+            </div>
+            <section>
+              <h3>{L('배팅볼 투수 폼', 'BP arm slot')}</h3>
+              <div
+                className="slots"
+                role="radiogroup"
+                aria-label={L('배팅볼 투수 폼', 'BP arm slot')}
+              >
+                {SLOT_NAMES.map((name, k) => (
+                  <button
+                    key={k}
+                    role="radio"
+                    aria-checked={bp.slot === k}
+                    aria-label={L(name, SLOT_EN[k])}
+                    data-on={bp.slot === k}
+                    onClick={() => setBp({ ...bp, slot: k })}
+                  >
+                    <ArmIcon angle={SLOT_ANGLE[k]} left={false} />
+                    <span>{L(name, SLOT_EN[k])}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="note">
+                {bp.kind === 0
+                  ? L(
+                      '포심 배팅볼: 실제 홈런더비처럼 느리고 곧게 와요',
+                      'BP fastball: slow and straight, like a real derby'
+                    )
+                  : L(
+                      '이퓨스볼: 아주 느리게 높이 떠서 떨어져요. 끝까지 기다렸다 쳐야 하고, 느린 만큼 덜 날아가요',
+                      'Eephus: a slow, high lob. Wait on it, and it carries less'
+                    )}
+              </p>
+            </section>
+          </>
+        ) : (
+          <>
+            <div className="top">
+              <PitcherPreview slot={p.slot} hand={p.throws} />
+              <div className="hands">
+                {pair(
+                  L('투구', 'Throws'),
+                  p.throws,
+                  [L('우투', 'Right'), L('좌투', 'Left')],
+                  (v) => setP({ ...p, throws: v })
+                )}
+                {pair(
+                  L('타격', 'Bats'),
+                  p.bats,
+                  [L('우타', 'Right'), L('좌타', 'Left')],
+                  (v) => setP({ ...p, bats: v })
+                )}
+                <p className="top-speed">
+                  {L('포심 최고', 'Four-seam up to')}{' '}
+                  <b>{speedOf(kmhOf(0, SPEEDS - 1, p.slot))}</b> {speedLabel()}
+                </p>
+              </div>
+            </div>
+            <section>
+              <h3>{L('투구 폼', 'Arm slot')}</h3>
+              <div
+                className="slots"
+                role="radiogroup"
+                aria-label={L('투구 폼', 'Arm slot')}
+              >
+                {SLOT_NAMES.map((name, k) => (
+                  <button
+                    key={k}
+                    role="radio"
+                    aria-checked={p.slot === k}
+                    aria-label={L(name, SLOT_EN[k])}
+                    data-on={p.slot === k}
+                    onClick={() => setP({ ...p, slot: k })}
+                  >
+                    <ArmIcon angle={SLOT_ANGLE[k]} left={p.throws === 1} />
+                    <span>{L(name, SLOT_EN[k])}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="note">{L(...SLOT_NOTE[p.slot])}</p>
+            </section>
+            <section>
+              <h3>
+                {L('구종', 'Pitches')}{' '}
+                <b data-full={ready}>{others.length}/2</b>
+                <small>
+                  {L(
+                    '포심은 기본, 나머지 2가지를 골라요',
+                    'Four-seam is standard, pick 2 more'
+                  )}
+                </small>
+              </h3>
+              {/* 비슷한 구종끼리 한 줄에 */}
+              <div
+                className="pitches"
+                role="group"
+                aria-label={L('구종 (포심 + 2가지)', 'Pitches (four-seam + 2)')}
+              >
+                {PITCH_GROUPS.map(([ko, en, types]) => (
+                  <div className="family" key={ko}>
+                    <span>{L(ko, en)}</span>
+                    <div>
+                      {types.map((t) => (
+                        <button
+                          key={t}
+                          role="checkbox"
+                          aria-checked={p.pitches.includes(t)}
+                          aria-disabled={t === BASE_PITCH || undefined}
+                          aria-label={L(PITCH_NAMES[t], TYPE_EN[t])}
+                          data-on={p.pitches.includes(t)}
+                          data-fixed={t === BASE_PITCH || undefined}
+                          onClick={() => toggle(t)}
+                        >
+                          <b>
+                            {L(PITCH_NAMES[t], TYPE_EN[t])}
+                            {t === BASE_PITCH && (
+                              <em>{L('기본', 'Standard')}</em>
+                            )}
+                          </b>
+                          <small>{L(...PITCH_NOTE[t])}</small>
+                          <i>
+                            {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
+                          </i>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
         <Button
           ref={go}
           $tone="ice"
           disabled={!ready}
-          onClick={() => onDone({ ...p, pitches: byFamily(p.pitches) })}
+          onClick={() =>
+            onDone({ ...p, pitches: byFamily(p.pitches) }, firstBp && bp)
+          }
         >
           {ready
             ? L('이 선수로 시작', 'Play ball')
@@ -2292,19 +2481,31 @@ const MAP = { w: 66, h: 54, sc: 0.38 };
  * 위에서 본 작은 구장의 타구 길: 포수 뒤 시점은 좁아 높이·멀리 간 공이 곧 화면 밖으로 나가므로 (중계 화면처럼)
  * 타자 그림보다 나중에 그려 가리지 않게 (drawPlay와 같은 때에만)
  */
-function drawPlayMap(g: CanvasRenderingContext2D, a: Anim, now: number) {
-  const path = a.path;
-  if (!path) return;
-  const t = (now - a.release) / (flightOf(a.pitch) * 1000);
-  if (t <= 1 || !a.outcome) return;
-  const dt = (now - a.release - flightOf(a.pitch) * 1000) / 1000;
-  const i = Math.floor(dt / PATH_DT);
-  if (i < path.length + 60) drawHitMap(g, path, i);
+/** 홈런더비 지도에 남기는 떨어진 자리 (3D 자리 x·z, m), 보이기 시작하는 때 */
+type Mark = { x: number; z: number; homer: boolean; at: number };
+function drawPlayMap(
+  g: CanvasRenderingContext2D,
+  a: Anim | null,
+  now: number,
+  marks: Mark[] | null
+) {
+  // 지금 날아가는 공 (공이 맞은 뒤부터 멈추고 잠깐 뒤까지), 없으면 -1
+  const path = a?.path;
+  let i = -1;
+  if (a && path && a.outcome) {
+    const dt = (now - a.release - flightOf(a.pitch) * 1000) / 1000;
+    if (dt > 0) i = Math.floor(dt / PATH_DT);
+    if (i >= path.length + 60) i = -1;
+  }
+  if (i < 0 && !marks) return;
+  drawHitMap(g, i >= 0 ? path! : null, i, marks, now);
 }
 function drawHitMap(
   g: CanvasRenderingContext2D,
-  path: [number, number, number][],
-  i: number
+  path: [number, number, number][] | null,
+  i: number,
+  marks: Mark[] | null = null,
+  now = 0
 ) {
   const x0 = W - MAP.w - 3;
   const y0 = H - MAP.h - 3;
@@ -2350,6 +2551,17 @@ function drawHitMap(
   g.lineTo(...at(-d, d));
   g.closePath();
   g.fill();
+  // 홈런더비: 이 라운드에 떨어진 자리 (홈런은 노란 점, 아닌 공은 옅은 점)
+  for (const m of marks ?? []) {
+    if (m.at > now) continue;
+    // 지도보다 멀리 간 홈런은 지도 가장자리에 (방향은 그대로)
+    const [mx, my] = at(m.x, m.z);
+    const px = Math.max(x0 + 1, Math.min(x0 + MAP.w - 3, Math.round(mx)));
+    const py = Math.max(y0 + 1, Math.min(y0 + MAP.h - 3, Math.round(my)));
+    g.fillStyle = m.homer ? '#ffd36b' : 'rgba(255, 255, 255, 0.5)';
+    g.fillRect(px, py, m.homer ? 2 : 1, m.homer ? 2 : 1);
+  }
+  if (!path) return;
   // 지나온 길 (옅은 점)과 지금 공 (높을수록 크게, 그 아래 그림자)
   const n = Math.min(i, path.length - 1);
   g.fillStyle = 'rgba(255, 255, 255, 0.45)';
@@ -3219,5 +3431,12 @@ const Board = styled.div`
       left: 22px;
       top: 12px;
     }
+  }
+  /* 홈런더비: 라운드 · 홈런 수 (넘길 기록) · 남은 스윙, 높이는 보통 점수판과 같게 */
+  &[data-derby] {
+    min-height: calc(26px + 0.7em);
+  }
+  .swings {
+    color: ${C.sub};
   }
 `;
