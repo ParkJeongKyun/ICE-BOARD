@@ -21,8 +21,27 @@ import {
   targetOf,
   windupMs,
   followMs,
+  battedPath,
 } from '../../src/ui/baseball3d';
-import { MIDDLE, PITCH_NAMES, SPEEDS, kmhOf } from '../../src/games/baseball';
+import {
+  MIDDLE,
+  PITCH_NAMES,
+  PULL,
+  PUSH,
+  SPEEDS,
+  STEP_MS,
+  TIMES,
+  TYPES,
+  batted,
+  carryOf,
+  fenceAt,
+  gridZone,
+  judgePitch,
+  kmhOf,
+  pitchMove,
+  swingMove,
+  type Outcome,
+} from '../../src/games/baseball';
 
 type V = [number, number, number];
 const SLOTS = ['오버핸드', '스리쿼터', '사이드암', '언더핸드'];
@@ -347,6 +366,236 @@ function batSwings() {
   return c;
 }
 
+/** 타구 하나 (엔진의 비거리 식 그대로) */
+const ball = (ev: number, la: number, spray = 0) => ({
+  ev,
+  la,
+  spray,
+  dist: carryOf(ev, la),
+  power: 1,
+});
+
+/** 옆에서 본 타구: 배트 높이 (공보다 몇 줄)마다 대표 타구, 가운데 펜스 */
+function batLaunch() {
+  const [c, g] = canvas(880, 380);
+  g.fillStyle = '#0b1326';
+  g.fillRect(0, 0, c.width, c.height);
+  const X0 = 40;
+  const GY = 340;
+  const sc = 6.4; // 화면 점 / m
+  const px = (m: number) => X0 + m * sc;
+  const py = (m: number) => GY - m * sc;
+  g.strokeStyle = '#3d5578';
+  g.beginPath();
+  g.moveTo(X0, GY + 0.5);
+  g.lineTo(c.width - 10, GY + 0.5);
+  g.stroke();
+  g.font = `12px ${FONT}`;
+  g.fillStyle = '#a8bcd9';
+  g.textBaseline = 'top';
+  for (let m = 0; m <= 120; m += 20) g.fillText(`${m}m`, px(m) - 8, GY + 8);
+  // 가운데 펜스
+  const fence = fenceAt(0);
+  g.fillStyle = '#c9d7ea';
+  g.fillRect(Math.round(px(fence)), py(3), 2, Math.round(3 * sc));
+  label(g, `펜스 ${fence}m`, px(fence) - 70, py(3) - 24, '#c9d7ea', 12);
+  const from = targetOf(MIDDLE);
+  const SHOTS: [string, number, number, string][] = [
+    ['두 줄 위: 힘없는 땅볼', -28, 150, '#a8c8ff'],
+    ['한 줄 위: 땅볼', -6, 150, '#8de07a'],
+    ['같은 줄: 라인드라이브', 16, 160, '#ffffff'],
+    ['한 줄 아래: 뜬공', 32, 165, '#ffe27a'],
+    ['두 줄 아래: 팝플라이', 60, 150, '#ff6f7a'],
+  ];
+  for (const [, la, ev, color] of SHOTS) {
+    const path = battedPath(ball(ev, la), 0, from, null, fenceAt);
+    g.fillStyle = color;
+    path.forEach(([x, y, z], i) => {
+      if (i % 2) return;
+      const d = Math.hypot(x, z - from[2]);
+      const X = px(d);
+      const Y = py(Math.max(0, y));
+      if (X < c.width - 4 && Y > 0)
+        g.fillRect(Math.round(X), Math.round(Y), 2, 2);
+    });
+  }
+  SHOTS.forEach(([name, la, ev, color], i) =>
+    label(
+      g,
+      `${name} (${la}°, ${ev}km/h${la > 0 ? `, ${Math.round(carryOf(ev, la))}m` : ''})`,
+      480,
+      10 + i * 22,
+      color,
+      13
+    )
+  );
+  return c;
+}
+
+/** 타구 결과 색 */
+const RESULT: [Outcome | 'foul', string, string][] = [
+  ['homer', '홈런', '#ff6f7a'],
+  ['triple', '3루타', '#ffb06b'],
+  ['double', '2루타', '#ffe27a'],
+  ['single', '안타', '#8de07a'],
+  ['out', '아웃', '#6d9ad6'],
+  ['foul', '파울', '#7d8799'],
+];
+
+/**
+ * 타구 속도 × 발사각 → 결과: 사람 비슷한 타자의 스윙 5000번 (공이 오는 칸 둘레로 배트를 두고,
+ * 타이밍은 정타 때 ±40ms쯤 흔들림, 당겨치기 60%), 주자 없음
+ */
+function batEvla() {
+  const [c, g] = canvas(720, 460);
+  g.fillStyle = '#0b1326';
+  g.fillRect(0, 0, c.width, c.height);
+  const ex = (ev: number) => 60 + ((ev - 60) / 130) * 630;
+  const ly = (la: number) => 400 - ((la + 45) / 120) * 380;
+  g.font = `12px ${FONT}`;
+  g.textBaseline = 'middle';
+  for (let a = -40; a <= 70; a += 10) {
+    g.strokeStyle = '#3d5578';
+    g.beginPath();
+    g.moveTo(55, Math.round(ly(a)) + 0.5);
+    g.lineTo(700, Math.round(ly(a)) + 0.5);
+    g.stroke();
+    g.fillStyle = '#a8bcd9';
+    g.fillText(`${a}°`, 14, ly(a));
+  }
+  g.textBaseline = 'top';
+  for (let v = 60; v <= 180; v += 20) g.fillText(`${v}`, ex(v) - 8, 440);
+  // 같은 그림이 나오게 정해진 난수
+  let seed = 7;
+  const rnd = () =>
+    (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const wob = () => {
+    let s = 0;
+    for (let i = 0; i < 6; i++) s += rnd();
+    return (s - 3) / Math.sqrt(0.5);
+  };
+  const count: Record<string, number> = {};
+  let n = 0;
+  for (let i = 0; n < 5000 && i < 200000; i++) {
+    const zone = gridZone(2 + Math.floor(rnd() * 5), 2 + Math.floor(rnd() * 5));
+    const pitch = pitchMove(
+      Math.floor(rnd() * TYPES),
+      zone,
+      Math.floor(rnd() * SPEEDS)
+    );
+    const off = () => (rnd() < 0.35 ? (rnd() < 0.5 ? -1 : 1) : 0);
+    const aim = gridZone(
+      Math.max(0, Math.min(8, Math.floor(zone / 9) + off())),
+      Math.max(0, Math.min(8, (zone % 9) + off()))
+    );
+    const kind = rnd() < 0.6 ? PULL : PUSH;
+    const ms = (kind === PULL ? -20 : 20) + wob() * 40;
+    const time = Math.max(0, Math.min(TIMES - 1, Math.round(9 + ms / STEP_MS)));
+    const swing = swingMove(aim, time, kind, 0);
+    const b = batted(pitch, swing, i + 1);
+    if (!b) continue;
+    n++;
+    let o: string = judgePitch(
+      { bases: [false, false, false], outs: 0 },
+      pitch,
+      swing,
+      i + 1
+    ).outcome;
+    if (o === 'error' || o === 'sacfly' || o === 'dp') o = 'out';
+    count[o] = (count[o] ?? 0) + 1;
+    const color = RESULT.find(([k]) => k === o)?.[2] ?? '#ffffff';
+    g.fillStyle = color;
+    g.fillRect(Math.round(ex(b.ev)), Math.round(ly(b.la)), 3, 3);
+  }
+  RESULT.forEach(([k, name, color], i) =>
+    label(g, `${name} ${count[k] ?? 0}`, 520, 8 + i * 21, color, 13)
+  );
+  label(g, '가로: 타구 속도 (km/h) · 세로: 발사각', 240, 412, '#a8bcd9', 13);
+  return c;
+}
+
+/** 위에서 본 타구 (예시, 오른손 타자): 펜스·내야·파울 라인과 타구 몇 가지 */
+function batMap() {
+  const [c, g] = canvas(520, 460);
+  g.fillStyle = '#0b1326';
+  g.fillRect(0, 0, c.width, c.height);
+  const cx = 260;
+  const cy = 430;
+  const sc = 2.55;
+  const at = (x: number, z: number): [number, number] => [
+    cx + x * sc,
+    cy - z * sc,
+  ];
+  // 페어 지역과 펜스
+  g.fillStyle = 'rgba(70, 120, 90, 0.55)';
+  g.beginPath();
+  g.moveTo(cx, cy);
+  for (let a = -45; a <= 45; a += 3) {
+    const r = fenceAt(a);
+    const t = (a * Math.PI) / 180;
+    g.lineTo(...at(Math.sin(t) * r, Math.cos(t) * r));
+  }
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#e8eef7';
+  for (let a = -45; a <= 45; a += 1.5) {
+    const r = fenceAt(a);
+    const t = (a * Math.PI) / 180;
+    const [x, y] = at(Math.sin(t) * r, Math.cos(t) * r);
+    g.fillRect(Math.round(x), Math.round(y), 2, 2);
+  }
+  // 내야 (베이스 사이 27.4m)
+  const d = 27.4 / Math.SQRT2;
+  g.fillStyle = 'rgba(200, 170, 120, 0.8)';
+  g.beginPath();
+  g.moveTo(...at(0, 0));
+  g.lineTo(...at(d, d));
+  g.lineTo(...at(0, 2 * d));
+  g.lineTo(...at(-d, d));
+  g.closePath();
+  g.fill();
+  const from = targetOf(MIDDLE);
+  // [이름, 타구 속도, 발사각, 방향 (+ 당기는 쪽), 잡힌 곳, 색]
+  const SHOTS: [
+    string,
+    number,
+    number,
+    number,
+    'air' | 'ground' | null,
+    string,
+  ][] = [
+    ['당겨친 홈런', 169, 29, 22, null, '#ff6f7a'],
+    ['밀어친 라인드라이브 안타', 150, 14, -24, null, '#ffe27a'],
+    ['당겨친 땅볼 안타', 149, -6, 12, null, '#8de07a'],
+    ['땅볼 아웃', 130, -4, -2, 'ground', '#6d9ad6'],
+    ['뜬공 아웃', 140, 34, -8, 'air', '#a8c8ff'],
+    ['번트', 45, -19, 6, null, '#ffffff'],
+    ['3루 쪽 파울', 140, 20, 52, null, '#c79bff'],
+  ];
+  for (const [, ev, la, spray, caught, color] of SHOTS) {
+    const path = battedPath(ball(ev, la, spray), 0, from, caught, fenceAt);
+    g.fillStyle = color;
+    path.forEach(([x, , z], i) => {
+      if (i % 2) return;
+      const [X, Y] = at(x, z);
+      if (X > 2 && X < c.width - 2 && Y > 2)
+        g.fillRect(Math.round(X), Math.round(Y), 2, 2);
+    });
+  }
+  SHOTS.forEach(([name, ev, la, , , color], i) =>
+    label(g, `${name} ${ev}km/h ${la}°`, 6, 6 + i * 21, color, 12)
+  );
+  label(
+    g,
+    `오른손 타자 · 펜스 가운데 ${fenceAt(0)}m, 파울 라인 쪽 ${fenceAt(45)}m`,
+    210,
+    436,
+    '#a8bcd9',
+    12
+  );
+  return c;
+}
+
 /* ---------- 표 ---------- */
 
 function tables() {
@@ -399,5 +648,8 @@ show('pitch-types', pitchTypes());
 show('pitch-slot-paths', pitchSlotPaths());
 show('pitch-side', pitchSide());
 show('bat-swings', batSwings());
+show('bat-launch', batLaunch());
+show('bat-evla', batEvla());
+show('bat-map', batMap());
 tables();
 document.body.dataset.done = 'true';

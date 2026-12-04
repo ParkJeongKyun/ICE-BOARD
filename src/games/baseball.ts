@@ -445,18 +445,46 @@ const LAUNCH_SPREAD: Record<number, number> = {
 };
 /** 구종마다 발사각 쏠림 (도): 가라앉는 공 (체인지업·포크볼·투심·스플리터)은 땅볼이 잘 나오고, 포심은 조금 뜸 */
 const SINK = [3, 0, 0, -6, 0, 0, 0, -6, -6, 0, -6, 0, 0];
-/** 외야 펜스까지 (m): 가운데 115, 파울 라인 쪽 95 (실제 구장보다 조금 작은 게임 구장) */
+/** 외야 펜스까지 (m): 가운데 122 (400ft), 파울 라인 쪽 100 (330ft), 메이저리그 구장 크기쯤 */
 export const fenceAt = (spray: number) =>
-  115 - 20 * (Math.min(45, Math.abs(spray)) / 45) ** 1.5;
+  122 - 22 * (Math.min(45, Math.abs(spray)) / 45) ** 1.5;
 /**
- * 뜬공 비거리 (m): 실제 타구처럼 (공기 저항 포함) 161km/h·28°면 122m쯤, 타구 속도 1km/h에 1.5m,
- * 발사각이 28°에서 멀어질수록 짧아짐 (라인드라이브·높이 뜬 공)
+ * 발사각마다 비거리 비율 (가장 멀리 가는 28~32°를 1로): 실제 타구 (Statcast)처럼 낮은 라인드라이브는 훨씬 짧고,
+ * 높이 뜬 공은 천천히 짧아짐 (100mph 기준 10° 약 67m · 15° 85m · 20° 101m · 25° 115m · 28° 122m · 45° 98m · 50° 81m)
+ */
+/** 타구 속도 1km/h마다 늘어나는 비거리 (m) */
+export const CARRY_PER_KMH = 0.95;
+const CARRY: [number, number][] = [
+  [0, 0],
+  [5, 0.35],
+  [10, 0.55],
+  [15, 0.7],
+  [20, 0.83],
+  [25, 0.94],
+  [28, 1],
+  [32, 1],
+  [36, 0.97],
+  [40, 0.91],
+  [45, 0.8],
+  [50, 0.66],
+  [55, 0.52],
+  [60, 0.38],
+  [70, 0.15],
+  [80, 0],
+];
+const carryRatio = (la: number) => {
+  if (la <= 0 || la >= 80) return 0;
+  const i = CARRY.findIndex(([a]) => a > la);
+  const [a0, r0] = CARRY[i - 1];
+  const [a1, r1] = CARRY[i];
+  return r0 + ((r1 - r0) * (la - a0)) / (a1 - a0);
+};
+/**
+ * 뜬공 비거리 (m): 실제 타구처럼 (공기 저항 포함) 161km/h (100mph)·28°면 122m (400ft),
+ * 타구 속도 1km/h에 0.95m (실제처럼 1mph에 약 5ft), 발사각마다 비율 (CARRY)
  */
 export const carryOf = (ev: number, la: number) =>
-  la <= 0
-    ? 0
-    : Math.max(0, 122 + (ev - 161) * 1.5) *
-      Math.max(0, 1 - ((la - 28) / 32) ** 2);
+  Math.max(0, 122 + (ev - 161) * CARRY_PER_KMH) * carryRatio(la);
 
 /**
  * 맞혔는지와 타구 (못 맞히면 null). 같은 수면 늘 같은 타구 (두 화면이 같음)
@@ -592,6 +620,10 @@ function landing(b: Batted, rr: (salt: number) => number) {
     if (ev >= 115) return r < 0.15 ? 'single' : 'out';
     return r < 0.06 ? 'single' : 'out';
   }
+  // 펜스를 넘는 공은 발사각과 상관없이 홈런 (아주 센 라인드라이브도 넘어감: 화면의 타구도 이 거리만큼 날아감)
+  // 10° 아래 땅볼·50° 넘는 팝플라이는 펜스까지 못 감
+  const fence = fenceAt(spray);
+  if (dist >= fence) return 'homer';
   if (la < 25) {
     // 라인드라이브: 세면 장타
     if (ev >= 150)
@@ -606,9 +638,7 @@ function landing(b: Batted, rr: (salt: number) => number) {
     if (ev >= 110) return r < 0.5 ? 'single' : 'out';
     return r < 0.3 ? 'single' : 'out';
   }
-  // 뜬공: 펜스를 넘으면 홈런, 펜스 앞이면 장타 또는 뜬공 아웃
-  const fence = fenceAt(spray);
-  if (dist >= fence) return 'homer';
+  // 뜬공: 펜스 앞이면 장타 또는 뜬공 아웃 (넘으면 위에서 홈런)
   if (dist >= fence - 10)
     return r < 0.5
       ? 'double'
@@ -680,11 +710,12 @@ const errorRate = (b: Batted) =>
   b.la < 10 ? ERROR_RATE.ground : b.la >= 50 ? ERROR_RATE.pop : ERROR_RATE.air;
 
 /**
- * 투수 앞 직선타: 가운데 (투수 쪽 ±10°)로 간 라인드라이브 아웃은 투수가 잡음 (화면에서 공이 마운드 앞에서 멈춤, 글은 '투수 직선타')
- * 결과 (아웃)는 다른 직선타와 같고 보여 주는 것만 다름
+ * 투수 직선타: 가운데 (투수 쪽 ±8°)로 낮고 세게 (발사각 2~6°, 120km/h 이상) 간 아웃은 투수가 잡음
+ * (화면에서 공이 마운드 앞에서 멈춤, 글은 '투수 직선타'). 이보다 높은 라인드라이브는 투수 머리 위로 지나가
+ * (마운드에서 3m 넘게) 내야수·외야수가 잡음. 결과 (아웃)는 같고 보여 주는 것만 다름
  */
 export const comebacker = (b: Batted) =>
-  b.la >= 10 && b.la < 25 && Math.abs(b.spray) <= 10;
+  b.la >= 2 && b.la <= 6 && b.ev >= 120 && Math.abs(b.spray) <= 8;
 
 /** 결과만 (규칙 약속·테스트용, 주자 없는 0아웃 기준) */
 export function judge(pitch: number, swing: number, n: number) {

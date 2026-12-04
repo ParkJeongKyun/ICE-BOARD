@@ -278,6 +278,18 @@ const OUT_TEXT = (o: Outcome): [string, boolean] => {
   }
 };
 
+/**
+ * 그릴 타구 방향: 파울인데 방향이 페어 지역 (±45° 안)인 공 (뒤로 넘어간 팝플라이·옆으로 빠진 번트)은
+ * 가까운 파울 라인 바깥으로 (판정은 파울인데 공이 페어 지역에 떨어져 보이지 않게)
+ */
+const foulSide = (b: Batted, o: Outcome): Batted =>
+  o === 'foul' && Math.abs(b.spray) <= 45
+    ? {
+        ...b,
+        spray: (b.spray < 0 ? -1 : 1) * (52 + (Math.abs(b.spray) / 45) * 20),
+      }
+    : b;
+
 /** 잡힌 타구 (공이 잡힌 곳에서 멈춤) */
 const CAUGHT: Outcome[] = ['out', 'sac', 'dp', 'sacfly'];
 
@@ -686,7 +698,7 @@ export default function BaseballBoard({
       // 아웃이면 잡힌 곳에서 멈춤 (뜬공·직선타는 떨어지기 직전, 땅볼은 내야 끝), 굴러가는 공은 펜스에서
       path: last.ball
         ? battedPath(
-            last.ball,
+            foulSide(last.ball, last.outcome),
             batHandOf(last.swing),
             targetOf(zoneOf(last.pitch)),
             CAUGHT.includes(last.outcome)

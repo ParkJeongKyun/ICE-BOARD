@@ -3,6 +3,7 @@ import {
   CLOCK,
   TAKE,
   batted,
+  fenceAt,
   PULL,
   PUSH,
   BUNT,
@@ -478,20 +479,22 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     expect(e!.bases).toEqual([true, true, false]);
   });
 
-  it('투수 앞 직선타: 가운데 (±10°)로 간 라인드라이브만 (보여 주는 것만 다르고 결과는 같은 아웃)', async () => {
+  it('투수 직선타: 가운데 (±8°)로 낮고 세게 (2~6°, 120km/h 이상) 간 공만 (보여 주는 것만 다르고 결과는 같은 아웃)', async () => {
     const { comebacker } = await import('../src/games/baseball');
-    const b = (la: number, spray: number) => ({
-      ev: 140,
+    const b = (la: number, spray: number, ev = 140) => ({
+      ev,
       la,
       spray,
       dist: 30,
       power: 0.8,
     });
-    expect(comebacker(b(15, 0))).toBe(true);
-    expect(comebacker(b(15, -10))).toBe(true);
-    expect(comebacker(b(15, 12))).toBe(false);
+    expect(comebacker(b(4, 0))).toBe(true);
+    expect(comebacker(b(4, -8))).toBe(true);
+    expect(comebacker(b(4, 10))).toBe(false);
+    expect(comebacker(b(15, 0))).toBe(false); // 투수 머리 위로 지나가는 라인드라이브
     expect(comebacker(b(30, 0))).toBe(false); // 뜬공
-    expect(comebacker(b(5, 0))).toBe(false); // 땅볼
+    expect(comebacker(b(-5, 0))).toBe(false); // 땅볼
+    expect(comebacker(b(4, 0, 100))).toBe(false); // 약한 타구
   });
 
   it('2아웃 전 아웃: 1루 주자가 있으면 땅볼 병살 (셀수록 잘 됨), 3루 주자가 있으면 멀리 뜬 공은 늘 희생플라이', () => {
@@ -855,5 +858,26 @@ describe('구종 고르기', () => {
     // 3가지가 아님, 같은 구종 겹침
     expect(validPitches([0, 1])).toBe(false);
     expect(validPitches([0, 0, 1])).toBe(false);
+  });
+});
+
+describe('펜스', () => {
+  it('펜스를 넘는 타구는 발사각과 상관없이 늘 홈런 (라인드라이브도)', () => {
+    let liners = 0;
+    for (let z = 0; z < 81; z++)
+      for (const type of [0, 3, 6])
+        for (let a = 0; a < 81; a++)
+          for (let t = 0; t < 19; t++) {
+            const p = pitchMove(type, z, 4);
+            const s = swingMove(a, t, PULL, 0);
+            const n = (z * 7 + a * 3 + t) % 1200;
+            const b = batted(p, s, n);
+            if (!b || Math.abs(b.spray) > 45 || b.dist < fenceAt(b.spray))
+              continue;
+            expect(judge(p, s, n)).toBe('homer');
+            if (b.la < 25) liners++;
+          }
+    // 라인드라이브 홈런도 실제로 나옴 (확인하는 경우가 있음)
+    expect(liners).toBeGreaterThan(0);
   });
 });
