@@ -976,10 +976,8 @@ const VIDEO: Record<number, VideoPitcher> = {
     rate: 2,
     followRate: 1.5,
   },
-  // 스리쿼터 (손 깊이는 관절 동작과 같게). 그림 속 손은 영상 각도 때문에 머리 위로 보여서 (손 높이 1.99m)
-  // 공은 실제 릴리스 높이 (Statcast 약 1.71~1.78m)와 그림 속 손 사이 1.85m에서 출발 (실제 값 그대로면 손과 6점 떨어져 보임)
+  // 스리쿼터 (손 깊이는 관절 동작과 같게). 공은 던지는 장 (105) 그림 속 손에서 그대로 출발
   1: {
-    releaseY: 1.85,
     src: threeQuarterSheet,
     ...THREE_QUARTER_SHEET,
     count: THREE_QUARTER_N,

@@ -3027,7 +3027,7 @@ export const THREE_QUARTER_SHEET = {
   frame: [59, 56],
   cols: 10,
   pivot: [34.78, 51.2],
-  hand: [23.11, 11.88],
+  hand: [24.73, 15.24],
   groundX: -0.136,
   handZ: -1.5,
   dx: [
