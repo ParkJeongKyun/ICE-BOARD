@@ -1,6 +1,6 @@
 /*
  * 스리쿼터 투구 (구종 설명 영상의 포심, 60fps, 고정 카메라, 포수 뒤 정면) (생성 파일: BASEBALL/tools/pitch_sheet.py, 설정 config.json)
- * 세트에서 가만히 (0~55) → 다리 들기 → 110 릴리스 → 175 릴리스 104(공이 손을 떠나는 장은 105; 110은 팔이 몸을 지난 뒤라 공이 엉뚱한 데서 출발했음)
+ * 세트에서 가만히 (0~55) → 다리 들기 → 110 릴리스 → 175, 던지는 장 105 (공이 손을 떠나는 장, 손이 가장 빠름; 110은 팔이 몸을 지난 뒤라 공이 엉뚱한 데서 출발했음)
  */
 /** 관절 순서 */
 export const THREE_QUARTER_JOINTS = [
@@ -20,8 +20,11 @@ export const THREE_QUARTER_JOINTS = [
   'knL',
   'ftL',
 ] as const;
-/** 던지는 순간 (공을 쥔 마지막 장) */
-export const THREE_QUARTER_RELEASE = 104;
+/**
+ * 던지는 순간: 공이 손을 떠나는 장 (105). 104는 팔 궤적의 맨 위라 손이 거의 멈춘 장이고 (2m/s),
+ * 105에서 손이 머리 높이로 빠르게 내려옴 (20m/s): 실제로 공을 놓는 때는 손이 가장 빠를 때
+ */
+export const THREE_QUARTER_RELEASE = 105;
 /** 세트 자세의 장 */
 export const THREE_QUARTER_SET = 0;
 /** 영상 장마다 관절 [x, y, z] (투수판 위 기준 m) */

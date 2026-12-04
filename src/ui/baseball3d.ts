@@ -941,12 +941,19 @@ type VideoPitcher = {
   handZ: number;
   groundX: number;
   dx: readonly number[];
+  /**
+   * 공이 출발하는 높이·옆 자리 (m, 땅·홈 가운데 기준, 오른손 투수: 3루 쪽 −): 영상 각도 때문에
+   * 그림 속 손이 실제 릴리스 포인트 (Statcast)와 어긋나는 폼만 (없으면 그림 속 손 자리 그대로)
+   */
+  releaseY?: number;
+  releaseX?: number;
 };
 const THREE_QUARTER_N = THREE_QUARTER_FRAMES.length;
 const VIDEO: Record<number, VideoPitcher> = {
   // 오버핸드 (불펜 정면 영상)
   0: { src: overhandSheet, ...OVERHAND_SHEET, setFrame: 0, fps: 30 },
-  // 사이드암 (포수 헬멧 캠 영상, 철망 너머라 거칠음)
+  // 사이드암 (포수 헬멧 캠 영상, 철망 너머라 거칠음). 그림 속 손 (3루 쪽 1.37m)에서 그대로 출발:
+  // 실제 옆 자리 (약 1.02m)로 옮기면 팔을 가로질러 공이 팔뚝 가운데에서 나와 보여서
   2: {
     src: sideSheet,
     ...SIDE_SHEET,
@@ -955,8 +962,10 @@ const VIDEO: Record<number, VideoPitcher> = {
     setFrame: SIDE_SET,
     fps: 30,
   },
-  // 언더핸드: 잠수함 투수 (고속 카메라가 따라가는 영상, 발 고정으로 맞춤)
+  // 언더핸드: 잠수함 투수 (고속 카메라가 따라가는 영상, 발 고정으로 맞춤). 그림 속 손은 0.44m라
+  // 공은 실제 잠수함 투수의 릴리스 높이 (Statcast 약 0.31~0.37m)에서 출발
   3: {
+    releaseY: 0.35,
     src: underSheet,
     ...UNDER_SHEET,
     count: UNDER_FRAMES.length,
@@ -967,8 +976,10 @@ const VIDEO: Record<number, VideoPitcher> = {
     rate: 2,
     followRate: 1.5,
   },
-  // 스리쿼터 (손 깊이는 관절 동작과 같게)
+  // 스리쿼터 (손 깊이는 관절 동작과 같게). 그림 속 손은 영상 각도 때문에 머리 위로 보여서 (손 높이 1.99m)
+  // 공은 실제 릴리스 높이 (Statcast 약 1.71~1.78m)와 그림 속 손 사이 1.85m에서 출발 (실제 값 그대로면 손과 6점 떨어져 보임)
   1: {
+    releaseY: 1.85,
     src: threeQuarterSheet,
     ...THREE_QUARTER_SHEET,
     count: THREE_QUARTER_N,
@@ -1111,7 +1122,7 @@ function spriteHand(slot: number): V {
   const o = spriteOrigin(v, v.release);
   const z = MOUND_TOP[2] + SPRITE_SOLE_DZ + v.handZ;
   const q = onPlane(o.x + v.hand[0], o.y + v.hand[1], z);
-  return [q.x, q.y, z];
+  return [v.releaseX ?? q.x, v.releaseY ?? q.y, z];
 }
 
 /*
