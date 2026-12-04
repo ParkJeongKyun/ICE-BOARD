@@ -13,6 +13,7 @@ import {
   type Baseball,
 } from '../../games/baseball';
 import {
+  HITTER_NAMES,
   ME,
   bpPitch,
   myRound,
@@ -31,6 +32,7 @@ import { L } from '../i18n';
 import {
   loadDerbyBest,
   loadDerbyPitch,
+  loadName,
   saveDerbyBest,
   saveDerbyPitch,
 } from '../store';
@@ -40,9 +42,11 @@ import { useHold } from './hold';
 import { useResultShow } from './hooks';
 import MatchView from './MatchView';
 
-/** 타자 이름 (0번은 나) */
-const nameOf = (i: number) =>
-  i === ME ? L('나', 'You') : L(`컴퓨터 ${i}`, `CPU ${i}`);
+/** 타자 이름: 나는 온라인 이름 (없으면 '나'), 컴퓨터는 대회마다 정한 이름 */
+const nameOf = (t: Tour, i: number) =>
+  i === ME
+    ? loadName().trim() || L('나', 'You')
+    : L(...HITTER_NAMES[t.names[i]]);
 
 const stageName = (r: MyRound) => {
   const base =
@@ -155,7 +159,7 @@ export default function DerbyMatch({
   // 컴퓨터 기록은 라운드가 끝난 뒤 결과 창에서: 점수판에는 맞대결 상대 이름만
   const mark =
     mine?.vs != null
-      ? L(`상대 ${nameOf(mine.vs)}`, `vs ${nameOf(mine.vs)}`)
+      ? L(`상대 ${nameOf(tour, mine.vs)}`, `vs ${nameOf(tour, mine.vs)}`)
       : null;
 
   return (
@@ -167,12 +171,12 @@ export default function DerbyMatch({
       )}
       onExit={onExit}
       players={[
-        { icon: UI.icon(1), name: nameOf(ME), active: !over },
+        { icon: UI.icon(1), name: nameOf(tour, ME), active: !over },
         {
           icon: UI.icon(0),
           name:
             mine?.vs != null
-              ? nameOf(mine.vs)
+              ? nameOf(tour, mine.vs)
               : L('컴퓨터 7명', '7 CPU hitters'),
           active: false,
         },
@@ -180,7 +184,7 @@ export default function DerbyMatch({
       status={
         !mine
           ? L('대회가 끝났어요', 'The derby is over')
-          : hold
+          : hold && game.moves.length === 0 && no === 0
             ? L('타석을 고르는 중…', 'Choosing your side…')
             : over
               ? L('라운드가 끝났어요', 'Round over')
@@ -267,8 +271,8 @@ function resultOf(r: MyRound, g: Baseball, t: Tour) {
               `${mineText} · On to the semis`
             )
           : L(
-              `${mineText} · 준결승에 못 올라갔어요. 우승은 ${nameOf(t.champ!)}`,
-              `${mineText} · Missed the semis. ${nameOf(t.champ!)} won`
+              `${mineText} · 준결승에 못 올라갔어요. 우승은 ${nameOf(t, t.champ!)}`,
+              `${mineText} · Missed the semis. ${nameOf(t, t.champ!)} won`
             ),
     };
   }
@@ -277,8 +281,8 @@ function resultOf(r: MyRound, g: Baseball, t: Tour) {
   const last = d.rounds[r.off];
   const theirs = (d.a === ME ? last.b : last.a)?.hr ?? 0;
   const score = L(
-    `나 ${hr} : ${theirs} ${nameOf(opp)}`,
-    `You ${hr} : ${theirs} ${nameOf(opp)}`
+    `${nameOf(t, ME)} ${hr} : ${theirs} ${nameOf(t, opp)}`,
+    `${nameOf(t, ME)} ${hr} : ${theirs} ${nameOf(t, opp)}`
   );
   if (d.winner === null)
     return {
@@ -295,8 +299,8 @@ function resultOf(r: MyRound, g: Baseball, t: Tour) {
         ? L('결승에서 졌어요', 'Lost in the final')
         : L('준결승에서 졌어요', 'Lost in the semis'),
     sub: L(
-      `${score} · 우승은 ${nameOf(t.champ!)}`,
-      `${score} · ${nameOf(t.champ!)} won`
+      `${score} · 우승은 ${nameOf(t, t.champ!)}`,
+      `${score} · ${nameOf(t, t.champ!)} won`
     ),
   };
 }
@@ -317,11 +321,11 @@ function Standings({ tour }: { tour: Tour }) {
       <li key={name}>
         <span>{name}</span>
         <b data-me={d.b === ME} data-win={d.winner === d.b}>
-          {nameOf(d.b)} {sum('b') || '-'}
+          {nameOf(tour, d.b)} {sum('b') || '-'}
         </b>
         <i>:</i>
         <b data-me={d.a === ME} data-win={d.winner === d.a}>
-          {sum('a') || '-'} {nameOf(d.a)}
+          {sum('a') || '-'} {nameOf(tour, d.a)}
         </b>
       </li>
     );
@@ -332,7 +336,7 @@ function Standings({ tour }: { tour: Tour }) {
         {order.map((i, k) => (
           <li key={i} data-me={i === ME} data-cut={k === 3}>
             <span>{k + 1}</span>
-            <b>{nameOf(i)}</b>
+            <b>{nameOf(tour, i)}</b>
             <span>{tour.r1[i]?.hr ?? '-'}</span>
             <small>{tour.r1[i]?.long ? distText(tour.r1[i]!.long) : ''}</small>
           </li>

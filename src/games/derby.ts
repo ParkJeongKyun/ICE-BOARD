@@ -40,17 +40,56 @@ type Rnd = () => number;
 export type BpPick = { kind: number; slot: number };
 export const BP_DEFAULT: BpPick = { kind: 0, slot: 0 };
 
+/** 배팅볼이 가운데 높이 줄 (정가운데 3칸)로 올 확률, 나머지는 그 위아래 줄 6칸 */
+export const BP_MIDDLE_ROW = 0.6;
 /**
- * 배팅볼 하나: 타자가 치기 좋게 가운데 근처 (존 가운데 3×3이 대부분, 가끔 한 칸 바깥),
- * 실제 배팅볼 투수처럼 거의 다 스트라이크. 구속은 가운데 단계 둘레로 조금씩 (대개 ±1단계)
+ * 배팅볼 하나: 타자가 치기 좋게 존 가운데 9칸 (3×3)에만, 그중 가운데 높이 줄 3칸이 가장 잦음
+ * 실제 배팅볼 투수처럼 다 스트라이크. 구속은 가운데 단계 둘레로 조금씩 (대개 ±1단계)
  */
 export function bpPitch(bp: BpPick = BP_DEFAULT, rnd: Rnd = Math.random) {
-  const ring = rnd() < 0.15 ? 2 : 1;
-  const r = 4 + Math.round((rnd() * 2 - 1) * ring);
-  const c = 4 + Math.round((rnd() * 2 - 1) * ring);
+  const r = rnd() < BP_MIDDLE_ROW ? 4 : rnd() < 0.5 ? 3 : 5;
+  const c = 3 + Math.min(2, Math.floor(rnd() * 3));
   const speed = 2 + Math.round((rnd() + rnd() - 1) * 2);
   return derbyPitch(bp.kind, gridZone(r, c), speed, bp.slot);
 }
+
+/**
+ * 컴퓨터 타자 이름 [한국어, 영어]: 메이저리그에 있을 법한 지어낸 이름 (실제 선수 이름은 선수 협회 허락이 필요해서 쓰지 않음)
+ * 대회마다 7명을 무작위로
+ */
+export const HITTER_NAMES: [string, string][] = [
+  ['마커스 델가도', 'Marcus Delgado'],
+  ['타일러 브레넌', 'Tyler Brennan'],
+  ['디에고 발데스', 'Diego Valdez'],
+  ['겐지 모리타', 'Kenji Morita'],
+  ['한재원', 'Jae-won Han'],
+  ['루이스 페레르', 'Luis Ferrer'],
+  ['코디 휘트필드', 'Cody Whitfield'],
+  ['안드레 로슨', 'Andre Lawson'],
+  ['라파엘 오르테가', 'Rafael Ortega'],
+  ['쇼타 기무라', 'Shota Kimura'],
+  ['브랜던 헤일', 'Brandon Hale'],
+  ['하비에르 몬테로', 'Javier Montero'],
+  ['데릭 캘러웨이', 'Derek Calloway'],
+  ['놀런 피어스', 'Nolan Pierce'],
+  ['렌 다케다', 'Ren Takeda'],
+  ['빅터 살리나스', 'Victor Salinas'],
+  ['제이크 홀러웨이', 'Jake Holloway'],
+  ['마테오 리바스', 'Mateo Rivas'],
+  ['크리스 도널리', 'Chris Donnelly'],
+  ['서민준', 'Min-jun Seo'],
+  ['이선 크롤리', 'Ethan Crowley'],
+  ['오스카 메디나', 'Oscar Medina'],
+  ['라이언 케슬러', 'Ryan Kessler'],
+  ['다이스케 하라', 'Daisuke Hara'],
+  ['토마스 이바라', 'Tomas Ibarra'],
+  ['그랜트 설리번', 'Grant Sullivan'],
+  ['일라이 나바로', 'Eli Navarro'],
+  ['조던 프라이스', 'Jordan Price'],
+  ['박현우', 'Hyun-woo Park'],
+  ['박현준', 'Hyun-jun Park'],
+  ['오스틴 레예스', 'Austin Reyes'],
+];
 
 /** 한 라운드 기록: 홈런 수와 가장 멀리 친 홈런 (m) */
 export type Score = { hr: number; long: number };
@@ -65,6 +104,8 @@ export type Duel = {
 };
 
 export type Tour = {
+  /** 타자마다 이름 (HITTER_NAMES 번호, 나는 0번 자리라 쓰지 않음) */
+  names: number[];
   /** 배팅볼 투수 (모든 타자가 같은 투수의 공을 침) */
   bp: BpPick;
   /** 컴퓨터 타자 솜씨 (0~1, 나는 0번 자리라 쓰지 않음) */
@@ -79,9 +120,10 @@ export type Tour = {
 
 /** 수준마다 컴퓨터 타자 솜씨 범위 */
 const SKILL: Record<Level, [number, number]> = {
-  easy: [0, 0.5],
-  normal: [0.25, 0.8],
-  hard: [0.5, 1],
+  // 1라운드 (스윙 20번) 평균 홈런: 쉬움 3~5개 · 보통 5~8개 · 어려움 8~12개
+  easy: [0, 0.35],
+  normal: [0.35, 0.7],
+  hard: [0.65, 1],
 };
 
 /** 새 대회: 컴퓨터 7명의 솜씨를 범위 안에 고루 (조금씩 흔들림), 컴퓨터 1라운드는 바로 계산 (내가 마지막에 침) */
@@ -99,7 +141,21 @@ export function newTour(
   const r1: (Score | null)[] = skill.map((s, i) =>
     i === ME ? null : cpuRound(s, bp, R1_SWINGS, null, true, rnd)
   );
-  return { bp, skill, r1, seeds: null, semi: null, final: null, champ: null };
+  // 이름 7개를 겹치지 않게 무작위로
+  const pool = HITTER_NAMES.map((_, i) => i);
+  const names = [-1];
+  for (let i = 1; i < HITTERS; i++)
+    names.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  return {
+    names,
+    bp,
+    skill,
+    r1,
+    seeds: null,
+    semi: null,
+    final: null,
+    champ: null,
+  };
 }
 
 /**
@@ -114,7 +170,7 @@ export function cpuSwing(
 ) {
   const pitch = bpPitch(bp, rnd);
   const zone = (pitch - DERBY) % ZONES;
-  const miss = 0.32 - 0.22 * skill;
+  const miss = 0.5 - 0.38 * skill;
   const off = () => (rnd() < miss ? (rnd() < 0.5 ? -1 : 1) : 0);
   const clamp = (v: number) => Math.max(0, Math.min(GRID - 1, v));
   const aim = gridZone(
@@ -122,7 +178,7 @@ export function cpuSwing(
     clamp(gridCol(zone) + off())
   );
   const kind = rnd() < 0.85 ? PULL : PUSH;
-  const sd = (42 - 26 * skill) * (bp.kind === 1 ? 1.3 : 1);
+  const sd = (90 - 70 * skill) * (bp.kind === 1 ? 1.3 : 1);
   // 정규분포 비슷한 흔들림
   let z = 0;
   for (let i = 0; i < 6; i++) z += rnd();

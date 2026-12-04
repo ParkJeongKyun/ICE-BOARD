@@ -33,7 +33,9 @@ import {
 } from '../src/games/baseball';
 import {
   BP_DEFAULT,
+  BP_MIDDLE_ROW,
   HITTERS,
+  HITTER_NAMES,
   LATER_SWINGS,
   ME,
   R1_SWINGS,
@@ -106,18 +108,35 @@ describe('홈런더비 투구 수', () => {
     const a = play(g, PITCH)!;
     expect(play(a, swingMove(MIDDLE, 9, BUNT, 0))).toBeNull();
   });
-  it('배팅볼은 고른 구종·폼으로, 대개 스트라이크존 가운데 근처, 구속은 조금씩', () => {
+  it('배팅볼은 고른 구종·폼으로, 존 가운데 9칸에만 (가운데 높이 줄이 가장 잦음), 구속은 조금씩', () => {
     const speeds = new Set<number>();
-    for (let i = 0; i < 300; i++) {
+    let middle = 0;
+    const N = 4000;
+    for (let i = 0; i < N; i++) {
       const m = bpPitch({ kind: 1, slot: 2 });
       expect(typeOf(m)).toBe(6);
       expect(slotOf(m)).toBe(2);
       const z = zoneOf(m);
-      expect(Math.abs(Math.floor(z / 9) - 4)).toBeLessThanOrEqual(2);
-      expect(Math.abs((z % 9) - 4)).toBeLessThanOrEqual(2);
+      expect(Math.abs(Math.floor(z / 9) - 4)).toBeLessThanOrEqual(1);
+      expect(Math.abs((z % 9) - 4)).toBeLessThanOrEqual(1);
+      if (Math.floor(z / 9) === 4) middle++;
       speeds.add(speedOf(m));
     }
+    expect(middle / N).toBeGreaterThan(BP_MIDDLE_ROW - 0.05);
+    expect(middle / N).toBeLessThan(BP_MIDDLE_ROW + 0.05);
     expect(speeds.size).toBeGreaterThan(2);
+  });
+  it('컴퓨터 솜씨는 난이도를 따름 (쉬움 < 보통 < 어려움)', () => {
+    const avg = (lv: 'easy' | 'normal' | 'hard') => {
+      let t = 0;
+      for (let i = 0; i < 60; i++)
+        t += newTour(lv).r1.reduce((a, s) => a + (s?.hr ?? 0), 0) / 7;
+      return t / 60;
+    };
+    const [e, n, h] = [avg('easy'), avg('normal'), avg('hard')];
+    expect(e).toBeLessThan(n);
+    expect(n).toBeLessThan(h);
+    expect(e).toBeLessThan(6);
   });
   it('이퓨스볼은 느려서 같은 정타라도 배팅볼보다 덜 날아감', () => {
     const fast = batted(PITCH, swingMove(5 * 9 + 4, 7, PULL, 0), 1)!;
@@ -194,6 +213,10 @@ describe('대회', () => {
     expect(t.r1[ME]).toBeNull();
     expect(t.r1.filter(Boolean)).toHaveLength(HITTERS - 1);
     expect(myRound(t)).toMatchObject({ stage: 'r1', swings: R1_SWINGS });
+    // 컴퓨터 7명은 서로 다른 이름
+    const names = t.names.slice(1);
+    expect(new Set(names).size).toBe(HITTERS - 1);
+    expect(names.every((n) => HITTER_NAMES[n] !== undefined)).toBe(true);
   });
   it('1라운드 꼴찌면 탈락하고 대회는 끝까지 계산됨', () => {
     let t = newTour('hard');

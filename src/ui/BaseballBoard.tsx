@@ -461,10 +461,17 @@ export default function BaseballBoard({
     setSeenLen(len);
     if (fresh) setSetup(true);
   }
+  /**
+   * 홈런더비: 친 공이 아직 날아가는 중 (경기장·작은 지도에서 공이 다 날아갈 때까지 다음 배팅볼을 멈춰 둠,
+   * 배팅볼은 바로 이어 던져서 다음 투구가 날아가던 공을 지워 버리지 않게)
+   */
+  const [flying, setFlying] = useState(false);
+  const flyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(flyTimer.current), []);
   useEffect(() => {
-    setHold(setup);
+    setHold(setup || flying);
     return () => setHold(false);
-  }, [setup]);
+  }, [setup, flying]);
   // 선수를 고르면 (이어 하는 판이면 바로) 내 타격 손을 상대에게 알림: 상대 투수가 타석 쪽을 미리 앎
   useEffect(() => {
     if (!setup) onTell?.(playerInfo(prefs.bats, prefs.throws, prefs.slot));
@@ -706,14 +713,23 @@ export default function BaseballBoard({
     };
     // 홈런더비: 날아간 길과 떨어진 자리를 지도에 남김 (공이 다 날아간 뒤부터 보임)
     const path = anim.current.path;
-    if (latest.current.derby && path && last.swing !== TAKE)
+    if (latest.current.derby && path && last.swing !== TAKE) {
+      // 공이 떨어지고 잠깐 뒤까지 다음 공을 기다림
+      const landed = release + flight + path.length * PATH_DT * 1000;
+      setFlying(true);
+      clearTimeout(flyTimer.current);
+      flyTimer.current = setTimeout(
+        () => setFlying(false),
+        Math.max(0, landed + 500 - now)
+      );
       marks.current.push({
         path: path
           .filter((_, k) => k % 4 === 0 || k === path.length - 1)
           .map(([x, , z]) => [x, z] as [number, number]),
         homer: last.outcome === 'homer',
-        at: release + flight + path.length * PATH_DT * 1000,
+        at: landed,
       });
+    }
     // 다음 공까지 쉼: 공이 홈에 닿고 결과 글을 볼 만큼 (타구는 날아가는 동안 더), 공수 교대면 더 길게
     const g = latest.current;
     const turn =

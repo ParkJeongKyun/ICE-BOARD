@@ -648,6 +648,8 @@ const ResultBox = styled.div`
   p {
     margin: 0 0 0.5em;
     color: ${C.sub};
+    /* 한글은 낱말 사이에서만 줄바꿈 (이름이 글자 중간에서 끊기지 않게) */
+    word-break: keep-all;
   }
   .row {
     display: flex;
