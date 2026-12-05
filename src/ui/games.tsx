@@ -60,10 +60,16 @@ const NAME_EN: Record<GameId, string> = {
 export const gameName = (kind: PickId) =>
   kind === 'tetris'
     ? L('테트리스', 'Tetris')
-    : L(RULES[kind].name, NAME_EN[kind]);
+    : kind === 'derby'
+      ? L('홈런더비', 'Home Run Derby')
+      : L(RULES[kind].name, NAME_EN[kind]);
 
-/** 첫 화면에서 고를 수 있는 것: 1대1 게임 + 혼자 하는 게임 (테트리스: 규칙 틀 RULES 밖, 실시간) */
-export type PickId = GameId | 'tetris';
+/** 혼자 하는 게임: 테트리스 (규칙 틀 RULES 밖, 실시간), 홈런더비 (야구 판으로 컴퓨터 7명과 대회) */
+export type SoloId = 'tetris' | 'derby';
+export const isSolo = (k: PickId): k is SoloId =>
+  k === 'tetris' || k === 'derby';
+/** 첫 화면에서 고를 수 있는 것: 1대1 게임 + 혼자 하는 게임 */
+export type PickId = GameId | SoloId;
 
 /** 쪽 이름 (지금 말): 흑·백, 백·흑, 초·한, 선공·후공 */
 const SIDE_EN: Record<string, string> = {
@@ -91,8 +97,13 @@ export const GAME_ORDER: GameId[] = [
   'onecard',
   'battle',
 ];
-/** 첫 화면 줄: 1대1 게임들 뒤에 혼자 하는 게임 */
-export const PICK_ORDER: PickId[] = [...GAME_ORDER, 'tetris'];
+/** 첫 화면 줄: 1대1 게임들 (홈런더비는 야구 바로 옆) 뒤에 테트리스 */
+export const PICK_ORDER: PickId[] = [
+  ...GAME_ORDER.flatMap((g): PickId[] =>
+    g === 'baseball' ? [g, 'derby'] : [g]
+  ),
+  'tetris',
+];
 
 /** 컴퓨터 수준 이름 (고르는 차례대로) */
 export const LEVEL_NAME: Record<Level, string> = {

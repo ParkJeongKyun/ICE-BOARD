@@ -165,6 +165,7 @@ export default function DerbyMatch({
   return (
     <MatchView
       kind="baseball"
+      rulesKind="derby"
       mode={L(
         `홈런더비 · ${levelName(level)}`,
         `Home Run Derby · ${levelName(level)}`

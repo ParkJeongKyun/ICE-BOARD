@@ -59,7 +59,10 @@ function card(
   }
 }
 
-export function gameIcon(kind: GameId | 'tetris', fontReady: boolean): string {
+export function gameIcon(
+  kind: GameId | 'tetris' | 'derby',
+  fontReady: boolean
+): string {
   const key = `${kind}${kind === 'janggi' ? fontReady : ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
@@ -200,6 +203,49 @@ export function gameIcon(kind: GameId | 'tetris', fontReady: boolean): string {
       [33, 21],
       [33, 23],
       [34, 25],
+    ])
+      g.fillRect(x, y, 1, 1);
+  } else if (kind === 'derby') {
+    // 홈런: 외야 펜스 (노란 띠)·노란 폴 위로 넘어가는 공과 날아온 길 (점선)
+    g.fillStyle = '#0b2440';
+    g.fillRect(0, 20, 40, 10);
+    g.fillStyle = '#1f6a44';
+    g.fillRect(0, 22, 40, 8);
+    g.fillStyle = '#18553a';
+    for (let x = 4; x < 40; x += 7) g.fillRect(x, 22, 1, 8);
+    g.fillStyle = '#f2c94c';
+    g.fillRect(0, 21, 40, 1);
+    g.fillRect(36, 3, 2, 18);
+    g.fillStyle = '#b08a2a';
+    g.fillRect(37, 3, 1, 18);
+    // 날아온 길: 왼쪽 아래에서 솟아 펜스를 넘음
+    g.fillStyle = '#bfe8ff';
+    for (let k = 2; k < 9; k++) {
+      const t = k / 9;
+      const x = 2 + t * 22;
+      const y = 28 - Math.sin(t * Math.PI * 0.62) * 24;
+      g.fillRect(Math.round(x), Math.round(y), 1 + (k % 2), 1);
+    }
+    g.fillStyle = '#0b2440';
+    g.beginPath();
+    g.arc(28, 7, 5.5, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#f4fbff';
+    g.beginPath();
+    g.arc(28, 7, 4.5, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#c8dcec';
+    g.fillRect(29, 9, 2, 2);
+    g.fillStyle = '#e04050';
+    for (const [x, y] of [
+      [25, 4],
+      [26, 6],
+      [26, 8],
+      [25, 10],
+      [31, 4],
+      [30, 6],
+      [30, 8],
+      [31, 10],
     ])
       g.fillRect(x, y, 1, 1);
   } else if (kind === 'battle') {

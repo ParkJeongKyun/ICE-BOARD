@@ -206,7 +206,7 @@ export default function App() {
                 // 테트리스 (혼자 하기)는 따로, 나머지는 1대1 게임
                 if (p === 'solo') return setScreen({ t: 'solo' });
                 if (p === 'derby') return setScreen({ t: 'derby', level });
-                if (kind === 'tetris') return;
+                if (kind === 'tetris' || kind === 'derby') return;
                 if (p === 'ai') {
                   // 새로 시작 (이어하기는 onResume)
                   saveAi(null);

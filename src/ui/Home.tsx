@@ -14,6 +14,7 @@ import {
   levelName,
   PICK_ORDER,
   gameName,
+  isSolo,
   sideName,
   type PickId,
 } from './games';
@@ -69,7 +70,7 @@ export default function Home({
 }) {
   const [rules, setRules] = useState(false);
   /** 1대1 게임 (테트리스면 null: 혼자 하기) */
-  const game: GameId | null = kind === 'tetris' ? null : kind;
+  const game: GameId | null = isSolo(kind) ? null : kind;
   const tetrisBest = useMemo(loadTetrisBest, []);
   const derbyBest = useMemo(loadDerbyBest, []);
   /** 게임 줄: 고른 게임을 가운데로 (처음엔 바로, 그 뒤로는 부드럽게) */
@@ -289,20 +290,36 @@ export default function Home({
                 {L('방 들어가기', 'Join room')}
               </Button>
             </div>
-            {/* 야구: 혼자 하는 홈런더비 (난이도는 위 컴퓨터 난이도) */}
-            {game === 'baseball' && (
-              <div className="derby">
-                <Button onClick={() => onPick('derby')}>
-                  {L('홈런더비 (혼자)', 'Home Run Derby (solo)')}
-                </Button>
-                {derbyBest.homers > 0 && (
-                  <p className="best">
-                    {L('최다', 'Most')} <b>{derbyBest.homers}</b> ·{' '}
-                    {L('최장', 'Longest')} <b>{distText(derbyBest.long)}</b> ·{' '}
-                    {L('우승', 'Titles')} <b>{derbyBest.wins}</b>
-                  </p>
-                )}
-              </div>
+          </section>
+        </>
+      ) : kind === 'derby' ? (
+        <>
+          <h2 className="label">{L('혼자 하기', 'Solo')}</h2>
+          {/* 홈런더비: 야구 판으로 컴퓨터 7명과 대회 (컴퓨터 솜씨는 난이도) */}
+          <section
+            className="modes solo"
+            aria-label={L('홈런더비 시작', 'Start Home Run Derby')}
+          >
+            <div className="cpu">
+              <Button $tone="ice" onClick={() => onPick('derby')}>
+                {L('홈런더비 시작', 'Start Home Run Derby')}
+              </Button>
+              <Chips
+                label={L('난이도', 'Level')}
+                value={level}
+                options={(Object.keys(LEVEL_NAME) as Level[]).map((l) => [
+                  l,
+                  levelName(l),
+                ])}
+                onPick={onLevel}
+              />
+            </div>
+            {derbyBest.homers > 0 && (
+              <p className="best">
+                {L('최다', 'Most')} <b>{derbyBest.homers}</b> ·{' '}
+                {L('최장', 'Longest')} <b>{distText(derbyBest.long)}</b> ·{' '}
+                {L('우승', 'Titles')} <b>{derbyBest.wins}</b>
+              </p>
             )}
           </section>
         </>
@@ -508,16 +525,7 @@ const Wrap = styled.main`
     }
   }
 
-  .derby {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3em;
-    > button {
-      min-height: 3em;
-    }
-  }
-  .solo .best,
-  .derby .best {
+  .solo .best {
     margin: 0;
     text-align: center;
     color: ${C.sub};

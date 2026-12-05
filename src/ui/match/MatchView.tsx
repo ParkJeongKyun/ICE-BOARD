@@ -44,6 +44,7 @@ export type Result = {
 
 export default function MatchView({
   kind,
+  rulesKind,
   pending = false,
   mode,
   onExit,
@@ -64,6 +65,8 @@ export default function MatchView({
   result,
 }: {
   kind: GameId;
+  /** 이름·규칙 창에 보일 게임 (다르면: 홈런더비는 야구 판이지만 이름·규칙은 따로) */
+  rulesKind?: 'derby';
   /** 아직 어떤 게임인지 모름 (온라인 상대가 방장의 시작을 기다리는 중): 게임 이름·규칙·시점 단추를 숨김 */
   pending?: boolean;
   mode: string;
@@ -162,7 +165,11 @@ export default function MatchView({
             ←
           </Button>
           <div className="title">
-            <b>{pending ? L('온라인 대전', 'Online match') : gameName(kind)}</b>
+            <b>
+              {pending
+                ? L('온라인 대전', 'Online match')
+                : gameName(rulesKind ?? kind)}
+            </b>
             <small>
               {online && <i className="dot" data-on={online === 'on'} />}
               {mode}
@@ -192,7 +199,9 @@ export default function MatchView({
             {L('설정', 'Settings')}
           </Button>
         </Top>
-        {rules && <Rules kind={kind} onClose={() => setRules(false)} />}
+        {rules && (
+          <Rules kind={rulesKind ?? kind} onClose={() => setRules(false)} />
+        )}
         {settings && <Settings onClose={() => setSettings(false)} />}
 
         <Players className="players">

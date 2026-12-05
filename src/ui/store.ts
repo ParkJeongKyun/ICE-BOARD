@@ -82,11 +82,11 @@ export const loadLevel = (): Level => {
   return isLevel(v) ? v : 'normal';
 };
 export const saveLevel = (v: Level) => write(KEY.level, v);
-export const loadKind = (): GameId | 'tetris' => {
+export const loadKind = (): GameId | 'tetris' | 'derby' => {
   const v = read(KEY.game);
-  return v === 'tetris' || isGameId(v) ? v : 'baseball';
+  return v === 'tetris' || v === 'derby' || isGameId(v) ? v : 'baseball';
 };
-export const saveKind = (v: GameId | 'tetris') => write(KEY.game, v);
+export const saveKind = (v: GameId | 'tetris' | 'derby') => write(KEY.game, v);
 export const loadFlat = () => read(KEY.flat) === true;
 export const saveFlat = (v: boolean) => write(KEY.flat, v);
 /** 손가락으로 두 번 눌러 둔 횟수 (몇 번 해 보면 안내를 그만 띄움) */
