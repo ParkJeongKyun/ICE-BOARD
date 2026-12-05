@@ -204,8 +204,9 @@ export const isGameId = (x: unknown): x is GameId =>
  * - 야구 5: 아깝게 빗나간 스윙은 스쳐 파울이 되기도 함
  * - 야구 6: 아웃이 될 타구를 가끔 놓침 (실책)
  * - 야구 7: 비거리를 실제 타구에 맞추고 (낮은 라인드라이브는 짧게) 펜스를 메이저리그 구장 크기로, 펜스를 넘는 공은 발사각과 상관없이 홈런
+ * - 야구 8: 포수가 공을 놓침 (폭투·포일: 주자가 한 베이스씩, 3스트라이크면 낫아웃), 너클볼·빨간불 투구·바닥으로 꽂힌 공일수록 잦음
  */
-const RULE_VER: Partial<Record<GameId, number>> = { baseball: 7 };
+const RULE_VER: Partial<Record<GameId, number>> = { baseball: 8 };
 export const ruleVer = (kind: GameId) => RULE_VER[kind] ?? 0;
 
 /** 마지막 n수 무르기 (무를 수 없는 앞 수는 남김) */

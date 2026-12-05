@@ -218,6 +218,10 @@ const text = (kind: GameId | 'tetris'): { title: string; items: Item[] } => {
             'Runners advance by the hit. On an out with fewer than 2 outs: a ground out with a runner on first can become a double play (more likely the harder it is hit; other runners move up one base), and a fly ball caught beyond 70 m scores a runner from third (sacrifice fly). Line outs and pop outs leave runners where they are. A low, hard ball up the middle is caught by the pitcher. Fielders sometimes drop the ball: on an error the batter reaches first and runners move up one base (most often on grounders). 3 outs switch sides; 10 runs in a half ends it (mercy rule).'
           ),
           L(
+            '포수가 공을 놓치기도 해요 (안 친 공·헛스윙). 존에서 멀리 빠진 공, 바닥으로 꽂힌 맨 아래 줄 공, 타이밍 막대 빨간 쪽에서 던진 공 (가장 느린 구속)일수록 잦고, 너클볼은 흔들려서 포수가 자주 놓쳐요. 주자가 있으면 폭투 (너클볼은 포일)로 주자가 한 베이스씩 가고 (3루 주자는 득점), 3스트라이크를 놓치면 1루가 비었거나 2아웃일 때 타자가 1루로 가요 (낫아웃). 주자도 없고 3스트라이크도 아니면 놓쳐도 바뀌는 게 없어요.',
+            "The catcher sometimes can't hold a pitch that isn't hit (taken or swung through). It happens more on pitches far outside the zone, pitches in the dirt (the bottom row), pitches released in the red part of the timing bar (slowest speed), and especially knuckleballs. With runners on, a wild pitch (a passed ball on a knuckleball) moves every runner up one base (a runner on third scores); on a dropped third strike the batter runs to first if first base is empty or there are two outs. With nobody on and no third strike, nothing changes."
+          ),
+          L(
             '1회 말에 홈이 앞서면 바로 끝 (끝내기). 같으면 3회까지 연장, 그래도 같으면 무승부.',
             'Home wins as soon as it leads in the bottom (walk-off). Ties go to extras up to 3 innings, then a draw.'
           ),

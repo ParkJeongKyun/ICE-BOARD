@@ -241,6 +241,8 @@ type Anim = {
   outcome?: Outcome;
   /** 맞은 공이 날아가는 길 (PATH_DT마다 3D 자리, 맞은 순간부터) */
   path?: [number, number, number][];
+  /** 포수가 공을 놓침 (미트에 맞고 튀어 뒤로 빠짐) */
+  wild?: boolean;
 };
 
 const OUT_TEXT = (o: Outcome): [string, boolean] => {
@@ -694,6 +696,7 @@ export default function BaseballBoard({
       release,
       live: false,
       outcome: last.outcome,
+      wild: !!last.wild,
       // 맞은 공이 날아갈 길 (엔진이 정한 타구 그대로)
       // 아웃이면 잡힌 곳에서 멈춤 (뜬공·직선타는 떨어지기 직전, 땅볼은 내야 끝), 굴러가는 공은 펜스에서
       path: last.ball
@@ -760,11 +763,20 @@ export default function BaseballBoard({
         Math.max(0, settled - now)
       );
     // 결과 글: 아웃은 타구 모양, 안타는 방향 (당겨친·밀어친)
-    const { text, big } = resultText(
+    const r = resultText(
       last.outcome,
       last.ball,
       last.swing === TAKE ? PULL : kindOf(last.swing)
     );
+    // 포수가 놓침: 낫아웃이면 타자가 1루로, 아니면 폭투·포일로 주자가 한 베이스씩
+    const { text, big } = last.wild
+      ? {
+          text: last.dropped
+            ? L('낫아웃! 타자 1루로', 'Dropped third strike! Batter to first')
+            : `${r.text} · ${last.wild === 'pb' ? L('포일!', 'Passed ball!') : L('폭투!', 'Wild pitch!')} ${L('주자 진루', 'Runners advance')}`,
+          big: true,
+        }
+      : r;
     clearTimeout(sayTimer.current);
     clearTimeout(feelTimer.current);
     // 배트에 맞은 순간: 타구 속도만큼 진동·타격음, 세게 맞으면 화면이 살짝 흔들림 (헛스윙·지켜봄은 조용히)
@@ -2471,6 +2483,28 @@ function drawPlay(g: CanvasRenderingContext2D, a: Anim, now: number) {
       );
       if (p.z > 0.5) drawBall(g, p.x, p.y, 0.037 * p.s, 0, dt * 40);
     }
+  } else if (a.wild && dt < 1.1) {
+    // 포수가 놓침: 빈 미트, 공은 미트에 맞고 옆·아래로 튀어 뒤로 빠짐 (바닥에 한 번 튐)
+    const c = project(from);
+    const R = 0.13 * c.s;
+    g.fillStyle = '#3a2210';
+    g.beginPath();
+    g.arc(c.x, c.y + 1, R + 1, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#8a5a32';
+    g.beginPath();
+    g.arc(c.x, c.y + 1, R, 0, Math.PI * 2);
+    g.fill();
+    const side = zone % GRID < GRID / 2 ? -1 : 1;
+    const bounce = Math.abs(Math.sin(Math.min(1, dt / 0.55) * Math.PI)) * 14;
+    drawBall(
+      g,
+      c.x + side * dt * 110,
+      c.y + dt * 70 - bounce,
+      0.037 * c.s * (1 + dt * 0.6),
+      0,
+      dt * 30
+    );
   } else if (dt < 0.65) {
     // 포수 미트에 꽂힘: 미트 + 양옆 번쩍
     const c = project(from);

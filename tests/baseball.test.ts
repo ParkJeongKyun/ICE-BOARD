@@ -881,3 +881,78 @@ describe('펜스', () => {
     expect(liners).toBeGreaterThan(0);
   });
 });
+
+describe('포수가 공을 놓침 (폭투·포일·낫아웃)', () => {
+  it('멀리 빠진 공·바닥 공·빨간불 (가장 느린 구속)·너클볼일수록 잦음', async () => {
+    const { wildChance, KNUCKLE } = await import('../src/games/baseball');
+    const at = (row: number, col: number, speed = 2, type = 0) =>
+      wildChance(pitchMove(type, row * 9 + col, speed));
+    expect(at(4, 4)).toBeLessThan(at(4, 7));
+    expect(at(4, 7)).toBeLessThan(at(4, 8));
+    expect(at(4, 8)).toBeLessThan(at(8, 4));
+    expect(at(4, 4, 0)).toBeGreaterThan(at(4, 4, 2));
+    expect(at(4, 4, 2, KNUCKLE)).toBeGreaterThan(0.1);
+    expect(at(8, 8, 0, KNUCKLE)).toBeLessThanOrEqual(0.3);
+  });
+
+  /** 너클볼·빨간불로 바닥에 던져 놓칠 때까지 (기록 길이마다 정해진 수라 늘 같은 결과) */
+  const LOW_KNUCKLE = () => pitchMove(9, 8 * 9 + 4, 0);
+  const MISS = swingMove(0, 9, PULL);
+
+  it('주자가 있으면 한 베이스씩 (3루 주자는 들어옴), 볼카운트는 그대로', () => {
+    let found = false;
+    for (let k = 0; k < 60 && !found; k++) {
+      // 볼넷 셋으로 만루, 그 뒤 앞 수를 k개 더 (놓치는 때를 찾으려고 기록 길이를 바꿈)
+      let g = newBaseball();
+      for (let w = 0; w < 3; w++)
+        for (let b = 0; b < 4; b++) g = pa(g, 0, 13, TAKE);
+      if (g.last?.wild || !g.bases.every(Boolean)) continue;
+      for (let i = 0; i < k && g.balls < 2; i++) g = pa(g, 0, 13, TAKE);
+      if (g.last?.wild) continue;
+      const before = g;
+      const n = pa(g, 9, 8 * 9 + 4, TAKE);
+      if (!n.last?.wild) continue;
+      found = true;
+      expect(n.last.wild).toBe('pb');
+      expect(n.last.outcome).toBe('ball');
+      expect(n.last.scored).toBe(1);
+      expect(n.bases).toEqual([false, true, true]);
+      expect(n.balls).toBe(before.balls + 1);
+      expect(n.runs[1]).toBe(before.runs[1] + 1);
+    }
+    expect(found).toBe(true);
+  });
+
+  it('주자가 없을 때 3스트라이크를 놓치면 낫아웃: 타자가 1루로, 아웃은 아님', () => {
+    let found = false;
+    for (let k = 0; k < 200 && !found; k++) {
+      let g = newBaseball();
+      // 앞 수를 k개 (볼) 넣어 기록 길이를 바꿈
+      for (let i = 0; i < k % 3; i++) g = pa(g, 0, 13, TAKE);
+      for (let i = 0; i < Math.floor(k / 3) && g.outs === 0; i++)
+        for (let s = 0; s < 3; s++) g = pa(g, 0, 40, MISS);
+      const outs = g.outs;
+      g = pa(g, 0, 40, MISS);
+      g = pa(g, 0, 40, MISS);
+      const a = play(g, LOW_KNUCKLE());
+      const n = play(a!, MISS)!;
+      if (!n.last?.dropped) continue;
+      found = true;
+      expect(n.last.outcome).toBe('strikeout');
+      expect(n.last.wild).toBe('pb');
+      expect(n.outs).toBe(outs);
+      expect(n.bases[0]).toBe(true);
+    }
+    expect(found).toBe(true);
+  });
+
+  it('주자도 없고 3스트라이크도 아니면 놓쳐도 바뀌는 게 없음 (기록하지 않음)', () => {
+    for (let k = 0; k < 40; k++) {
+      let g = newBaseball();
+      for (let i = 0; i < k % 3; i++) g = pa(g, 0, 13, TAKE);
+      const n = pa(g, 9, 8 * 9 + 4, TAKE);
+      expect(n.last?.wild).toBeUndefined();
+      expect(n.bases).toEqual([false, false, false]);
+    }
+  });
+});

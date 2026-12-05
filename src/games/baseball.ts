@@ -303,6 +303,12 @@ export type Baseball = {
     scored: number;
     /** 배트에 맞은 타구 (헛스윙·지켜봄·볼넷이면 null): 화면이 이 값대로 공을 날림 */
     ball: Batted | null;
+    /**
+     * 포수가 공을 놓침 (주자가 있거나 3스트라이크일 때만): wp 폭투 (투수가 잘못 던짐) · pb 포일 (너클볼을 포수가 놓침)
+     * 주자는 한 베이스씩, 3스트라이크면 낫아웃 (dropped: 1루가 비었거나 2아웃이면 타자가 1루로)
+     */
+    wild?: 'wp' | 'pb';
+    dropped?: boolean;
   } | null;
   /** 홈런더비 한 라운드 (없으면 보통 경기): 원정 (1)이 치고 홈 (0) 배팅볼 투수가 던짐 */
   derby?: Derby;
@@ -717,6 +723,27 @@ const errorRate = (b: Batted) =>
 export const comebacker = (b: Batted) =>
   b.la >= 2 && b.la <= 6 && b.ev >= 120 && Math.abs(b.spray) <= 8;
 
+/**
+ * 포수가 공을 놓칠 확률 (안 친 공·헛스윙): 존에서 멀리 빠진 공, 바닥에 꽂히는 맨 아래 줄, 타이밍 막대 빨간 쪽에서 던진 공
+ * (가장 느린 구속 단계: 막대 끝에서 멈추면 나옴)일수록 잦음, 너클볼은 흔들려서 포수가 자주 놓침 (실제 너클볼 투수의 포일처럼)
+ */
+export function wildChance(pitch: number) {
+  const zone = zoneOf(pitch);
+  const row = gridRow(zone);
+  const col = gridCol(zone);
+  const out = Math.max(
+    Math.max(0, 2 - row, row - 6),
+    Math.max(0, 2 - col, col - 6)
+  );
+  const speed = speedOf(pitch);
+  const p =
+    [0.004, 0.015, 0.05][out] +
+    (row === GRID - 1 ? 0.05 : 0) +
+    (speed === 0 ? 0.06 : speed === 1 ? 0.02 : 0) +
+    (typeOf(pitch) === KNUCKLE ? 0.12 : 0);
+  return Math.min(0.3, p);
+}
+
 /** 결과만 (규칙 약속·테스트용, 주자 없는 0아웃 기준) */
 export function judge(pitch: number, swing: number, n: number) {
   return judgePitch({ bases: [false, false, false], outs: 0 }, pitch, swing, n)
@@ -894,6 +921,31 @@ function settle(
       next = true;
     }
   }
+  // 포수가 공을 놓침 (안 친 공·헛스윙, 볼넷은 빼고): 주자가 있으면 한 베이스씩, 3스트라이크면 낫아웃
+  // 주자도 없고 3스트라이크도 아니면 놓쳐도 바뀌는 게 없어서 없던 일로 (실제 기록도 그렇게)
+  let wild: 'wp' | 'pb' | undefined;
+  let dropped = false;
+  if (
+    pitch !== CLOCK &&
+    (m === TAKE || judged === 'whiff') &&
+    outcome !== 'walk' &&
+    roll(moves.length, pitch, m, 21) < wildChance(pitch)
+  ) {
+    // 낫아웃: 1루가 비었거나 2아웃이면 타자가 1루로 뜀 (삼진은 그대로 기록, 아웃은 아님)
+    dropped = outcome === 'strikeout' && (!g.bases[0] || g.outs === 2);
+    const runners = bases.some(Boolean);
+    if (runners || dropped) {
+      wild = typeOf(pitch) === KNUCKLE ? 'pb' : 'wp';
+      if (runners) {
+        scored += bases[2] ? 1 : 0;
+        bases = [false, bases[0], bases[1]];
+      }
+      if (dropped) {
+        outs--;
+        bases = [true, bases[1], bases[2]];
+      }
+    }
+  }
   if (next) {
     balls = 0;
     strikes = 0;
@@ -949,7 +1001,14 @@ function settle(
     moves,
     result,
     reason,
-    last: { pitch, swing: m, outcome, scored, ball },
+    last: {
+      pitch,
+      swing: m,
+      outcome,
+      scored,
+      ball,
+      ...(wild ? { wild, ...(dropped ? { dropped } : {}) } : {}),
+    },
   };
 }
 
