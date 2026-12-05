@@ -120,7 +120,6 @@ import {
   OUTER,
   warm,
   warmBat,
-  whenPitcherSprite,
   zoneAt,
 } from './baseball3d';
 import { loadBaseballPlayer, saveBaseballPlayer } from './store';
@@ -1989,65 +1988,14 @@ function PlayerSetup({
                 )}
           </p>
         </header>
-        {/* 가운데만 스크롤 (시작 단추는 늘 아래에 보임), 넓은 화면은 위에 선수 | 투구 폼 두 칸, 그 아래 구종 줄 */}
+        {/* 가운데만 스크롤 (시작 단추는 늘 아래에 보임)
+            위: 투수 미리 보기 | 투구 폼 (공을 놓는 높이 차례로 위에서 아래로), 그 아래 (넓은 화면은 오른쪽) 손 고르기, 맨 아래 구종 줄 */}
         <div className="body">
           <div className="top">
             <PitcherPreview
               slot={batOnly ? bp.slot : p.slot}
               hand={batOnly ? 0 : p.throws}
             />
-            <div className="hands">
-              {batOnly ? (
-                <>
-                  {pair(
-                    L('타격', 'Bats'),
-                    p.bats,
-                    [L('우타', 'Right'), L('좌타', 'Left')],
-                    (v) => setP({ ...p, bats: v })
-                  )}
-                  {pair(
-                    L('배팅볼', 'Pitch'),
-                    bp.kind,
-                    [L('포심', 'Four-seam'), L('이퓨스볼', 'Eephus')],
-                    (v) => setBp({ ...bp, kind: v })
-                  )}
-                  <p className="top-speed">
-                    {L('구속', 'Speed')}{' '}
-                    <b>
-                      {speedOf(bpKmh[0])}~{speedOf(bpKmh[1])}
-                    </b>{' '}
-                    {speedLabel()}
-                  </p>
-                </>
-              ) : (
-                <>
-                  {pair(
-                    L('투구', 'Throws'),
-                    p.throws,
-                    [L('우투', 'Right'), L('좌투', 'Left')],
-                    (v) => setP({ ...p, throws: v })
-                  )}
-                  {pair(
-                    L('타격', 'Bats'),
-                    p.bats,
-                    [L('우타', 'Right'), L('좌타', 'Left')],
-                    (v) => setP({ ...p, bats: v })
-                  )}
-                  <p className="top-speed">
-                    {L('포심 최고', 'Four-seam up to')}{' '}
-                    <b>{speedOf(kmhOf(0, SPEEDS - 1, p.slot))}</b>{' '}
-                    {speedLabel()}
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
-          <section>
-            <h3>
-              {batOnly
-                ? L('배팅볼 투수 폼', 'BP arm slot')
-                : L('투구 폼', 'Arm slot')}
-            </h3>
             <div
               className="slots"
               role="radiogroup"
@@ -2057,6 +2005,11 @@ function PlayerSetup({
                   : L('투구 폼', 'Arm slot')
               }
             >
+              <h3>
+                {batOnly
+                  ? L('배팅볼 투수 폼', 'BP arm slot')
+                  : L('투구 폼', 'Arm slot')}
+              </h3>
               {SLOT_NAMES.map((name, k) => {
                 const on = (batOnly ? bp.slot : p.slot) === k;
                 return (
@@ -2064,7 +2017,6 @@ function PlayerSetup({
                     key={k}
                     role="radio"
                     aria-checked={on}
-                    aria-label={L(name, SLOT_EN[k])}
                     data-on={on}
                     onClick={() =>
                       batOnly
@@ -2072,12 +2024,55 @@ function PlayerSetup({
                         : setP({ ...p, slot: k })
                     }
                   >
-                    <SlotPose slot={k} hand={batOnly ? 0 : p.throws} />
-                    <span>{L(name, SLOT_EN[k])}</span>
+                    {L(name, SLOT_EN[k])}
                   </button>
                 );
               })}
             </div>
+          </div>
+          <div className="hands">
+            {batOnly ? (
+              <>
+                {pair(
+                  L('타격', 'Bats'),
+                  p.bats,
+                  [L('우타', 'Right'), L('좌타', 'Left')],
+                  (v) => setP({ ...p, bats: v })
+                )}
+                {pair(
+                  L('배팅볼', 'Pitch'),
+                  bp.kind,
+                  [L('포심', 'Four-seam'), L('이퓨스볼', 'Eephus')],
+                  (v) => setBp({ ...bp, kind: v })
+                )}
+                <p className="top-speed">
+                  {L('구속', 'Speed')}{' '}
+                  <b>
+                    {speedOf(bpKmh[0])}~{speedOf(bpKmh[1])}
+                  </b>{' '}
+                  {speedLabel()}
+                </p>
+              </>
+            ) : (
+              <>
+                {pair(
+                  L('투구', 'Throws'),
+                  p.throws,
+                  [L('우투', 'Right'), L('좌투', 'Left')],
+                  (v) => setP({ ...p, throws: v })
+                )}
+                {pair(
+                  L('타격', 'Bats'),
+                  p.bats,
+                  [L('우타', 'Right'), L('좌타', 'Left')],
+                  (v) => setP({ ...p, bats: v })
+                )}
+                <p className="top-speed">
+                  {L('포심 최고', 'Four-seam up to')}{' '}
+                  <b>{speedOf(kmhOf(0, SPEEDS - 1, p.slot))}</b> {speedLabel()}
+                </p>
+              </>
+            )}
             <p className="note">
               {!batOnly
                 ? L(...SLOT_NOTE[p.slot])
@@ -2091,7 +2086,7 @@ function PlayerSetup({
                       'Eephus: a slow, high lob. Wait on it, and it carries less'
                     )}
             </p>
-          </section>
+          </div>
           {!batOnly && (
             <section className="pitch-sec">
               <h3>
@@ -2153,46 +2148,6 @@ function PlayerSetup({
       </div>
     </Setup>
   );
-}
-
-/** 투구 폼 단추 그림: 그 폼의 실제 투수 도트 그림을 공을 놓는 순간으로 (그린 자리만 잘라서, 왼손이면 거울) */
-function SlotPose({ slot, hand }: { slot: number; hand: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const draw = () => {
-      const cv = ref.current;
-      if (!cv) return;
-      const sp = pitcherAt(RELEASE_PHASE, slot).c;
-      const px = sp
-        .getContext('2d')!
-        .getImageData(0, 0, sp.width, sp.height).data;
-      let [x1, y1, x2, y2] = [sp.width, sp.height, -1, -1];
-      for (let y = 0; y < sp.height; y++)
-        for (let x = 0; x < sp.width; x++)
-          if (px[(y * sp.width + x) * 4 + 3] > 24) {
-            if (x < x1) x1 = x;
-            if (x > x2) x2 = x;
-            if (y < y1) y1 = y;
-            if (y > y2) y2 = y;
-          }
-      if (x2 < 0) return;
-      cv.width = x2 - x1 + 1;
-      cv.height = y2 - y1 + 1;
-      const g = cv.getContext('2d')!;
-      g.clearRect(0, 0, cv.width, cv.height);
-      g.save();
-      if (hand) {
-        g.translate(cv.width, 0);
-        g.scale(-1, 1);
-      }
-      g.drawImage(sp, -x1, -y1);
-      g.restore();
-    };
-    // 영상 그림을 불러오기 전에는 대신 그린 투수, 불러오면 다시 그림
-    draw();
-    return whenPitcherSprite(slot, draw);
-  }, [slot, hand]);
-  return <canvas ref={ref} className="pose" aria-hidden />;
 }
 
 /** 미리 보기 틀 (판 좌표): 네 폼의 동작 전부가 들어가고 투수판 가운데를 축으로 좌우 같게 (왼손으로 뒤집어도 제자리) */
@@ -3021,32 +2976,43 @@ const Setup = styled.div`
     ${pixelBox(C.accent)}
   }
 
-  /* 투수 미리 보기 + 손 고르기 */
+  /* 투수 미리 보기 | 투구 폼 (위에서 아래로 공을 놓는 높이 차례), 미리 보기는 투구 폼 칸 높이에 맞춤 */
   .top {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 8.5em;
     gap: 0.9em;
-    align-items: stretch;
   }
   .preview {
-    display: flex;
-    /* 옆 손 고르기 칸이 더 높으면 그림은 가운데 (위에 빈 자리만 남지 않게) */
-    align-items: center;
-    justify-content: center;
-    /* 칸 너비는 그림 너비대로 (네 폼 동작이 다 들어가는 틀이라 옆으로 넓음): 고정 너비면 옆 글을 덮음 */
-    flex: none;
-    padding: 0.3em 0.3em 0.2em;
+    position: relative;
+    min-height: 6em;
     /* 배경은 캔버스에 경기장 도트 그림으로 (PitcherPreview) */
     background: #1b2c4c;
     ${pixelBox(C.line)}
+    /* 그림은 칸 크기를 늘리지 않고 칸 안에 꽉 (가로세로 비율 그대로) */
     canvas {
-      display: block;
-      height: 7.5em;
-      width: auto;
+      position: absolute;
+      inset: 4px;
+      width: calc(100% - 8px);
+      height: calc(100% - 8px);
+      object-fit: contain;
       image-rendering: pixelated;
     }
   }
+  .slots {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    h3 {
+      margin: 0 0 1px;
+    }
+    button {
+      flex: 1;
+      min-height: 36px;
+      padding: 0 0.4em;
+      font-size: 0.85em;
+    }
+  }
   .hands {
-    flex: 1;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -3085,29 +3051,8 @@ const Setup = styled.div`
     }
   }
 
-  /* 투구 폼: 그 폼의 투수 도트 그림 카드 넷 */
-  .slots {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-    button {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.25em;
-      padding: 0.45em 0.2em 0.4em;
-      font-size: 0.8em;
-    }
-    /* 그 폼으로 공을 놓는 투수 도트 그림 (모두 같은 높이) */
-    .pose {
-      display: block;
-      height: 3.4em;
-      width: auto;
-      image-rendering: pixelated;
-    }
-  }
   .note {
-    margin: 0.55em 0 0;
+    margin: 0;
     min-height: 2.6em;
     font-size: 0.78em;
     line-height: 1.35;
@@ -3227,22 +3172,19 @@ const Setup = styled.div`
     .pitch-sec {
       grid-column: 1 / -1;
     }
-    .preview canvas {
-      height: 4.6em;
+    .top {
+      grid-template-columns: minmax(0, 1fr) 7.5em;
+      gap: 0.7em;
     }
     .pair button {
       min-height: 34px;
     }
     .slots button {
-      padding: 0.25em 0.3em 0.2em;
-      font-size: 0.74em;
-    }
-    .slots .pose {
-      height: 2.8em;
+      min-height: 25px;
+      font-size: 0.78em;
     }
     .note {
       min-height: 0;
-      margin-top: 0.35em;
       font-size: 0.72em;
     }
     h3 {
@@ -3279,9 +3221,6 @@ const Setup = styled.div`
     .note {
       min-height: 0;
       font-size: 0.72em;
-    }
-    .preview canvas {
-      height: 5.4em;
     }
     .pitches button {
       flex-basis: 6.4em;
