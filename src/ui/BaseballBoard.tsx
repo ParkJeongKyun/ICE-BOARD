@@ -1961,165 +1961,175 @@ function PlayerSetup({
                 )}
           </p>
         </header>
-        {batOnly ? (
-          <>
-            <div className="top">
-              <PitcherPreview slot={bp.slot} hand={0} />
-              <div className="hands">
-                {pair(
-                  L('타격', 'Bats'),
-                  p.bats,
-                  [L('우타', 'Right'), L('좌타', 'Left')],
-                  (v) => setP({ ...p, bats: v })
-                )}
-                {pair(
-                  L('배팅볼', 'BP pitch'),
-                  bp.kind,
-                  [L('포심', 'Four-seam'), L('이퓨스볼', 'Eephus')],
-                  (v) => setBp({ ...bp, kind: v })
-                )}
-                <p className="top-speed">
-                  {L('구속', 'Speed')}{' '}
-                  <b>
-                    {speedOf(bpKmh[0])}~{speedOf(bpKmh[1])}
-                  </b>{' '}
-                  {speedLabel()}
-                </p>
-              </div>
-            </div>
-            <section>
-              <h3>{L('배팅볼 투수 폼', 'BP arm slot')}</h3>
-              <div
-                className="slots"
-                role="radiogroup"
-                aria-label={L('배팅볼 투수 폼', 'BP arm slot')}
-              >
-                {SLOT_NAMES.map((name, k) => (
-                  <button
-                    key={k}
-                    role="radio"
-                    aria-checked={bp.slot === k}
-                    aria-label={L(name, SLOT_EN[k])}
-                    data-on={bp.slot === k}
-                    onClick={() => setBp({ ...bp, slot: k })}
-                  >
-                    <ArmIcon angle={SLOT_ANGLE[k]} left={false} />
-                    <span>{L(name, SLOT_EN[k])}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="note">
-                {bp.kind === 0
-                  ? L(
-                      '포심 배팅볼: 실제 홈런더비처럼 느리고 곧게 와요',
-                      'BP fastball: slow and straight, like a real derby'
-                    )
-                  : L(
-                      '이퓨스볼: 아주 느리게 높이 떠서 떨어져요. 끝까지 기다렸다 쳐야 하고, 느린 만큼 덜 날아가요',
-                      'Eephus: a slow, high lob. Wait on it, and it carries less'
-                    )}
-              </p>
-            </section>
-          </>
-        ) : (
-          <>
-            <div className="top">
-              <PitcherPreview slot={p.slot} hand={p.throws} />
-              <div className="hands">
-                {pair(
-                  L('투구', 'Throws'),
-                  p.throws,
-                  [L('우투', 'Right'), L('좌투', 'Left')],
-                  (v) => setP({ ...p, throws: v })
-                )}
-                {pair(
-                  L('타격', 'Bats'),
-                  p.bats,
-                  [L('우타', 'Right'), L('좌타', 'Left')],
-                  (v) => setP({ ...p, bats: v })
-                )}
-                <p className="top-speed">
-                  {L('포심 최고', 'Four-seam up to')}{' '}
-                  <b>{speedOf(kmhOf(0, SPEEDS - 1, p.slot))}</b> {speedLabel()}
-                </p>
-              </div>
-            </div>
-            <section>
-              <h3>{L('투구 폼', 'Arm slot')}</h3>
-              <div
-                className="slots"
-                role="radiogroup"
-                aria-label={L('투구 폼', 'Arm slot')}
-              >
-                {SLOT_NAMES.map((name, k) => (
-                  <button
-                    key={k}
-                    role="radio"
-                    aria-checked={p.slot === k}
-                    aria-label={L(name, SLOT_EN[k])}
-                    data-on={p.slot === k}
-                    onClick={() => setP({ ...p, slot: k })}
-                  >
-                    <ArmIcon angle={SLOT_ANGLE[k]} left={p.throws === 1} />
-                    <span>{L(name, SLOT_EN[k])}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="note">{L(...SLOT_NOTE[p.slot])}</p>
-            </section>
-            <section>
-              <h3>
-                {L('구종', 'Pitches')}{' '}
-                <b data-full={ready}>{others.length}/2</b>
-                <small>
-                  {L(
-                    '포심은 기본, 나머지 2가지를 골라요',
-                    'Four-seam is standard, pick 2 more'
+        {/* 가운데만 스크롤 (시작 단추는 늘 아래에 보임), 넓은 화면은 왼쪽 선수·폼 · 오른쪽 구종 두 칸 */}
+        <div className="body" data-two={!batOnly}>
+          {batOnly ? (
+            <div className="col">
+              <div className="top">
+                <PitcherPreview slot={bp.slot} hand={0} />
+                <div className="hands">
+                  {pair(
+                    L('타격', 'Bats'),
+                    p.bats,
+                    [L('우타', 'Right'), L('좌타', 'Left')],
+                    (v) => setP({ ...p, bats: v })
                   )}
-                </small>
-              </h3>
-              {/* 비슷한 구종끼리 한 줄에 */}
-              <div
-                className="pitches"
-                role="group"
-                aria-label={L('구종 (포심 + 2가지)', 'Pitches (four-seam + 2)')}
-              >
-                {PITCH_GROUPS.map(([ko, en, types]) => (
-                  <div className="family" key={ko}>
-                    <span>{L(ko, en)}</span>
-                    <div>
-                      {types.map((t) => (
-                        <button
-                          key={t}
-                          role="checkbox"
-                          aria-checked={p.pitches.includes(t)}
-                          aria-disabled={t === BASE_PITCH || undefined}
-                          aria-label={L(PITCH_NAMES[t], TYPE_EN[t])}
-                          data-on={p.pitches.includes(t)}
-                          data-fixed={t === BASE_PITCH || undefined}
-                          onClick={() => toggle(t)}
-                        >
-                          <b>
-                            {L(PITCH_NAMES[t], TYPE_EN[t])}
-                            {t === BASE_PITCH && (
-                              <em>{L('기본', 'Standard')}</em>
-                            )}
-                          </b>
-                          <small>{L(...PITCH_NOTE[t])}</small>
-                          <i>
-                            {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
-                          </i>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+                  {pair(
+                    L('배팅볼', 'Pitch'),
+                    bp.kind,
+                    [L('포심', 'Four-seam'), L('이퓨스볼', 'Eephus')],
+                    (v) => setBp({ ...bp, kind: v })
+                  )}
+                  <p className="top-speed">
+                    {L('구속', 'Speed')}{' '}
+                    <b>
+                      {speedOf(bpKmh[0])}~{speedOf(bpKmh[1])}
+                    </b>{' '}
+                    {speedLabel()}
+                  </p>
+                </div>
               </div>
-            </section>
-          </>
-        )}
+              <section>
+                <h3>{L('배팅볼 투수 폼', 'BP arm slot')}</h3>
+                <div
+                  className="slots"
+                  role="radiogroup"
+                  aria-label={L('배팅볼 투수 폼', 'BP arm slot')}
+                >
+                  {SLOT_NAMES.map((name, k) => (
+                    <button
+                      key={k}
+                      role="radio"
+                      aria-checked={bp.slot === k}
+                      aria-label={L(name, SLOT_EN[k])}
+                      data-on={bp.slot === k}
+                      onClick={() => setBp({ ...bp, slot: k })}
+                    >
+                      <ArmIcon angle={SLOT_ANGLE[k]} left={false} />
+                      <span>{L(name, SLOT_EN[k])}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="note">
+                  {bp.kind === 0
+                    ? L(
+                        '포심 배팅볼: 실제 홈런더비처럼 느리고 곧게 와요',
+                        'BP fastball: slow and straight, like a real derby'
+                      )
+                    : L(
+                        '이퓨스볼: 아주 느리게 높이 떠서 떨어져요. 끝까지 기다렸다 쳐야 하고, 느린 만큼 덜 날아가요',
+                        'Eephus: a slow, high lob. Wait on it, and it carries less'
+                      )}
+                </p>
+              </section>
+            </div>
+          ) : (
+            <>
+              <div className="col">
+                <div className="top">
+                  <PitcherPreview slot={p.slot} hand={p.throws} />
+                  <div className="hands">
+                    {pair(
+                      L('투구', 'Throws'),
+                      p.throws,
+                      [L('우투', 'Right'), L('좌투', 'Left')],
+                      (v) => setP({ ...p, throws: v })
+                    )}
+                    {pair(
+                      L('타격', 'Bats'),
+                      p.bats,
+                      [L('우타', 'Right'), L('좌타', 'Left')],
+                      (v) => setP({ ...p, bats: v })
+                    )}
+                    <p className="top-speed">
+                      {L('포심 최고', 'Four-seam up to')}{' '}
+                      <b>{speedOf(kmhOf(0, SPEEDS - 1, p.slot))}</b>{' '}
+                      {speedLabel()}
+                    </p>
+                  </div>
+                </div>
+                <section>
+                  <h3>{L('투구 폼', 'Arm slot')}</h3>
+                  <div
+                    className="slots"
+                    role="radiogroup"
+                    aria-label={L('투구 폼', 'Arm slot')}
+                  >
+                    {SLOT_NAMES.map((name, k) => (
+                      <button
+                        key={k}
+                        role="radio"
+                        aria-checked={p.slot === k}
+                        aria-label={L(name, SLOT_EN[k])}
+                        data-on={p.slot === k}
+                        onClick={() => setP({ ...p, slot: k })}
+                      >
+                        <ArmIcon angle={SLOT_ANGLE[k]} left={p.throws === 1} />
+                        <span>{L(name, SLOT_EN[k])}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="note">{L(...SLOT_NOTE[p.slot])}</p>
+                </section>
+              </div>
+              <section className="col">
+                <h3>
+                  {L('구종', 'Pitches')}{' '}
+                  <b data-full={ready}>{others.length}/2</b>
+                  <small>
+                    {L(
+                      '포심은 기본, 나머지 2가지를 골라요',
+                      'Four-seam is standard, pick 2 more'
+                    )}
+                  </small>
+                </h3>
+                {/* 비슷한 구종끼리 한 줄에 */}
+                <div
+                  className="pitches"
+                  role="group"
+                  aria-label={L(
+                    '구종 (포심 + 2가지)',
+                    'Pitches (four-seam + 2)'
+                  )}
+                >
+                  {PITCH_GROUPS.map(([ko, en, types]) => (
+                    <div className="family" key={ko}>
+                      <span>{L(ko, en)}</span>
+                      <div>
+                        {types.map((t) => (
+                          <button
+                            key={t}
+                            role="checkbox"
+                            aria-checked={p.pitches.includes(t)}
+                            aria-disabled={t === BASE_PITCH || undefined}
+                            aria-label={L(PITCH_NAMES[t], TYPE_EN[t])}
+                            data-on={p.pitches.includes(t)}
+                            data-fixed={t === BASE_PITCH || undefined}
+                            onClick={() => toggle(t)}
+                          >
+                            <b>
+                              {L(PITCH_NAMES[t], TYPE_EN[t])}
+                              {t === BASE_PITCH && (
+                                <em>{L('기본', 'Standard')}</em>
+                              )}
+                            </b>
+                            <small>{L(...PITCH_NOTE[t])}</small>
+                            <i>
+                              {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
+                            </i>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </>
+          )}
+        </div>
         <Button
           ref={go}
+          className="go"
           $tone="ice"
           disabled={!ready}
           onClick={() =>
@@ -2905,15 +2915,49 @@ function Dots({
 const Setup = styled.div`
   ${backdrop}
 
+  /* 제목 · 가운데 (넘치면 여기만 스크롤) · 시작 단추 (늘 보임) */
   .card {
     display: flex;
     flex-direction: column;
     gap: 0.85em;
     width: min(36rem, 100%);
     max-height: calc(100dvh - 2em);
-    overflow-y: auto;
+    overflow: hidden;
     padding: 1.1em 1.1em 0.9em;
     ${dialogCard}
+  }
+  .body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85em;
+    /* 단추의 도트 테두리 (바깥 그림자)가 스크롤 칸 가장자리에서 잘리지 않게 안쪽 여유 (자리는 그대로) */
+    margin: -4px;
+    padding: 4px;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85em;
+    min-width: 0;
+  }
+  .go {
+    flex: none;
+  }
+  /* 넓은 화면 (PC): 왼쪽 선수·투구 폼, 오른쪽 구종 (스크롤 없이 시작 단추까지) */
+  @media (min-width: 900px) {
+    .card:has(.body[data-two='true']) {
+      width: min(62rem, 100%);
+    }
+    .body[data-two='true'] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+      align-items: start;
+      gap: 1.2em;
+    }
   }
   header {
     small {
@@ -2975,7 +3019,8 @@ const Setup = styled.div`
   }
   .preview {
     display: flex;
-    align-items: flex-end;
+    /* 옆 손 고르기 칸이 더 높으면 그림은 가운데 (위에 빈 자리만 남지 않게) */
+    align-items: center;
     justify-content: center;
     /* 칸 너비는 그림 너비대로 (네 폼 동작이 다 들어가는 틀이라 옆으로 넓음): 고정 너비면 옆 글을 덮음 */
     flex: none;
@@ -3004,7 +3049,7 @@ const Setup = styled.div`
     > span {
       /* 'Throws' 가 잘리지 않게 같은 너비로 (줄어들지 않음: 두 줄 단추가 나란히) */
       flex: none;
-      width: 3.7em;
+      width: 3.9em;
       white-space: nowrap;
       font-size: 0.8em;
       color: ${C.sub};
@@ -3112,6 +3157,106 @@ const Setup = styled.div`
       }
     }
   }
+  /* 휴대폰 가로: 높이가 낮으니 제목을 줄이고 두 칸 (왼쪽 선수·폼, 오른쪽 구종), 시작 단추는 아래에 늘 */
+  ${LANDSCAPE_PHONE} {
+    padding: 0.4em;
+    .card {
+      width: min(52rem, 100%);
+      max-height: calc(100dvh - 0.8em);
+      gap: 0.45em;
+      padding: 0.6em 0.75em 0.55em;
+    }
+    header {
+      display: flex;
+      align-items: baseline;
+      gap: 0.6em;
+      small,
+      p {
+        display: none;
+      }
+      h2 {
+        margin: 0;
+        font-size: 1.05em;
+      }
+    }
+    .body {
+      gap: 0.5em;
+    }
+    .col {
+      gap: 0.5em;
+    }
+    .body[data-two='true'] {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
+      align-items: start;
+      gap: 0.8em;
+    }
+    .preview canvas {
+      height: 4.6em;
+    }
+    .pair button {
+      min-height: 34px;
+    }
+    .slots button {
+      padding: 0.25em 0.1em 0.2em;
+    }
+    .note {
+      min-height: 0;
+      margin-top: 0.35em;
+      font-size: 0.72em;
+    }
+    h3 {
+      margin-bottom: 0.3em;
+      small {
+        display: none;
+      }
+    }
+    .pitches {
+      gap: 4px;
+    }
+    .family {
+      display: grid;
+      grid-template-columns: 3.5em 1fr;
+      align-items: center;
+      gap: 4px;
+      > span {
+        margin: 0;
+        font-size: 0.62em;
+        line-height: 1.2;
+        word-break: keep-all;
+      }
+      > div {
+        gap: 4px;
+      }
+    }
+    .family button {
+      min-width: 0;
+      padding: 0.25em 0.3em;
+      b {
+        font-size: 0.7em;
+        letter-spacing: -0.03em;
+        white-space: normal;
+        line-height: 1.15;
+        /* '기본' 표시는 이름 아래 줄로 (좁은 칸에서 이름을 가리지 않게) */
+        em {
+          display: block;
+          margin-left: 0 !important;
+        }
+      }
+      i {
+        font-size: 0.6em;
+        white-space: nowrap;
+      }
+      small {
+        display: none;
+      }
+    }
+    .go {
+      min-height: 2.4em;
+      padding-top: 0.2em;
+      padding-bottom: 0.2em;
+    }
+  }
   ${PHONE} {
     padding: 0.6em;
     .card {
@@ -3148,15 +3293,27 @@ const Setup = styled.div`
       > div {
         gap: 4px;
       }
+      /* 영어 무리 이름 ('Specialty' · 'Breaking')은 길어서 칸을 넓힘 (단추를 덮지 않게) */
+      &:lang(en) {
+        grid-template-columns: 3.5em 1fr;
+      }
     }
     .family button {
       padding: 0.3em 0.25em;
       b {
         font-size: 0.74em;
         letter-spacing: -0.04em;
+        /* 칸은 가장 긴 낱말 너비까지 줄어듦: 두 낱말 이름 ('Knuckle curve')은 두 줄, '기본'은 이름 아래 줄 (Four-seam 칸이 넓어지지 않게) */
+        white-space: normal;
+        line-height: 1.15;
+        em {
+          display: block;
+          margin-left: 0 !important;
+        }
       }
       i {
         font-size: 0.6em;
+        white-space: nowrap;
       }
       small {
         display: none;
