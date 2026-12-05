@@ -227,7 +227,9 @@ export default function Home({
 
       {game ? (
         <>
-          <h2 className="label">{L('누구와 둘까요', 'Who to play with')}</h2>
+          <h2 className="label">
+            {L('누구와 플레이할까요', 'Who to play with')}
+          </h2>
           <section
             className="modes"
             aria-label={L(`${gameName(game)} 시작`, `Start ${gameName(game)}`)}

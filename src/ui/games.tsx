@@ -167,6 +167,8 @@ export type GameUi = {
    * 판 그림은 점수판·단추를 뺀 남은 자리에 맞춰 줄어듦 (게임 중에 화면이 위아래로 밀리지 않게)
    */
   fill?: boolean;
+  /** 무르기 단추를 없앰 (야구: 공 하나하나가 승부라 되돌리지 않음) */
+  noUndo?: boolean;
   /** 판 밖 단추로 두는 수 (장기 한수쉼): 둘 수 있을 때만 눌림 */
   extra?: { label: string; move: number };
 };
@@ -344,6 +346,7 @@ export const GAMES: Record<GameId, GameUi> = {
     views3d: false,
     // 투수가 고른 공을 타자가 같은 화면에서 보게 되니 한 화면 둘이는 없음
     hotSeat: false,
+    noUndo: true,
     fill: true,
     // 회·아웃은 판 위 점수판에 (점수판은 공이 홈에 닿을 때 바뀜: 여기 적으면 다시 보기 전에 결과가 먼저 새어 나감)
     note: () => '',

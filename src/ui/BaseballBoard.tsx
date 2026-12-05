@@ -3269,6 +3269,8 @@ const Wrap = styled.div`
   }
   .frame {
     position: relative;
+    /* 큰 글 (홈런!·안타 이름)이 판 너비에 맞춰 줄어들게 (Banner가 cqw로 크기를 정함) */
+    container-type: inline-size;
   }
   .hint {
     margin: 0;
@@ -3535,11 +3537,19 @@ const BatPad = styled.div`
     min-width: 0;
     padding: 0 0.2em;
     font-size: 1em;
-    white-space: nowrap;
+    /* 긴 이름 (영어 'Opposite field')은 조금 작게, 단추 안에서 낱말 사이로 두 줄 (넘쳐 나가지 않게) */
+    line-height: 1.15;
+    text-align: center;
     background: #1a3a66;
+    &:lang(en) {
+      font-size: 0.85em;
+    }
     /* 아주 좁은 화면: 글자를 조금 줄여 단추 안에 (잘리지 않게) */
     @media (max-width: 360px) {
       font-size: 0.85em;
+      &:lang(en) {
+        font-size: 0.75em;
+      }
     }
     i {
       font-style: normal;
@@ -3725,6 +3735,11 @@ const Clock = styled.div`
   }
   .last {
     color: #ffe27a;
+  }
+  .ks {
+    margin-left: 0.4em;
+    letter-spacing: 0.05em;
+    color: #ff6b7a;
   }
   .left[data-hurry='true'] {
     color: ${C.red};

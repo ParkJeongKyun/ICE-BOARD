@@ -53,8 +53,13 @@ const Text = styled.div`
   top: 30%;
   z-index: 9;
   pointer-events: none;
-  white-space: nowrap;
-  font-size: 2.2em;
+  /* 판보다 넓으면 줄여서, 그래도 길면 (영어 결과 글) 두 줄로: 좁은 휴대폰에서 잘리지 않게
+     cqw는 판 틀 (container), 없으면 화면 너비 기준 */
+  width: max-content;
+  max-width: 94%;
+  text-align: center;
+  line-height: 1.3;
+  font-size: min(2.2em, 8cqw);
   color: #e9f7ff;
   /* 짙은 테두리 (밝은 얼음판 위에서도 읽히게) + 아래로 두 겹 얼음 두께 */
   text-shadow:
@@ -73,7 +78,7 @@ const Text = styled.div`
     ${bannerIn} 1.1s steps(18) forwards,
     ${shimmer} 0.4s steps(2) infinite;
   &[data-big='true'] {
-    font-size: 3em;
+    font-size: min(3em, 9.5cqw);
     animation:
       ${bannerIn} 2.4s steps(30) forwards,
       ${shimmer} 0.4s steps(2) infinite;

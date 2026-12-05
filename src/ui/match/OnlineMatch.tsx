@@ -353,14 +353,16 @@ export default function OnlineMatch({
         onPress: () => UI.extra && play(UI.extra.move),
       }}
       actions={
-        <Button
-          disabled={!live || done || !!s.ask || !undoable}
-          onClick={() => send({ t: 'ask', what: 'undo' })}
-        >
-          {asking && s.ask?.what === 'undo'
-            ? L('무르기 청함…', 'Undo requested…')
-            : L('무르기', 'Undo')}
-        </Button>
+        UI.noUndo ? null : (
+          <Button
+            disabled={!live || done || !!s.ask || !undoable}
+            onClick={() => send({ t: 'ask', what: 'undo' })}
+          >
+            {asking && s.ask?.what === 'undo'
+              ? L('무르기 청함…', 'Undo requested…')
+              : L('무르기', 'Undo')}
+          </Button>
+        )
       }
       newGame={{
         label:

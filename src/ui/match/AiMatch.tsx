@@ -165,14 +165,14 @@ export default function AiMatch({
         onPress: () => UI.extra && play(UI.extra.move),
       }}
       actions={
-        <>
+        UI.noUndo ? null : (
           <Button
             disabled={!undoable}
             onClick={() => setGame((g) => undoFor(R, g, me))}
           >
             {L('무르기', 'Undo')}
           </Button>
-        </>
+        )
       }
       newGame={{
         label: L('새 판', 'New game'),
