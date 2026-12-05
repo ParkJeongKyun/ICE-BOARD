@@ -179,7 +179,7 @@ export default function Room({
     const game = kind ? gameName(kind) : null;
     const text = game
       ? L(
-          `❄ ${game} 한 판 해요! 방 번호 ${code}`,
+          `❄ ${game} 한 게임 해요! 방 번호 ${code}`,
           `❄ Let's play ${game}! Room code ${code}`
         )
       : L(`❄ ICE BOARD 방 번호 ${code}`, `❄ ICE BOARD room code ${code}`);

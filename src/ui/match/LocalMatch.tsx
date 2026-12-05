@@ -66,7 +66,7 @@ export default function LocalMatch({
               `${R.sides[turn]} 차례${UI.note(game)}`,
               `${sideName(kind, turn)} to move${UI.note(game)}`
             )
-          : L('판이 끝났어요', 'Game over')
+          : L('게임이 끝났어요', 'Game over')
       }
       board={
         <UI.Board
@@ -94,11 +94,11 @@ export default function LocalMatch({
         </>
       }
       newGame={{
-        label: L('새 판', 'New game'),
+        label: L('새 게임', 'New game'),
         enabled: game.moves.length > 0,
         ask: live
           ? L(
-              '새 판을 시작할까요? 지금 판은 사라져요',
+              '새 게임을 시작할까요? 지금 게임은 사라져요',
               'Start a new game? The current game will be lost'
             )
           : null,
@@ -118,7 +118,7 @@ export default function LocalMatch({
                       `${sideName(kind, winner)} wins`
                     ),
               sub: UI.reason(game),
-              again: { label: L('한 판 더', 'Rematch'), onClick: again },
+              again: { label: L('한 게임 더', 'Rematch'), onClick: again },
               onView: () => setShowResult(false),
             }
           : null

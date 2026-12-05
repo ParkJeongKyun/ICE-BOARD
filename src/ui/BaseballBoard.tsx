@@ -1474,11 +1474,11 @@ export default function BaseballBoard({
               ? touch
                 ? meter !== null
                   ? L(
-                      '막대가 가운데일 때 [멈춰 던지기]·판을 눌러요 (어긋날수록 빗나감)',
+                      '막대가 가운데일 때 [멈춰 던지기]·경기장을 눌러요 (어긋날수록 빗나감)',
                       'Tap Release (or the field) when the bar is centered (off-center = wild)'
                     )
                   : L(
-                      '판을 눌러 코스 · 아래에서 구종 · [던지기]로 타이밍 막대',
+                      '경기장을 눌러 코스 · 아래에서 구종 · [던지기]로 타이밍 막대',
                       'Tap the field for a spot · pick a pitch below · Pitch for the timing bar'
                     )
                 : meter !== null
@@ -1495,7 +1495,7 @@ export default function BaseballBoard({
                   ? L(
                       bunt
                         ? '번트: 누르고 있으면 공이 올 때 대요 · 끌어서 높이 맞추기'
-                        : '공이 올 때 판을 톡 (일찍 당겨치기 · 늦게 밀어치기) · 방향은 아래 단추',
+                        : '공이 올 때 경기장을 톡 (일찍 당겨치기 · 늦게 밀어치기) · 방향은 아래 단추',
                       bunt
                         ? 'Bunt: hold and it squares as the ball arrives · drag to match height'
                         : 'Tap the field as the ball arrives (early pulls, late goes oppo) · or use the buttons'
@@ -1524,7 +1524,7 @@ export default function BaseballBoard({
                           )
                         : L(
                             touch
-                              ? '투수가 고르는 중… 배트를 미리 맞춰요 · 판을 꾹 누르면 번트'
+                              ? '투수가 고르는 중… 배트를 미리 맞춰요 · 경기장을 꾹 누르면 번트'
                               : '투수가 공을 고르는 중… 배트 자리를 미리 맞춰 두세요',
                             touch
                               ? 'Pitcher is choosing… set your bat · hold the field to bunt'
@@ -1956,7 +1956,7 @@ function PlayerSetup({
                   'Pick your side of the plate and your BP pitcher'
                 )
               : L(
-                  '이 판에서 던지고 칠 선수를 골라요',
+                  '이 게임에서 던지고 칠 선수를 골라요',
                   'Set up who pitches and bats for you this game'
                 )}
           </p>

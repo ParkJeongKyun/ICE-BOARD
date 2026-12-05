@@ -323,7 +323,7 @@ export function receive(s: Session, m: Msg): Out {
               ? '상대가 무르기를 거절했어요'
               : s.ask.game && s.ask.game !== s.kind
                 ? '상대가 게임 바꾸기를 거절했어요'
-                : '상대가 새 판을 거절했어요',
+                : '상대가 새 게임을 거절했어요',
         });
       if (m.what === 'undo') {
         // 받아들인 판과 내 판이 다르면 (일어나면 안 되지만) 무르지 않고 판을 맞춤

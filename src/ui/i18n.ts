@@ -1,5 +1,5 @@
 /*
- * 다국어 (한국어·영어): 글을 쓰는 자리에서 두 말을 나란히 L('새 판', 'New game')
+ * 다국어 (한국어·영어): 글을 쓰는 자리에서 두 말을 나란히 L('새 게임', 'New game')
  * - 처음에는 기기 말 (한국어면 한국어, 그 밖에는 영어), [설정]에서 바꾸면 이 브라우저에 기억
  * - 말을 바꾸면 App이 다시 그려져 모든 글이 바뀜 (판·연결 상태는 그대로)
  * 규칙·통신 (games/·net/)은 한국어 그대로 두고 화면에서 바꿔 보여 줌 (끝난 이유·알림: tr)
@@ -108,7 +108,7 @@ const EN: Record<string, string> = {
   '연장 끝 동점': 'Tied after extras',
   // 온라인 알림
   '상대가 무르기를 거절했어요': 'Opponent declined the undo',
-  '상대가 새 판을 거절했어요': 'Opponent declined the rematch',
+  '상대가 새 게임을 거절했어요': 'Opponent declined the rematch',
   '상대가 게임 바꾸기를 거절했어요': 'Opponent declined the game switch',
 };
 export const tr = (ko: string) => (lang === 'en' ? (EN[ko] ?? ko) : ko);

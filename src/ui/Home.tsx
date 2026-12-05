@@ -129,7 +129,7 @@ export default function Home({
       lost &&
       !(await ask(
         L(
-          `이어하던 ${gameName(lost)} 판은 사라져요. 새로 시작할까요?`,
+          `이어하던 ${gameName(lost)} 게임은 사라져요. 새로 시작할까요?`,
           `Your unfinished ${gameName(lost)} game will be lost. Start a new one?`
         ),
         L('새로 시작', 'Start new')

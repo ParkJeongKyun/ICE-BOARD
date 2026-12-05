@@ -229,13 +229,13 @@ export default function OnlineMatch({
         )
       : s.mismatch
         ? L(
-            '판본이 달라요. 새로 고침해 주세요',
+            '버전이 달라요. 새로 고침해 주세요',
             'Version mismatch. Please refresh'
           )
         : !s.started || !g || !R
           ? L('상대를 기다리는 중…', 'Waiting for opponent…')
           : done
-            ? L('판이 끝났어요', 'Game over')
+            ? L('게임이 끝났어요', 'Game over')
             : mine
               ? `${myTurnText(k, R, me)}${UI.note(g)}`
               : L(`${peer} 차례`, `${peer}'s turn`);
@@ -253,11 +253,11 @@ export default function OnlineMatch({
         <span>
           {s.ask.game && s.ask.game !== s.kind
             ? L(
-                `${josa(peer, '이가')} ${josa(gameName(s.ask.game), '으로')} 바꾸자고 해요${done ? '' : ' (지금 판은 사라져요)'}`,
+                `${josa(peer, '이가')} ${josa(gameName(s.ask.game), '으로')} 바꾸자고 해요${done ? '' : ' (지금 게임은 사라져요)'}`,
                 `${peer} wants to switch to ${gameName(s.ask.game)}${done ? '' : ' (this game will be lost)'}`
               )
             : L(
-                `${josa(peer, '이가')} ${s.ask.what === 'undo' ? '무르기를' : '새 판을'} 청했어요`,
+                `${josa(peer, '이가')} ${s.ask.what === 'undo' ? '무르기를' : '새 게임을'} 청했어요`,
                 `${peer} requested ${s.ask.what === 'undo' ? 'an undo' : 'a new game'}`
               )}
         </span>
@@ -310,11 +310,11 @@ export default function OnlineMatch({
                 ? L('연결이 끊겼어요', 'Disconnected')
                 : lost
                   ? L(
-                      '판은 저장돼 있어요. 새 코드로 다시 연결하면 이어서 둬요',
+                      '게임은 저장돼 있어요. 새 코드로 다시 연결하면 이어서 둬요',
                       'The game is saved. Reconnect with a new code to continue'
                     )
                   : L(
-                      '연결이 오래 끊겨 있어요. 기다리거나, 새 방으로 다시 연결해 이어서 둘 수 있어요 (판은 저장돼 있어요)',
+                      '연결이 오래 끊겨 있어요. 기다리거나, 새 방으로 다시 연결해 이어서 둘 수 있어요 (게임은 저장돼 있어요)',
                       'Still disconnected. Keep waiting, or reconnect in a new room to continue (the game is saved)'
                     )}
             </span>
@@ -367,13 +367,13 @@ export default function OnlineMatch({
       newGame={{
         label:
           asking && s.ask?.what === 'rematch' && !switching
-            ? L('새 판 청함…', 'New game requested…')
-            : L('새 판', 'New game'),
+            ? L('새 게임 청함…', 'New game requested…')
+            : L('새 게임', 'New game'),
         enabled: live && !s.ask && s.started,
         ask: done
           ? null
           : L(
-              '상대에게 새 판을 청할까요? 받으면 지금 판은 사라져요',
+              '상대에게 새 게임을 청할까요? 받으면 지금 게임은 사라져요',
               'Ask your opponent for a new game? The current game will be lost if accepted'
             ),
         onNew: () => send({ t: 'ask', what: 'rematch' }),
@@ -385,7 +385,7 @@ export default function OnlineMatch({
           ? null
           : (k) =>
               L(
-                `상대에게 ${josa(gameName(k), '으로')} 바꾸자고 청할까요? 받으면 지금 판은 사라져요`,
+                `상대에게 ${josa(gameName(k), '으로')} 바꾸자고 청할까요? 받으면 지금 게임은 사라져요`,
                 `Ask your opponent to switch to ${gameName(k)}? The current game will be lost if accepted`
               ),
         onPick: (k) => send({ t: 'ask', what: 'rematch', game: k }),
@@ -413,8 +413,8 @@ export default function OnlineMatch({
                 label: switching
                   ? switchLabel
                   : asking
-                    ? L('새 판 청함…', 'New game requested…')
-                    : L('한 판 더 (순서 바꿔서)', 'Rematch (swap sides)'),
+                    ? L('새 게임 청함…', 'New game requested…')
+                    : L('한 게임 더 (순서 바꿔서)', 'Rematch (swap sides)'),
                 disabled: !!s.ask,
                 onClick: () => send({ t: 'ask', what: 'rematch' }),
               },

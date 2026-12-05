@@ -651,7 +651,7 @@ export default function ChessBoard({
         tabIndex={0}
         role="grid"
         aria-label={L(
-          `체스판, ${game.result ? '판이 끝남' : `${turnName} 차례`}. 화살표로 칸을 옮기고 Enter로 고르고 둬요`,
+          `체스판, ${game.result ? '게임이 끝남' : `${turnName} 차례`}. 화살표로 칸을 옮기고 Enter로 고르고 둬요`,
           `Chess board, ${game.result ? 'game over' : `${turnName} to move`}. Arrow keys to move, Enter to select and place`
         )}
         onKeyDown={key}

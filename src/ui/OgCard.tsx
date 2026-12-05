@@ -52,7 +52,7 @@ export default function OgCard({ kind }: { kind: GameId | 'home' }) {
           </div>
           <div className="text">
             <h1>ICE BOARD</h1>
-            <p className="big">{gameName(kind)} 한 판 어때요?</p>
+            <p className="big">{gameName(kind)} 한 게임 어때요?</p>
             <p className="sub">링크만 누르면 바로 대결 · 설치 없음</p>
           </div>
         </div>

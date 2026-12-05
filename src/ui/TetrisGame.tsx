@@ -681,7 +681,7 @@ export default function TetrisGame({ onExit }: { onExit: () => void }) {
             if (
               await ask(
                 L(
-                  '그만할까요? 이번 판은 사라져요',
+                  '그만할까요? 이번 게임은 사라져요',
                   'Quit? This game will be lost'
                 ),
                 L('나가기', 'Quit'),

@@ -32,7 +32,7 @@ const QUICK = () => [
   L('흠…', 'Hmm…'),
   L('잘 부탁해요', 'Good luck!'),
   L('잠깐만요', 'One sec'),
-  L('한 판 더?', 'Rematch?'),
+  L('한 게임 더?', 'Rematch?'),
   'GG',
 ];
 

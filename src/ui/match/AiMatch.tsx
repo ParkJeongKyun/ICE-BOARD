@@ -141,7 +141,7 @@ export default function AiMatch({
       ]}
       status={
         winner !== null
-          ? L('판이 끝났어요', 'Game over')
+          ? L('게임이 끝났어요', 'Game over')
           : hold
             ? L('내 선수를 고르는 중…', 'Choosing your player…')
             : cpuTurn
@@ -175,12 +175,12 @@ export default function AiMatch({
         )
       }
       newGame={{
-        label: L('새 판', 'New game'),
+        label: L('새 게임', 'New game'),
         enabled: game.moves.length > 0,
         ask:
           winner === null
             ? L(
-                '새 판을 시작할까요? 지금 판은 사라져요',
+                '새 게임을 시작할까요? 지금 게임은 사라져요',
                 'Start a new game? The current game will be lost'
               )
             : null,
@@ -204,7 +204,7 @@ export default function AiMatch({
                     ? L('이겼어요', 'You won')
                     : L('졌어요', 'You lost'),
               sub: UI.reason(game),
-              again: { label: L('한 판 더', 'Rematch'), onClick: rematch },
+              again: { label: L('한 게임 더', 'Rematch'), onClick: rematch },
               onView: () => setShowResult(false),
             }
           : null

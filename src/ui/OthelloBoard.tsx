@@ -412,7 +412,7 @@ export default function OthelloBoard({
         tabIndex={0}
         role="grid"
         aria-label={L(
-          `오셀로판, ${game.result ? '판이 끝남' : `${game.turn === 'black' ? '흑' : '백'} 차례`}. 화살표로 칸을 옮기고 Enter로 둬요`,
+          `오셀로판, ${game.result ? '게임이 끝남' : `${game.turn === 'black' ? '흑' : '백'} 차례`}. 화살표로 칸을 옮기고 Enter로 둬요`,
           `Othello board, ${game.result ? 'game over' : `${game.turn === 'black' ? 'Black' : 'White'} to move`}. Arrow keys to move, Enter to place`
         )}
         onKeyDown={key}

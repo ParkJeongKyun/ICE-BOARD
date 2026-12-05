@@ -111,7 +111,7 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'If your king is in check and cannot escape, it is checkmate and you lose.'
           ),
           L(
-            '스테일메이트 · 50수 · 같은 판 세 번 · 기물 부족이면 비겨요.',
+            '스테일메이트 · 50수 · 같은 국면 세 번 · 기물 부족이면 비겨요.',
             'Stalemate, the 50-move rule, threefold repetition or insufficient material is a draw.'
           ),
         ],
@@ -185,7 +185,7 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Pitcher: pick one of your 3 chosen pitches and a location (9×9: 5×5 zone + two rings of balls), then stop the timing bar in the middle. Good timing = faster and on target (four-seam up to 154 km/h); the further off, the slower and wilder, and a badly timed release sometimes hangs over the middle of the zone. No pitch within 2 minutes = a ball (pitch clock).'
           ),
           L(
-            '판을 시작할 때 내 선수를 골라요: 투구·타격 손 (우투·좌투, 우타·좌타), 투구 폼, 구종 13가지 (포심 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 이퓨스볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브): 포심은 기본이고 나머지 중 2가지를 골라요. 포심은 빠르고 곧게, 커브는 느리게 떠올랐다 떨어지고, 슬라이더는 늦게 옆으로 크게, 체인지업은 직구처럼 오다 느리게 가라앉고, 커터는 빠르다가 끝에서 살짝 꺾이고, 스위퍼는 옆으로 훨씬 크게 쓸고 나가고, 이퓨스볼은 아주 느리게 무지개처럼 떨어지고, 포크볼은 직구처럼 오다 끝에서 뚝 떨어져요. 투심은 빠르게 팔 쪽으로 가라앉고, 너클볼은 날아오는 동안 이리저리 흔들리고 (던진 사람도 어디로 갈지 잘 몰라요), 스플리터는 포크볼보다 빠르고 덜 떨어지고, 슬러브는 대각선으로 크게, 너클 커브는 커브보다 빠르고 날카롭게 떨어져요. 왼손은 휘는 방향과 몸쪽·당겨치는 쪽이 거울처럼 반대예요.',
+            '게임을 시작할 때 내 선수를 골라요: 투구·타격 손 (우투·좌투, 우타·좌타), 투구 폼, 구종 13가지 (포심 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 이퓨스볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브): 포심은 기본이고 나머지 중 2가지를 골라요. 포심은 빠르고 곧게, 커브는 느리게 떠올랐다 떨어지고, 슬라이더는 늦게 옆으로 크게, 체인지업은 직구처럼 오다 느리게 가라앉고, 커터는 빠르다가 끝에서 살짝 꺾이고, 스위퍼는 옆으로 훨씬 크게 쓸고 나가고, 이퓨스볼은 아주 느리게 무지개처럼 떨어지고, 포크볼은 직구처럼 오다 끝에서 뚝 떨어져요. 투심은 빠르게 팔 쪽으로 가라앉고, 너클볼은 날아오는 동안 이리저리 흔들리고 (던진 사람도 어디로 갈지 잘 몰라요), 스플리터는 포크볼보다 빠르고 덜 떨어지고, 슬러브는 대각선으로 크게, 너클 커브는 커브보다 빠르고 날카롭게 떨어져요. 왼손은 휘는 방향과 몸쪽·당겨치는 쪽이 거울처럼 반대예요.',
             'At the start of each game, pick your player: throwing and batting hand, arm slot, and pitches (Four-seam · Curve · Slider · Changeup · Cutter · Sweeper · Eephus · Forkball · Two-seam · Knuckleball · Splitter · Slurve · Knuckle curve): everyone has the four-seam, plus 2 more of your choice. Four-seamers are quick and straight, curves float then drop, sliders break wide and late, changeups look like fastballs but arrive slow and sink, cutters are fast with a small late break, sweepers sweep far sideways, eephus pitches float in like a slow rainbow, forkballs look like fastballs then drop sharply. Two-seamers run and sink, knuckleballs flutter unpredictably (even for the pitcher), splitters are faster forkballs with less drop, slurves break big and diagonal, knuckle curves drop harder and faster than curves. Lefties mirror the break, the inside corner and the pull side.'
           ),
           L(
@@ -193,7 +193,7 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Arm slot changes every pitch: overhand releases high, fastest with big vertical break; three-quarter is balanced; sidearm releases wide, a bit slower with big horizontal run; underhand releases low, slowest but seems to rise.'
           ),
           L(
-            '타자: 배트를 위아래·좌우로 (존 밖까지) 옮겨 두고, 공이 존에 닿는 순간 보내고 싶은 쪽으로 쳐요. 왼쪽 클릭 (Z)은 왼쪽 (3루 쪽), 오른쪽 클릭 (X)은 오른쪽 (1루 쪽)으로: 우타는 왼쪽이 당겨치기, 좌타는 오른쪽이 당겨치기예요. 휴대폰은 판을 끌어 배트를 맞추고 아래 [◀ 당겨치기|밀어치기 ▶] 단추로 쳐요. 공이 올 때 판을 톡 누르면 치는 때로 방향이 정해져요 (일찍이면 당겨치기, 늦으면 밀어치기). 번트는 B (휴대폰은 판을 꾹 누르거나 [누르는 동안 번트])를 누르고 있는 동안 자세를 잡고, 공이 오면 저절로 대요. 그동안 배트를 옮길 수 있고, 떼면 거둬들여요. 안 휘두르면 지켜봐요.',
+            '타자: 배트를 위아래·좌우로 (존 밖까지) 옮겨 두고, 공이 존에 닿는 순간 보내고 싶은 쪽으로 쳐요. 왼쪽 클릭 (Z)은 왼쪽 (3루 쪽), 오른쪽 클릭 (X)은 오른쪽 (1루 쪽)으로: 우타는 왼쪽이 당겨치기, 좌타는 오른쪽이 당겨치기예요. 휴대폰은 경기장을 끌어 배트를 맞추고 아래 [◀ 당겨치기|밀어치기 ▶] 단추로 쳐요. 공이 올 때 경기장을 톡 누르면 치는 때로 방향이 정해져요 (일찍이면 당겨치기, 늦으면 밀어치기). 번트는 B (휴대폰은 경기장을 꾹 누르거나 [누르는 동안 번트])를 누르고 있는 동안 자세를 잡고, 공이 오면 저절로 대요. 그동안 배트를 옮길 수 있고, 떼면 거둬들여요. 안 휘두르면 지켜봐요.',
             'Batter: move the bat up/down/left/right (even outside the zone) and hit toward a side as the ball reaches the zone. Left click (Z) hits to the left (third-base side), right click (X) to the right: for righties left is pulling, for lefties right is pulling. On phones, drag the field to place the bat and use the [◀ Pull|Opposite field ▶] buttons. Tapping the field as the ball arrives picks the side by timing (early pulls, late goes the other way). Hold B (on phones, press and hold the field or Hold to bunt) to square around; the bat meets the ball on its own as it arrives. You can still move the bat while holding, and letting go pulls it back. Do nothing to take it.'
           ),
           L(
@@ -386,7 +386,7 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'If the two Generals face each other with nothing between (bikjang), it is a draw.'
           ),
           L(
-            '같은 판 세 번 · 200수 · 둘 다 잇달아 쉼이면 남은 기물 점수로 가려요 (차 13 · 포 7 · 마 5 · 상 3 · 사 3 · 졸 2, 한은 덤 1.5).',
+            '같은 국면 세 번 · 200수 · 둘 다 잇달아 쉼이면 남은 기물 점수로 가려요 (차 13 · 포 7 · 마 5 · 상 3 · 사 3 · 졸 2, 한은 덤 1.5).',
             'Threefold repetition, 200 moves or both passing in a row is decided by remaining material (Chariot 13 · Cannon 7 · Horse 5 · Elephant 3 · Guard 3 · Soldier 2; Han gets +1.5).'
           ),
         ],

@@ -254,7 +254,7 @@ export default function MatchView({
             disabled={!newGame.enabled}
             onClick={async () =>
               (!newGame.ask ||
-                (await ask(newGame.ask, L('새 판', 'New game')))) &&
+                (await ask(newGame.ask, L('새 게임', 'New game')))) &&
               newGame.onNew()
             }
           >

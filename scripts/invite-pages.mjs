@@ -41,7 +41,7 @@ function meta({ title, desc, image, url }) {
 
 /** 초대 페이지: 미리 보기 태그 + # 뒤 (방 번호·초대 코드)를 그대로 들고 본 화면으로 */
 function invitePage(id, name) {
-  const title = `${name} 한 판 어때요? · ICE BOARD`;
+  const title = `${name} 한 게임 어때요? · ICE BOARD`;
   return `<!doctype html>
 <html lang="ko">
   <head>
