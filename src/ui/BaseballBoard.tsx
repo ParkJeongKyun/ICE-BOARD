@@ -65,6 +65,7 @@ import {
   seenBySide,
   startOf,
   swingMove,
+  swingTiming,
   throwHandOf,
   timeOf,
   toMove,
@@ -566,9 +567,15 @@ export default function BaseballBoard({
     pitcherHand: 0,
     pitcherSlot: 0,
     derby: false,
+    mapLeft: false,
   });
   // 기다리는 투수 그림의 손·폼: 지금 던지는 쪽 (나면 내 선수, 상대면 상대가 알린 것·상대가 던진 공), 공수가 바뀌어도 쪽마다 따로
   const myMound = pitcher(game) === me;
+  /**
+   * 지금 타자가 좌타면 (포수 쪽에서 보면 화면 오른쪽에 섬) 방금 공 칸·타구 지도를 왼쪽 아래로 (타자를 가리지 않게),
+   * 우타는 오른쪽 아래 (상대 손을 아직 모르면 우타로)
+   */
+  const boxLeft = (batter(game) === me ? prefs.bats : (oppBats ?? 0)) === 1;
   view.current = {
     pickZone: pitching ? zone : -1,
     aim,
@@ -583,6 +590,7 @@ export default function BaseballBoard({
     pitcherHand: myMound ? prefs.throws : oppThrows,
     pitcherSlot: myMound ? prefs.slot : oppSlot,
     derby: !!derby,
+    mapLeft: boxLeft,
   };
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
@@ -1097,7 +1105,13 @@ export default function BaseballBoard({
       // 타구 길 작은 구장은 타자 위에
       // 홈런더비는 지도를 늘 (이 라운드에 떨어진 자리와 함께)
       if (a || view.current.derby)
-        drawPlayMap(g, a, now, view.current.derby ? marks.current : null);
+        drawPlayMap(
+          g,
+          a,
+          now,
+          view.current.derby ? marks.current : null,
+          view.current.mapLeft
+        );
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
@@ -1411,6 +1425,9 @@ export default function BaseballBoard({
   const slide = (dx: number, dy: number) =>
     placeBat(pos.current[0] + dx, pos.current[1] + dy);
   const side = (s: Side) => (s === 1 ? L('원정', 'Away') : L('홈', 'Home'));
+  /** 손가락: 판 아래 투구 단추 (상대가 칠 차례) */
+  const pitchPad =
+    touch && !setup && game.result === null && batter(game) !== me;
   const hint =
     !setup && peerChoosing
       ? L('상대가 선수를 고르는 중…', 'Opponent is choosing a player…')
@@ -1617,7 +1634,11 @@ export default function BaseballBoard({
             onContextMenu={(e) => e.preventDefault()}
           />
           {pitching && !touch && (
-            <Types role="radiogroup" aria-label={L('구종', 'Pitch')}>
+            <Types
+              role="radiogroup"
+              aria-label={L('구종', 'Pitch')}
+              data-flip={boxLeft}
+            >
               {prefs.pitches.map((k, i) => (
                 <button
                   key={k}
@@ -1647,6 +1668,7 @@ export default function BaseballBoard({
             <Types
               role="group"
               aria-label={L('타격', 'Batting')}
+              data-flip={boxLeft}
               data-kind="intent"
             >
               {!derby && (
@@ -1680,8 +1702,21 @@ export default function BaseballBoard({
               </BatterTag>
             )}
             {banner}
+            {/* 방금 공: 온 자리·휘두른 배트 자리·타이밍 (결과가 나올 때 바뀜) */}
+            {shown.last && shown.last.pitch !== CLOCK && (
+              <LastPitch
+                left={boxLeft}
+                pitch={shown.last.pitch}
+                swing={shown.last.swing}
+                missed={shown.last.swing !== TAKE && !shown.last.ball}
+              />
+            )}
             {speedTag && (
-              <SpeedTag key={`speed-${speedTag.at}`} aria-live="polite">
+              <SpeedTag
+                key={`speed-${speedTag.at}`}
+                aria-live="polite"
+                data-flip={boxLeft}
+              >
                 <b>{speedOf(speedTag.kmh)}</b>
                 <small>{speedLabel()}</small>
                 <span>{pitchName(speedTag.pitch)}</span>
@@ -1701,7 +1736,7 @@ export default function BaseballBoard({
       </BoardWrap>
       {/* 손가락: 배트 높이·스윙 단추 (끌기보다 빠름, 누르는 순간 바로) */}
       {/* 손가락: 구종·던지기 단추는 판 아래 (엄지가 닿는 곳), 쉬는 동안은 흐리게 (자리는 그대로) */}
-      {touch && !setup && game.result === null && batter(game) !== me && (
+      {pitchPad && (
         <PitchPad className="pads">
           <div
             className="types"
@@ -1736,6 +1771,10 @@ export default function BaseballBoard({
               : L('던지기', 'Pitch')}
           </button>
         </PitchPad>
+      )}
+      {/* 공수 교대·선수 고르기·판이 끝난 뒤처럼 단추가 없을 때도 같은 높이의 빈 칸 (경기장이 위아래로 움직이지 않게) */}
+      {touch && !pitchPad && !(touch && readyBat) && (
+        <div className="pads" aria-hidden />
       )}
       {touch && readyBat && (
         <BatPad className="pads">
@@ -2319,6 +2358,134 @@ const Meter = styled.div`
 `;
 
 /** 존: 얇은 얼음 테두리 + 3×3 칸 (3D 투영), 투수면 고른 코스, 타자면 노리는 높이 띠 */
+/** 방금 공 칸의 칸 높이 (칸 너비 10 기준): 큰 화면의 칸과 같은 세로 비율 (스트라이크존 높이 ÷ 너비) */
+const CELL_H = (10 * (cellY(0) - cellY(1))) / (cellX(1) - cellX(0));
+/**
+ * 방금 공 (오른쪽 아래 타구 지도 위 작은 칸, 중계 화면의 스트라이크존처럼): 9×9 칸에 공이 온 칸 (점),
+ * 휘두른 배트 칸 (노란 테두리), 아래에 타이밍 (정타 때보다 빠르거나 늦은 ms, 판정과 같은 기준)
+ */
+function LastPitch({
+  left,
+  pitch,
+  swing,
+  missed,
+}: {
+  /** 왼쪽 아래에 (좌타자일 때) */
+  left: boolean;
+  pitch: number;
+  swing: number;
+  /** 휘둘렀는데 못 맞힘 (헛스윙): 타이밍·자리 중 무엇이 빗나갔는지 함께 */
+  missed: boolean;
+}) {
+  const zone = zoneOf(pitch);
+  const t = swingTiming(pitch, swing);
+  const bat = swing === TAKE ? -1 : aimOf(swing);
+  const timing = !t
+    ? L('지켜봄', 'Taken')
+    : kindOf(swing) === BUNT
+      ? L('번트', 'Bunt')
+      : t.grade === 0
+        ? L('정타 타이밍', 'On time')
+        : t.late > 0
+          ? L(`${Math.round(t.late)}ms 늦음`, `${Math.round(t.late)}ms late`)
+          : L(
+              `${Math.round(-t.late)}ms 빠름`,
+              `${Math.round(-t.late)}ms early`
+            );
+  // 헛스윙: 타이밍이 범위 밖이면 타이밍, 아니면 배트 자리 (위아래·좌우 세 칸 넘게)가 빗나간 것
+  const why = !missed
+    ? null
+    : t && t.grade === 3
+      ? L('헛스윙 · 타이밍이 빗나감', 'Miss · timing')
+      : L('헛스윙 · 자리가 빗나감', 'Miss · bat position');
+  const label = why ? `${timing} · ${why}` : timing;
+  // 큰 화면의 칸과 같은 비율 (실제 스트라이크존처럼 세로로 긴 칸): 칸 너비 10, 높이 CELL_H
+  const cell = (z: number) => [(z % GRID) * 10, Math.floor(z / GRID) * CELL_H];
+  const [bx, by] = cell(zone);
+  const lines = Array.from({ length: GRID + 1 }, (_, k) => k);
+  return (
+    <LastBox
+      $left={left}
+      aria-label={L(`방금 공: ${label}`, `Last pitch: ${label}`)}
+    >
+      <svg viewBox={`-1 -1 92 ${GRID * CELL_H + 2}`} aria-hidden>
+        {/* 9×9 칸 전체 (바깥 볼 두 겹은 옅게), 가운데 5×5 스트라이크존은 진하게: 큰 화면과 같은 모양 */}
+        <rect
+          x="0"
+          y="0"
+          width="90"
+          height={GRID * CELL_H}
+          fill="rgba(200,240,255,0.08)"
+        />
+        {lines.map((k) => (
+          <g key={k} stroke="rgba(235,248,255,0.22)" strokeWidth="0.6">
+            <line x1={k * 10} y1="0" x2={k * 10} y2={GRID * CELL_H} />
+            <line x1="0" y1={k * CELL_H} x2="90" y2={k * CELL_H} />
+          </g>
+        ))}
+        <rect
+          x="20"
+          y={2 * CELL_H}
+          width="50"
+          height={5 * CELL_H}
+          fill="rgba(200,240,255,0.1)"
+          stroke="rgba(235,248,255,0.85)"
+          strokeWidth="1.3"
+        />
+        {/* 배트 범위: 큰 화면의 배트와 같게 (가장 옅음 빗맞는 끝 두 칸 · 옅음 한 칸 · 진함 배트가 지나는 줄), 휘두른 칸은 테두리 */}
+        {bat >= 0 &&
+          (
+            [
+              [2, 2, 0.1],
+              [1, 1, 0.16],
+              [0, 1, 0.38],
+            ] as const
+          ).map(([dr, dc, a]) => {
+            const c = bat % GRID;
+            const r = Math.floor(bat / GRID);
+            const c0 = Math.max(0, c - dc);
+            const r0 = Math.max(0, r - dr);
+            const c1 = Math.min(GRID, c + dc + 1);
+            const r1 = Math.min(GRID, r + dr + 1);
+            return (
+              <rect
+                key={`${dr}${dc}`}
+                x={c0 * 10}
+                y={r0 * CELL_H}
+                width={(c1 - c0) * 10}
+                height={(r1 - r0) * CELL_H}
+                fill={`rgba(255,226,122,${a})`}
+              />
+            );
+          })}
+        {bat >= 0 && (
+          <rect
+            x={cell(bat)[0] + 0.9}
+            y={cell(bat)[1] + 0.9}
+            width="8.2"
+            height={CELL_H - 1.8}
+            fill="none"
+            stroke="#ffe27a"
+            strokeWidth="1.8"
+          />
+        )}
+        <circle
+          cx={bx + 5}
+          cy={by + CELL_H / 2}
+          r="4"
+          fill="#ffffff"
+          stroke="#0b1f3a"
+          strokeWidth="1.3"
+        />
+      </svg>
+      <figcaption data-on={!missed && t?.grade === 0}>
+        {timing}
+        {why && <small>{why}</small>}
+      </figcaption>
+    </LastBox>
+  );
+}
+
 function drawZone(g: CanvasRenderingContext2D, pick: number, aim: number) {
   /** 칸 경계 (9×9): x는 칸 0 왼쪽 ~ 칸 8 오른쪽 끝, y는 줄 0 위 ~ 줄 8 아래 끝 */
   const cw = cellX(1) - cellX(0);
@@ -2546,7 +2713,8 @@ function drawPlayMap(
   g: CanvasRenderingContext2D,
   a: Anim | null,
   now: number,
-  marks: Mark[] | null
+  marks: Mark[] | null,
+  left = false
 ) {
   // 지금 날아가는 공 (공이 맞은 뒤부터 멈추고 잠깐 뒤까지), 없으면 -1
   const path = a?.path;
@@ -2557,16 +2725,18 @@ function drawPlayMap(
     if (i >= path.length + 60) i = -1;
   }
   if (i < 0 && !marks) return;
-  drawHitMap(g, i >= 0 ? path! : null, i, marks, now);
+  drawHitMap(g, i >= 0 ? path! : null, i, marks, now, left);
 }
 function drawHitMap(
   g: CanvasRenderingContext2D,
   path: [number, number, number][] | null,
   i: number,
   marks: Mark[] | null = null,
-  now = 0
+  now = 0,
+  /** 왼쪽 아래에 (좌타자일 때: 타자가 오른쪽에 서서) */
+  left = false
 ) {
-  const x0 = W - MAP.w - 3;
+  const x0 = left ? 3 : W - MAP.w - 3;
   const y0 = H - MAP.h - 3;
   const cx = x0 + MAP.w / 2;
   const cy = y0 + MAP.h - 4;
@@ -2967,6 +3137,11 @@ const Wrap = styled.div`
     min-height: 0;
     align-items: center;
   }
+  /* 터치 단추 칸은 늘 같은 높이 (투구·타격 단추가 바뀌거나 공수 교대로 잠깐 비어도 경기장이 위아래로 움직이지 않게) */
+  > .pads {
+    flex: none;
+    height: var(--pad-h, 132px);
+  }
   /* 터치 단추·터치패드 높이 */
   --pad-h: 132px;
   /* 휴대폰 가로: 높이가 모자라 경기장 오른쪽에 터치 단추를 세로로 (경기장이 작아지지 않게) */
@@ -2986,6 +3161,7 @@ const Wrap = styled.div`
       grid-column: 2;
       grid-row: 3;
       width: 10.5rem;
+      height: auto;
       flex-direction: column;
     }
     .hint {
@@ -3028,6 +3204,12 @@ const Types = styled.div`
   display: flex;
   flex-direction: column;
   gap: 4px;
+  /* 좌타자 (화면 오른쪽에 섬)면 단추도 오른쪽 위로: 단추는 타자 쪽, 정보 (구속·방금 공·타구 지도)는 반대쪽 */
+  &[data-flip='true'] {
+    left: auto;
+    right: 0.5em;
+    align-items: flex-end;
+  }
   button {
     display: flex;
     align-items: center;
@@ -3140,8 +3322,8 @@ const PitchPad = styled.div`
     gap: 8px;
     button {
       flex: 1;
-      /* 세 개가 터치 단추 높이 안에 (휴대폰에서 투구 칸이 타격 칸보다 높아지지 않게) */
-      min-height: max(32px, calc((var(--pad-h, 132px) - 16px) / 3));
+      /* 세 개가 터치 단추 높이 안에 나눠 들어감 (투구 칸이 타격 칸보다 높아지지 않게) */
+      min-height: 0;
       font-size: 0.92em;
     }
     button[data-on='true'] {
@@ -3325,9 +3507,52 @@ const BatterTag = styled.div`
 `;
 
 /** 구속 표시 (중계 화면처럼 판 오른쪽 위, 잠깐 떴다 사라짐) */
+/** 방금 공 칸: 타구 지도 (캔버스 아래 구석 MAP)와 같은 너비로 바로 위에, 타자 반대쪽 (우타 오른쪽 · 좌타 왼쪽) */
+const LastBox = styled.figure<{ $left: boolean }>`
+  position: absolute;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  ${(p) => (p.$left ? 'left' : 'right')}: ${(3 / W) * 100}%;
+  bottom: ${((MAP.h + 3 + 3) / H) * 100}%;
+  width: ${(MAP.w / W) * 100}%;
+  background: rgba(8, 19, 41, 0.82);
+  ${pixelBox(C.line)}
+  pointer-events: none;
+  /* 칸 그림과 타이밍 글을 옆으로 (위 구속 표시와 겹치지 않게 낮게) */
+  svg {
+    display: block;
+    flex: none;
+    width: 44%;
+    height: auto;
+  }
+  figcaption {
+    flex: 1;
+    padding: 0 0.2em;
+    font-size: 0.7em;
+    line-height: 1.25;
+    text-align: center;
+    word-break: keep-all;
+    color: ${C.sub};
+  }
+  figcaption[data-on='true'] {
+    color: #ffe27a;
+  }
+  figcaption small {
+    display: block;
+    font-size: 0.85em;
+    color: #ff9aa4;
+  }
+`;
+
 const SpeedTag = styled.div`
   position: absolute;
   right: 0.5em;
+  /* 좌타자면 왼쪽 위로 (타자를 가리지 않게) */
+  &[data-flip='true'] {
+    right: auto;
+    left: 0.5em;
+  }
   /* 위쪽 구종·타격 단추 아래 */
   top: 3.4em;
   display: grid;
@@ -3388,6 +3613,10 @@ const Clock = styled.div`
   width: 100%;
   padding: 0 0.3em;
   font-size: 0.8em;
+  /* 줄 높이를 고정 (피치 클락의 ⏱가 다른 글꼴이라 보일 때만 줄이 높아져 경기장이 2px 움직이지 않게) */
+  height: 1.5em;
+  line-height: 1.5em;
+  overflow: hidden;
   color: ${C.sub};
   .left {
     font-variant-numeric: tabular-nums;

@@ -433,6 +433,19 @@ const windowOf = (kind: number, pitch: number) => {
   const k = Math.max(1, WINDOW_KMH / pitchKmh(pitch));
   return WINDOW[kind].map((v) => v * k);
 };
+/**
+ * 스윙 타이밍 (보여 주기용, 판정과 같은 기준): 정타 때보다 몇 ms 늦었는지 (− 빠름)와 등급
+ * (0 정타 · 1 잘 맞음 · 2 빗맞음 · 3 못 맞힘), 안 휘둘렀으면 null
+ */
+export function swingTiming(pitch: number, swing: number) {
+  if (swing === TAKE) return null;
+  const kind = kindOf(swing);
+  const late = offsetMs(timeOf(swing)) - IDEAL[kind];
+  const w = windowOf(kind, pitch);
+  const e = Math.abs(late);
+  return { late, grade: e <= w[0] ? 0 : e <= w[1] ? 1 : e <= w[2] ? 2 : 3 };
+}
+
 /** 배트 높이 (공보다 아래 +, 위 −) → 발사각 (도): 공 밑을 치면 뜨고, 위를 치면 땅볼 */
 const LAUNCH: Record<number, number> = {
   [-2]: -28,

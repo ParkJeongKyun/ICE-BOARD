@@ -956,3 +956,24 @@ describe('포수가 공을 놓침 (폭투·포일·낫아웃)', () => {
     }
   });
 });
+
+describe('방금 공 타이밍 (화면 표시)', () => {
+  it('안 휘두르면 없음, 정타 때면 0등급, 늦으면 +·빠르면 −, 판정과 같은 기준', async () => {
+    const { swingTiming } = await import('../src/games/baseball');
+    const p = pitchMove(0, 40);
+    expect(swingTiming(p, TAKE)).toBeNull();
+    // 당겨치기 정타 때는 20ms 일찍 (타이밍 칸 7)
+    expect(swingTiming(p, swingMove(40, 7, PULL))).toEqual({
+      late: 0,
+      grade: 0,
+    });
+    expect(swingTiming(p, swingMove(40, 12, PULL))!.late).toBe(50);
+    expect(swingTiming(p, swingMove(40, 0, PULL))!.late).toBe(-70);
+    // 등급이 판정과 같음: 못 맞히는 타이밍이면 배트 자리가 맞아도 헛스윙
+    for (let t = 0; t < 19; t++) {
+      const s = swingMove(40, t, PULL);
+      const miss = swingTiming(p, s)!.grade === 3;
+      if (miss) expect(batted(p, s, 1)).toBeNull();
+    }
+  });
+});
