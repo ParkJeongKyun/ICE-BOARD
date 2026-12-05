@@ -1964,7 +1964,8 @@ function PlayerSetup({
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('scroll', edges);
     };
-  }, [batOnly]);
+    // 카드가 내 구종 ↔ 고를 구종으로 옮겨 가면 넘길 끝도 다시 셈
+  }, [batOnly, p.pitches]);
   return (
     <Setup>
       <div
@@ -2102,37 +2103,69 @@ function PlayerSetup({
                   </small>
                 )}
               </h3>
-              {/* 포심은 늘 가짐: 줄 왼쪽에 고정 (칠해진 카드, 누를 수 없음), 나머지 구종 카드는 좌우로 넘기며 2가지 */}
+              {/* 내 구종 (고정): 포심 (기본, 뺄 수 없음) + 고른 2가지 (누르면 빠짐), 빈 자리는 점선
+                  고를 구종: 아직 안 고른 것만 좌우로 넘기며 (누르면 내 구종으로, 2가지면 먼저 고른 것과 바꿈) */}
               <div className="pitch-row">
                 <div
-                  className="card-pitch base"
-                  role="note"
-                  aria-label={L(
-                    `${PITCH_NAMES[BASE_PITCH]} (기본, 늘 포함)`,
-                    `${TYPE_EN[BASE_PITCH]} (standard, always included)`
-                  )}
+                  className="mine"
+                  role="group"
+                  aria-label={L('내 구종', 'My pitches')}
                 >
-                  <em>{L('기본', 'Standard')}</em>
-                  <b>{L(PITCH_NAMES[BASE_PITCH], TYPE_EN[BASE_PITCH])}</b>
-                  <small>{L(...PITCH_NOTE[BASE_PITCH])}</small>
-                  <i>
-                    {speedOf(kmhOf(BASE_PITCH, 2, p.slot))} {speedLabel()}
-                  </i>
+                  <div
+                    className="card-pitch base"
+                    role="note"
+                    aria-label={L(
+                      `${PITCH_NAMES[BASE_PITCH]} (기본, 늘 포함)`,
+                      `${TYPE_EN[BASE_PITCH]} (standard, always included)`
+                    )}
+                  >
+                    <em>{L('기본', 'Standard')}</em>
+                    <b>{L(PITCH_NAMES[BASE_PITCH], TYPE_EN[BASE_PITCH])}</b>
+                    <i>
+                      {speedOf(kmhOf(BASE_PITCH, 2, p.slot))} {speedLabel()}
+                    </i>
+                  </div>
+                  {[0, 1].map((k) => {
+                    const t = byFamily(others)[k];
+                    return t === undefined ? (
+                      <div key={`empty${k}`} className="card-pitch empty">
+                        {L('고르기', 'Pick')}
+                      </div>
+                    ) : (
+                      <button
+                        key={t}
+                        className="card-pitch picked"
+                        data-on
+                        aria-label={L(
+                          `${PITCH_NAMES[t]} 빼기`,
+                          `Remove ${TYPE_EN[t]}`
+                        )}
+                        onClick={() => toggle(t)}
+                      >
+                        <b>{L(PITCH_NAMES[t], TYPE_EN[t])}</b>
+                        <i>
+                          {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
+                        </i>
+                      </button>
+                    );
+                  })}
                 </div>
                 <div
                   ref={strip}
                   className="pitches"
                   role="group"
-                  aria-label={L('구종 2가지 고르기', 'Pick 2 pitches')}
+                  aria-label={L('고를 구종', 'Pitches to pick')}
                 >
-                  {FAMILY_ORDER.filter((t) => t !== BASE_PITCH).map((t) => (
+                  {FAMILY_ORDER.filter(
+                    (t) => t !== BASE_PITCH && !p.pitches.includes(t)
+                  ).map((t) => (
                     <button
                       key={t}
                       className="card-pitch"
-                      role="checkbox"
-                      aria-checked={p.pitches.includes(t)}
-                      aria-label={L(PITCH_NAMES[t], TYPE_EN[t])}
-                      data-on={p.pitches.includes(t)}
+                      aria-label={L(
+                        `${PITCH_NAMES[t]} 고르기`,
+                        `Pick ${TYPE_EN[t]}`
+                      )}
                       onClick={() => toggle(t)}
                     >
                       <b>{L(PITCH_NAMES[t], TYPE_EN[t])}</b>
@@ -3077,12 +3110,21 @@ const Setup = styled.div`
     color: ${C.text};
   }
 
-  /* 구종: 왼쪽에 고정된 포심 카드 + 좌우로 넘기는 같은 너비 카드 줄 (이름 · 한 줄 설명 · 구속) */
+  /* 구종: 내 구종 (고정, 포심 + 고른 2가지) + 고를 구종 줄 (좌우로 넘김), 휴대폰 세로는 위아래 · 넓으면 나란히 */
   .pitch-row {
     display: flex;
-    align-items: stretch;
+    flex-direction: column;
     /* 카드의 바깥 테두리가 잘리지 않게 둘레 여유 (자리는 그대로) */
     margin: 0 -4px;
+  }
+  .mine {
+    display: flex;
+    gap: 6px;
+    padding: 4px 4px 4px;
+    .card-pitch {
+      flex: 1 1 0;
+      min-width: 0;
+    }
   }
   .card-pitch {
     flex: 0 0 7.4em;
@@ -3110,23 +3152,51 @@ const Setup = styled.div`
       color: ${C.sub};
     }
   }
-  .card-pitch[data-on='true'] {
-    i {
-      color: #ffe27a;
-    }
-    small {
-      color: ${C.sub};
+  .card-pitch[data-on='true'] i {
+    color: #ffe27a;
+  }
+  /* 고른 구종: 누르면 빠짐 (오른쪽 위 작은 ×) */
+  .card-pitch.picked {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 9px;
+      height: 9px;
+      opacity: 0.75;
+      background:
+        linear-gradient(
+          45deg,
+          transparent 40%,
+          currentColor 40% 60%,
+          transparent 60%
+        ),
+        linear-gradient(
+          -45deg,
+          transparent 40%,
+          currentColor 40% 60%,
+          transparent 60%
+        );
     }
   }
-  /* 포심: 늘 가짐 (단추가 아님), 칠해진 카드 + '기본' 꼬리표, 넘기는 줄과 떨어져 고정 */
+  /* 빈 자리: 점선 (아래 줄에서 고르면 채워짐) */
+  .card-pitch.empty {
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8em;
+    color: ${C.faint};
+    outline: 2px dashed ${C.line};
+    outline-offset: 0;
+  }
+  /* 포심: 늘 가짐 (단추가 아님), 칠해진 카드 + '기본' 꼬리표 */
   .card-pitch.base {
-    margin: 4px 8px 8px 4px;
     color: ${C.ice};
     background: #16305a;
     ${pixelBox(C.accent)}
     em {
       align-self: flex-start;
-      margin-bottom: 0.15em;
       padding: 0 0.35em;
       font-style: normal;
       font-size: 0.62em;
@@ -3134,11 +3204,21 @@ const Setup = styled.div`
       color: ${C.ink};
       background: ${C.accent};
     }
-    small {
-      color: ${C.sub};
-    }
     i {
       color: #ffe27a;
+    }
+  }
+  /* 넓은 화면: 내 구종 | 고를 구종 나란히 */
+  @media (min-width: 900px) {
+    .pitch-row {
+      flex-direction: row;
+    }
+    .mine {
+      flex: none;
+      padding: 4px 6px 8px 4px;
+      .card-pitch {
+        flex: 0 0 6.6em;
+      }
     }
   }
   .pitches {
@@ -3212,6 +3292,16 @@ const Setup = styled.div`
     }
     .pitch-sec {
       grid-column: 1 / -1;
+    }
+    .pitch-row {
+      flex-direction: row;
+    }
+    .mine {
+      flex: none;
+      padding: 4px 6px 8px 4px;
+      .card-pitch {
+        flex: 0 0 5.4em;
+      }
     }
     .top {
       grid-template-columns: minmax(0, 1fr) 7.5em;
