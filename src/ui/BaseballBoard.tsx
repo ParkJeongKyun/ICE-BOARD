@@ -2092,39 +2092,57 @@ function PlayerSetup({
               <h3>
                 {L('구종', 'Pitches')}{' '}
                 <b data-full={ready}>{others.length}/2</b>
-                <small>
-                  {L(
-                    '포심은 기본, 나머지 2가지를 골라요 · 옆으로 넘겨 보기',
-                    'Four-seam is standard, pick 2 more · scroll sideways'
-                  )}
-                </small>
+                {/* 모자랄 때만 몇 가지 더인지 */}
+                {!ready && (
+                  <small>
+                    {L(
+                      `${2 - others.length}가지 더`,
+                      `${2 - others.length} more`
+                    )}
+                  </small>
+                )}
               </h3>
-              {/* 구종 카드 한 줄 (비슷한 구종끼리 이어서), 좌우로 넘김: 같은 너비라 글자가 잘리거나 겹치지 않음 */}
-              <div
-                ref={strip}
-                className="pitches"
-                role="group"
-                aria-label={L('구종 (포심 + 2가지)', 'Pitches (four-seam + 2)')}
-              >
-                {FAMILY_ORDER.map((t) => (
-                  <button
-                    key={t}
-                    role="checkbox"
-                    aria-checked={p.pitches.includes(t)}
-                    aria-disabled={t === BASE_PITCH || undefined}
-                    aria-label={L(PITCH_NAMES[t], TYPE_EN[t])}
-                    data-on={p.pitches.includes(t)}
-                    data-fixed={t === BASE_PITCH || undefined}
-                    onClick={() => toggle(t)}
-                  >
-                    <b>{L(PITCH_NAMES[t], TYPE_EN[t])}</b>
-                    {t === BASE_PITCH && <em>{L('기본', 'Standard')}</em>}
-                    <small>{L(...PITCH_NOTE[t])}</small>
-                    <i>
-                      {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
-                    </i>
-                  </button>
-                ))}
+              {/* 포심은 늘 가짐: 줄 왼쪽에 고정 (칠해진 카드, 누를 수 없음), 나머지 구종 카드는 좌우로 넘기며 2가지 */}
+              <div className="pitch-row">
+                <div
+                  className="card-pitch base"
+                  role="note"
+                  aria-label={L(
+                    `${PITCH_NAMES[BASE_PITCH]} (기본, 늘 포함)`,
+                    `${TYPE_EN[BASE_PITCH]} (standard, always included)`
+                  )}
+                >
+                  <em>{L('기본', 'Standard')}</em>
+                  <b>{L(PITCH_NAMES[BASE_PITCH], TYPE_EN[BASE_PITCH])}</b>
+                  <small>{L(...PITCH_NOTE[BASE_PITCH])}</small>
+                  <i>
+                    {speedOf(kmhOf(BASE_PITCH, 2, p.slot))} {speedLabel()}
+                  </i>
+                </div>
+                <div
+                  ref={strip}
+                  className="pitches"
+                  role="group"
+                  aria-label={L('구종 2가지 고르기', 'Pick 2 pitches')}
+                >
+                  {FAMILY_ORDER.filter((t) => t !== BASE_PITCH).map((t) => (
+                    <button
+                      key={t}
+                      className="card-pitch"
+                      role="checkbox"
+                      aria-checked={p.pitches.includes(t)}
+                      aria-label={L(PITCH_NAMES[t], TYPE_EN[t])}
+                      data-on={p.pitches.includes(t)}
+                      onClick={() => toggle(t)}
+                    >
+                      <b>{L(PITCH_NAMES[t], TYPE_EN[t])}</b>
+                      <small>{L(...PITCH_NOTE[t])}</small>
+                      <i>
+                        {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
+                      </i>
+                    </button>
+                  ))}
+                </div>
               </div>
             </section>
           )}
@@ -3059,8 +3077,73 @@ const Setup = styled.div`
     color: ${C.text};
   }
 
-  /* 구종: 같은 너비 카드 한 줄 (이름 · 한 줄 설명 · 구속), 좌우로 넘김 */
+  /* 구종: 왼쪽에 고정된 포심 카드 + 좌우로 넘기는 같은 너비 카드 줄 (이름 · 한 줄 설명 · 구속) */
+  .pitch-row {
+    display: flex;
+    align-items: stretch;
+    /* 카드의 바깥 테두리가 잘리지 않게 둘레 여유 (자리는 그대로) */
+    margin: 0 -4px;
+  }
+  .card-pitch {
+    flex: 0 0 7.4em;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15em;
+    padding: 0.45em 0.55em;
+    text-align: left;
+    b {
+      font-size: 0.88em;
+      font-weight: normal;
+      white-space: nowrap;
+    }
+    small {
+      font-size: 0.64em;
+      line-height: 1.3;
+      color: ${C.faint};
+    }
+    i {
+      margin-top: auto;
+      font-style: normal;
+      font-size: 0.68em;
+      white-space: nowrap;
+      color: ${C.sub};
+    }
+  }
+  .card-pitch[data-on='true'] {
+    i {
+      color: #ffe27a;
+    }
+    small {
+      color: ${C.sub};
+    }
+  }
+  /* 포심: 늘 가짐 (단추가 아님), 칠해진 카드 + '기본' 꼬리표, 넘기는 줄과 떨어져 고정 */
+  .card-pitch.base {
+    margin: 4px 8px 8px 4px;
+    color: ${C.ice};
+    background: #16305a;
+    ${pixelBox(C.accent)}
+    em {
+      align-self: flex-start;
+      margin-bottom: 0.15em;
+      padding: 0 0.35em;
+      font-style: normal;
+      font-size: 0.62em;
+      line-height: 1.5;
+      color: ${C.ink};
+      background: ${C.accent};
+    }
+    small {
+      color: ${C.sub};
+    }
+    i {
+      color: #ffe27a;
+    }
+  }
   .pitches {
+    flex: 1;
+    min-width: 0;
     display: flex;
     gap: 6px;
     overflow-x: auto;
@@ -3069,7 +3152,6 @@ const Setup = styled.div`
     /* 첫 카드가 둘레 여유 (4px)만큼 들어간 자리에 맞물리게 (처음에 저절로 4px 밀리지 않게) */
     scroll-padding-inline: 4px;
     /* 카드의 바깥 테두리가 잘리지 않게 둘레 여유, 아래는 스크롤 막대 자리 */
-    margin: 0 -4px;
     padding: 4px 4px 8px;
     scrollbar-width: thin;
     scrollbar-color: ${C.line} transparent;
@@ -3096,49 +3178,8 @@ const Setup = styled.div`
         transparent
       );
     }
-    button {
-      flex: 0 0 7.4em;
+    .card-pitch {
       scroll-snap-align: start;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.15em;
-      padding: 0.45em 0.55em;
-      text-align: left;
-      b {
-        font-size: 0.88em;
-        font-weight: normal;
-        white-space: nowrap;
-      }
-      /* 포심: 늘 가짐 (누를 수 없음), 이름 아래 '기본' */
-      em {
-        font-style: normal;
-        font-size: 0.66em;
-        color: ${C.accent};
-      }
-      small {
-        font-size: 0.64em;
-        line-height: 1.3;
-        color: ${C.faint};
-      }
-      i {
-        margin-top: auto;
-        font-style: normal;
-        font-size: 0.68em;
-        white-space: nowrap;
-        color: ${C.sub};
-      }
-    }
-    button[data-on='true'] {
-      i {
-        color: #ffe27a;
-      }
-      small {
-        color: ${C.sub};
-      }
-    }
-    button[data-fixed='true'] {
-      cursor: default;
     }
   }
   /* 휴대폰 가로: 높이가 낮으니 제목을 줄이고, 위에 선수 | 투구 폼 두 칸, 아래 구종 줄 (설명은 빼고 짧게) */
@@ -3190,7 +3231,7 @@ const Setup = styled.div`
     h3 {
       margin-bottom: 0.2em;
     }
-    .pitches button {
+    .card-pitch {
       flex-basis: 5.6em;
       padding: 0.3em 0.45em;
       small {
@@ -3222,7 +3263,7 @@ const Setup = styled.div`
       min-height: 0;
       font-size: 0.72em;
     }
-    .pitches button {
+    .card-pitch {
       flex-basis: 6.4em;
       padding: 0.4em 0.5em;
       b {
