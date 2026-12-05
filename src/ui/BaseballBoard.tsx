@@ -347,22 +347,10 @@ let lastPlayer: Player = loadBaseballPlayer() ?? {
 const SLOT_EN = ['Overhand', 'Three-quarter', 'Sidearm', 'Underhand'];
 /** 투구 폼 설명 (고르기 창) */
 const SLOT_NOTE: [string, string][] = [
-  [
-    '높은 데서 내리꽂음: 가장 빠르고, 커브·체인지업이 크게 떨어져요',
-    'From up top: fastest, big drop on curves and changeups',
-  ],
-  [
-    '비스듬히 위에서: 빠르기와 휨이 고루 좋아요 (가장 흔한 폼)',
-    'From an angle: balanced speed and break (most common)',
-  ],
-  [
-    '팔을 땅과 수평으로 옆에서: 조금 느리지만 공이 옆으로 크게 휘어요 (직구도 팔 쪽으로 흐름)',
-    'Arm level with the ground: a bit slower, big sideways run (even the fastball)',
-  ],
-  [
-    '잠수함: 몸을 숙여 땅 가까이에서 퍼 올려요. 느리지만 아래에서 떠오르듯 들어와요',
-    'Submarine: crouch and release near the ground. Slow, but the ball rises',
-  ],
+  ['가장 빠름 · 위아래로 크게 휨', 'Fastest · big drop'],
+  ['빠르기·휨 고루 · 가장 흔함', 'Balanced · most common'],
+  ['조금 느림 · 옆으로 크게 휨', 'Bit slower · big side run'],
+  ['느림 · 아래에서 떠오름', 'Slow · rises from below'],
 ];
 /** 비슷한 구종끼리 (고르기 창의 고를 구종 줄을 이 무리로 나눠 보여 줌): 빠른 공 · 휘는 공 · 떨어지는 공 · 특수 구종 */
 const PITCH_GROUPS: [string, string, number[]][] = [
@@ -2054,6 +2042,11 @@ function PlayerSetup({
                     {speedOf(bpKmh[0])}~{speedOf(bpKmh[1])}
                   </b>{' '}
                   {speedLabel()}
+                  <span>
+                    {bp.kind === 0
+                      ? L('느리고 곧게', 'Slow and straight')
+                      : L('아주 느리게 높이 떴다 떨어짐', 'Slow, high lob')}
+                  </span>
                 </p>
               </>
             ) : (
@@ -2073,22 +2066,10 @@ function PlayerSetup({
                 <p className="top-speed">
                   {L('포심 최고', 'Four-seam up to')}{' '}
                   <b>{speedOf(kmhOf(0, SPEEDS - 1, p.slot))}</b> {speedLabel()}
+                  <span>{L(...SLOT_NOTE[p.slot])}</span>
                 </p>
               </>
             )}
-            <p className="note">
-              {!batOnly
-                ? L(...SLOT_NOTE[p.slot])
-                : bp.kind === 0
-                  ? L(
-                      '포심 배팅볼: 실제 홈런더비처럼 느리고 곧게 와요',
-                      'BP fastball: slow and straight, like a real derby'
-                    )
-                  : L(
-                      '이퓨스볼: 아주 느리게 높이 떠서 떨어져요. 끝까지 기다렸다 쳐야 하고, 느린 만큼 덜 날아가요',
-                      'Eephus: a slow, high lob. Wait on it, and it carries less'
-                    )}
-            </p>
           </div>
           {!batOnly && (
             <section className="pitch-sec">
@@ -2261,17 +2242,37 @@ function PitcherPreview({ slot, hand }: { slot: number; hand: number }) {
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return;
+    /**
+     * 보여 줄 틀: 투수 동작 전부가 들어가는 틀을 칸의 가로세로 비율에 맞춰 위아래 (또는 옆)로 늘림
+     * (칸을 빈 띠 없이 경기장으로 꽉 채우고, 투수는 늘 다 보이게)
+     */
     let box = previewBox();
-    cv.width = box.w;
-    cv.height = box.h;
+    const fit = () => {
+      const base = previewBox();
+      const aspect = cv.clientWidth / Math.max(1, cv.clientHeight);
+      if (!isFinite(aspect) || aspect <= 0) {
+        box = base;
+      } else if (base.w / aspect >= base.h) {
+        const h = Math.round(base.w / aspect);
+        // 위아래 고루 늘리되 경기장 그림 밖 (관중석 위 빈 하늘)으로는 안 나가게: 넘치면 아래 (잔디) 쪽으로
+        const y0 = base.y0 - Math.round((h - base.h) / 2);
+        box = { ...base, y0: Math.max(0, Math.min(y0, H - h)), h };
+      } else {
+        const w = Math.round(base.h * aspect);
+        box = { ...base, x0: base.x0 - Math.round((w - base.w) / 2), w };
+      }
+      cv.width = box.w;
+      cv.height = box.h;
+    };
+    fit();
     const g = cv.getContext('2d')!;
     /** 영상 그림을 불러왔으면 틀을 다시 잼 (그 전 틀은 대신 그린 투수 크기라 영상 투수가 잘림) */
     const remeasure = () => {
       if (previewFrame || !pitcherSpritesReady()) return;
-      box = previewBox();
-      cv.width = box.w;
-      cv.height = box.h;
+      fit();
     };
+    const ro = new ResizeObserver(fit);
+    ro.observe(cv);
     // 배경: 판과 같은 경기장 도트 그림에서 투수 뒤 자리 그대로 (마운드·잔디·펜스·관중석), 판 밖은 밤하늘
     const field = stadium();
     const back = () => {
@@ -2302,7 +2303,10 @@ function PitcherPreview({ slot, hand }: { slot: number; hand: number }) {
         draw(RELEASE_PHASE);
         if (previewFrame) clearInterval(t);
       }, 300);
-      return () => clearInterval(t);
+      return () => {
+        clearInterval(t);
+        ro.disconnect();
+      };
     }
     const [hold, rest] = PREVIEW_MS;
     // 판에서 던질 때와 같은 시간표 (와인드업 단계 · 마무리 길이)
@@ -2324,7 +2328,10 @@ function PitcherPreview({ slot, hand }: { slot: number; hand: number }) {
       );
     };
     tick();
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [slot, hand]);
   return (
     <div className="preview" aria-hidden>
@@ -3003,7 +3010,8 @@ const Setup = styled.div`
     .body {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      align-items: start;
+      /* 오른쪽 손 고르기는 왼쪽 미리 보기·투구 폼 높이의 가운데에 (빈자리 없이) */
+      align-items: stretch;
       gap: 1em 1.4em;
     }
     .pitch-sec {
@@ -3063,22 +3071,24 @@ const Setup = styled.div`
     ${pixelBox(C.accent)}
   }
 
-  /* 투수 미리 보기 | 투구 폼 (위에서 아래로 공을 놓는 높이 차례), 미리 보기는 그림 크기대로 세로 가운데 */
+  /* 투수 미리 보기 | 투구 폼 (위에서 아래로 공을 놓는 높이 차례), 미리 보기는 투구 폼 칸 높이를 꽉 채움 */
   .top {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 8.5em;
-    align-items: center;
     gap: 0.9em;
   }
   .preview {
-    padding: 3px;
+    position: relative;
+    min-height: 5em;
     /* 배경은 캔버스에 경기장 도트 그림으로 (PitcherPreview) */
     background: #1b2c4c;
     ${pixelBox(C.line)}
+    /* 그림은 칸 크기를 늘리지 않고 칸에 꽉 (PitcherPreview가 칸 비율대로 경기장을 더 그려 넣음) */
     canvas {
-      display: block;
-      width: 100%;
-      height: auto;
+      position: absolute;
+      inset: 3px;
+      width: calc(100% - 6px);
+      height: calc(100% - 6px);
       image-rendering: pixelated;
     }
   }
@@ -3125,22 +3135,28 @@ const Setup = styled.div`
       font-size: 0.92em;
     }
   }
+  /* 구속과 폼 특징을 한 줄에 (늘 한 줄 높이: 폼을 바꿔도 아래가 움직이지 않게, 넘치면 …) */
   .top-speed {
     margin: 0;
     font-size: 0.75em;
+    line-height: 1.6;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: ${C.faint};
     b {
       font-size: 1.25em;
+      line-height: 1;
       color: #ffe27a;
     }
-  }
-
-  .note {
-    margin: 0;
-    min-height: 2.6em;
-    font-size: 0.78em;
-    line-height: 1.35;
-    color: ${C.text};
+    span {
+      color: ${C.text};
+      &::before {
+        content: '·';
+        margin: 0 0.45em;
+        color: ${C.faint};
+      }
+    }
   }
 
   /* 구종: 내 구종 (고정, 포심 + 고른 2가지) + 고를 구종 줄 (좌우로 넘김), 휴대폰 세로는 위아래 · 넓으면 나란히 */
@@ -3347,7 +3363,8 @@ const Setup = styled.div`
     .body {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      align-items: start;
+      /* 오른쪽 손 고르기는 왼쪽 미리 보기·투구 폼 높이의 가운데에 (빈자리 없이) */
+      align-items: stretch;
       gap: 0.5em 0.9em;
     }
     .pitch-sec {
@@ -3375,10 +3392,6 @@ const Setup = styled.div`
     .slots button {
       min-height: 25px;
       font-size: 0.78em;
-    }
-    .note {
-      min-height: 0;
-      font-size: 0.72em;
     }
     h3 {
       margin-bottom: 0.2em;
@@ -3410,10 +3423,6 @@ const Setup = styled.div`
     }
     header p {
       display: none;
-    }
-    .note {
-      min-height: 0;
-      font-size: 0.72em;
     }
     .card-pitch {
       flex-basis: 6.4em;
