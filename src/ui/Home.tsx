@@ -20,7 +20,7 @@ import {
 } from './games';
 import { useConfirm } from './Confirm';
 import { L, getLang } from './i18n';
-import { distText } from './units';
+import { distText, useDistUnit } from './units';
 import { gameIcon } from './gameIcon';
 import { isFontReady, whenFontReady } from './janggiPixel';
 import Rules from './Rules';
@@ -73,6 +73,8 @@ export default function Home({
   const game: GameId | null = isSolo(kind) ? null : kind;
   const tetrisBest = useMemo(loadTetrisBest, []);
   const derbyBest = useMemo(loadDerbyBest, []);
+  // 거리 단위를 바꾸면 홈런더비 기록도 다시 그림
+  useDistUnit();
   /** 게임 줄: 고른 게임을 가운데로 (처음엔 바로, 그 뒤로는 부드럽게) */
   const strip = useRef<HTMLElement>(null);
   const firstScroll = useRef(true);

@@ -1,5 +1,5 @@
 /*
- * 설정 창 (첫 화면·대전 화면의 [설정]): 언어 (한국어·English), 야구 속도 단위 (km/h·mph), 배경 음악 (켜고 끔·크기), 효과음 (야구 타격음), 온라인 이름 (첫 화면에서만), 진동 (지원하는 기기만)
+ * 설정 창 (첫 화면·대전 화면의 [설정]): 언어 (한국어·English), 야구 속도 단위 (km/h·mph)·거리 단위 (m·ft), 배경 음악 (켜고 끔·크기), 효과음 (야구 타격음), 온라인 이름 (첫 화면에서만), 진동 (지원하는 기기만)
  * 고른 값은 바로 이 브라우저에 저장, 바깥을 누르거나 Esc·X로 닫음
  */
 import { useEffect, useRef, useState } from 'react';
@@ -8,7 +8,7 @@ import { loadBuzz, saveBuzz } from './store';
 import { loadMusic, loadMusicVol, setMusic, setMusicVol } from './music';
 import { loadSfx, saveSfx } from './sfx';
 import { useEscape } from './escape';
-import { setSpeedUnit, useSpeedUnit } from './units';
+import { setDistUnit, setSpeedUnit, useDistUnit, useSpeedUnit } from './units';
 import { L, setLang, useLang } from './i18n';
 import { IconButton } from './icons';
 import { C, backdrop, dialogCard, pixelBox } from './theme';
@@ -31,6 +31,7 @@ export default function Settings({
   const close = useRef<HTMLButtonElement>(null);
   const lang = useLang();
   const unit = useSpeedUnit();
+  const dist = useDistUnit();
   const done = useRef(onClose);
   done.current = onClose;
   useEffect(() => close.current?.focus(), []);
@@ -92,6 +93,30 @@ export default function Settings({
                 role="radio"
                 aria-checked={unit === id}
                 onClick={() => setSpeedUnit(id)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="row">
+          <span>{L('거리 단위 (야구)', 'Distance unit (baseball)')}</span>
+          <div
+            className="seg"
+            role="radiogroup"
+            aria-label={L('거리 단위', 'Distance unit')}
+          >
+            {(
+              [
+                ['m', 'm'],
+                ['ft', 'ft'],
+              ] as const
+            ).map(([id, name]) => (
+              <button
+                key={id}
+                role="radio"
+                aria-checked={dist === id}
+                onClick={() => setDistUnit(id)}
               >
                 {name}
               </button>

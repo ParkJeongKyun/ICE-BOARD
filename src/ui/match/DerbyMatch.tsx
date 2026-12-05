@@ -37,7 +37,7 @@ import {
   saveDerbyPitch,
 } from '../store';
 import { C } from '../theme';
-import { distText } from '../units';
+import { distText, useDistUnit } from '../units';
 import { useHold } from './hold';
 import { useResultShow } from './hooks';
 import MatchView from './MatchView';
@@ -310,6 +310,8 @@ const isMine = (d: Duel) => d.a === ME || d.b === ME;
 
 /** 결과 창 안 기록: 1라운드 순위 (상위 4명 표시), 끝난 준결승·결승 맞대결 */
 function Standings({ tour }: { tour: Tour }) {
+  // 거리 단위를 바꾸면 다시 그림
+  useDistUnit();
   const order = ranking(tour.r1);
   const semisDone = !!tour.semi && tour.semi.every((d) => d.winner !== null);
   const duel = (d: Duel, name: string) => {

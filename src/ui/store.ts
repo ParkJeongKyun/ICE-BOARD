@@ -36,6 +36,7 @@ const KEY = {
   derbyPitch: 'ice-board/derby-pitch',
   baseballPlayer: 'ice-board/baseball-player',
   units: 'ice-board/units',
+  dist: 'ice-board/dist-unit',
 };
 
 function read(key: string): unknown {
@@ -174,6 +175,12 @@ export const loadUnits = (): 'kmh' | 'mph' | null => {
   return v === 'kmh' || v === 'mph' ? v : null;
 };
 export const saveUnits = (v: 'kmh' | 'mph') => write(KEY.units, v);
+/** 야구 거리 단위 (m·ft), 고른 적 없으면 null (속도 단위를 따름: units.ts) */
+export const loadDistUnit = (): 'm' | 'ft' | null => {
+  const v = read(KEY.dist);
+  return v === 'm' || v === 'ft' ? v : null;
+};
+export const saveDistUnit = (v: 'm' | 'ft') => write(KEY.dist, v);
 export const loadBuzz = () => read(KEY.buzz) !== false;
 export const saveBuzz = (v: boolean) => write(KEY.buzz, v);
 
