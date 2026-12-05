@@ -140,7 +140,7 @@ export type GameUi = {
   hotSeat: boolean;
   /** 상태 글 뒤에 붙는 말 (체크!·장군!·점수·상차림 …), 없으면 '' */
   note: (g: AnyGame) => string;
-  /** 판이 끝난 까닭 (결과 창 아래 글) */
+  /** 판이 끝난 이유 (결과 창 아래 글) */
   reason: (g: AnyGame) => string;
   took?: (g: AnyGame, side: Side) => Took;
   /** 컴퓨터가 두기 전 기다림 (ms, 생각하는 듯) */

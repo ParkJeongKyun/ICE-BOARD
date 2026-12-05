@@ -1,7 +1,7 @@
 /*
  * QR 찍기 (방장이 상대 화면의 응답 코드 QR을 카메라로): 뒤 카메라를 켜고 0.2초마다 읽음
  * 브라우저에 QR 읽기가 있으면 (크롬 등 BarcodeDetector) 그것으로, 없으면 jsQR (Apache-2.0)을 그때만 불러옴
- * 읽으면 카메라를 끄고 글을 넘김, 카메라를 못 쓰면 (권한 거절·https 아님) 까닭을 보여 줌
+ * 읽으면 카메라를 끄고 글을 넘김, 카메라를 못 쓰면 (권한 거절·https 아님) 이유를 보여 줌
  */
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';

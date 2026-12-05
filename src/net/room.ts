@@ -110,7 +110,7 @@ export class RoomLink implements Conn {
   /** 서버·방 문제 (사람 말), 없으면 null */
   problem: string | null = null;
   private conn: DataConnection | null = null;
-  /** 마지막 브라우저 연결 (실패하면 PeerJS가 지워 버려서, 안 된 까닭을 보여 줄 수 있게 따로 쥠) */
+  /** 마지막 브라우저 연결 (실패하면 PeerJS가 지워 버려서, 안 된 이유를 보여 줄 수 있게 따로 쥠) */
   private lastPc: RTCPeerConnection | null = null;
   private inbox: Msg[] = [];
   private handler: ((m: Msg) => void) | null = null;

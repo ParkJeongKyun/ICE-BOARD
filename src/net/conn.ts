@@ -85,6 +85,6 @@ export interface Conn {
   listen(fn: ((m: Msg) => void) | null): void;
   send(m: Msg): void;
   close(): void;
-  /** 브라우저 연결 (안 될 때 까닭 짐작용), 아직 없으면 null */
+  /** 브라우저 연결 (안 될 때 이유 짐작용), 아직 없으면 null */
   readonly pc: RTCPeerConnection | null;
 }

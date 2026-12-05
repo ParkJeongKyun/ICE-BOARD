@@ -265,7 +265,7 @@ export function build(p: Packed): string {
   return lines.join('\r\n') + '\r\n';
 }
 
-/** 코드에 든 주소 후보 종류 (연결이 안 될 때 까닭을 짐작하려고) */
+/** 코드에 든 주소 후보 종류 (연결이 안 될 때 이유를 짐작하려고) */
 export function candidateKinds(sdp: string) {
   const out = { local: 0, public: 0, relay: 0 };
   for (const m of sdp.matchAll(/ typ (host|srflx|prflx|relay)/g))
