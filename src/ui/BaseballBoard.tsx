@@ -1613,7 +1613,10 @@ export default function BaseballBoard({
             {String(Math.ceil(clockLeft / 1000) % 60).padStart(2, '0')}
           </span>
         ) : (
-          <span />
+          // 시계가 없을 때도 같은 자리를 차지 (가로 화면은 한 줄 높이도 그대로)
+          <span className="left" aria-hidden>
+            {'\u00a0'}
+          </span>
         )}
         {/* 직전 공의 구종·구속 (중계 화면처럼, 던진 뒤에만) */}
         <span className="last">
@@ -3214,6 +3217,7 @@ const Wrap = styled.div`
     }
     > .clock {
       grid-area: clock;
+      display: flex;
       flex-direction: column;
       align-items: flex-end;
       justify-content: center;
@@ -3718,9 +3722,12 @@ const SpeedTag = styled.div`
 
 /** 피치 클락 (남은 시간, 10초 남으면 빨갛게 깜빡임) · 투구 수 */
 const Clock = styled.div`
-  display: flex;
+  /* 피치 클락 칸은 늘 같은 너비 (시계가 있다 없다 해도 구종·구속 글이 옆으로 움직이지 않게),
+     구종·구속은 그 오른쪽에 왼쪽 맞춤, 투구 수·삼진은 오른쪽 끝 */
+  display: grid;
+  grid-template-columns: 4.2em minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
+  gap: 0.4em;
   width: 100%;
   padding: 0 0.3em;
   font-size: 0.8em;
@@ -3734,7 +3741,13 @@ const Clock = styled.div`
     color: ${C.ice};
   }
   .last {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: #ffe27a;
+  }
+  .pc {
+    white-space: nowrap;
   }
   .ks {
     margin-left: 0.4em;
@@ -3751,11 +3764,6 @@ const Clock = styled.div`
     }
   }
   b {
-  .ks {
-    margin-left: 0.4em;
-    letter-spacing: 0.05em;
-    color: #ff6b7a;
-  }
     font-weight: 400;
     color: ${C.text};
   }
