@@ -2934,9 +2934,8 @@ const Setup = styled.div`
     display: flex;
     flex-direction: column;
     gap: 0.85em;
-    /* 단추의 도트 테두리 (바깥 그림자)가 스크롤 칸 가장자리에서 잘리지 않게 안쪽 여유 (자리는 그대로) */
-    margin: -4px;
-    padding: 4px;
+    /* 스크롤 막대가 단추에 붙지 않게 */
+    padding-right: 2px;
   }
   .col {
     display: flex;
@@ -2995,20 +2994,29 @@ const Setup = styled.div`
       color: ${C.faint};
     }
   }
-  button {
+  /* 고르는 단추: 테두리를 단추 안쪽에 그림 (바깥 테두리는 붙은 옆 단추가 덮거나 스크롤 칸 가장자리에서 잘림) */
+  .body button {
     border: 0;
     font: inherit;
     cursor: pointer;
     color: ${C.sub};
     background: ${C.panelDeep};
-    ${pixelBox(C.line)}
+    box-shadow: inset 0 0 0 2px ${C.line};
     -webkit-tap-highlight-color: transparent;
   }
+  .body button:hover:not([data-on='true']):not([data-fixed='true']) {
+    box-shadow: inset 0 0 0 2px ${C.lineStrong};
+  }
   /* 고른 것: 밝은 테두리 + 조금 밝은 바탕 */
-  button[data-on='true'] {
+  .body button[data-on='true'] {
     color: ${C.ice};
     background: #16305a;
-    ${pixelBox(C.accent)}
+    box-shadow: inset 0 0 0 2px ${C.accent};
+  }
+  /* 키보드 초점: 안쪽 점선 (칸 밖으로 나가 잘리지 않게) */
+  .body button:focus-visible {
+    outline: 2px dashed ${C.ice};
+    outline-offset: -5px;
   }
 
   /* 투수 미리 보기 + 손 고르기 */
@@ -3025,9 +3033,9 @@ const Setup = styled.div`
     /* 칸 너비는 그림 너비대로 (네 폼 동작이 다 들어가는 틀이라 옆으로 넓음): 고정 너비면 옆 글을 덮음 */
     flex: none;
     padding: 0.3em 0.3em 0.2em;
-    /* 배경은 캔버스에 경기장 도트 그림으로 (PitcherPreview) */
+    /* 배경은 캔버스에 경기장 도트 그림으로 (PitcherPreview), 테두리는 안쪽 */
     background: #1b2c4c;
-    ${pixelBox(C.line)}
+    box-shadow: inset 0 0 0 2px ${C.line};
     canvas {
       display: block;
       height: 7.5em;
@@ -3198,7 +3206,8 @@ const Setup = styled.div`
       min-height: 34px;
     }
     .slots button {
-      padding: 0.25em 0.1em 0.2em;
+      padding: 0.25em 0.3em 0.2em;
+      font-size: 0.74em;
     }
     .note {
       min-height: 0;
@@ -3231,7 +3240,7 @@ const Setup = styled.div`
     }
     .family button {
       min-width: 0;
-      padding: 0.25em 0.3em;
+      padding: 0.3em 0.4em;
       b {
         font-size: 0.7em;
         letter-spacing: -0.03em;
@@ -3299,7 +3308,7 @@ const Setup = styled.div`
       }
     }
     .family button {
-      padding: 0.3em 0.25em;
+      padding: 0.35em 0.4em;
       b {
         font-size: 0.74em;
         letter-spacing: -0.04em;
