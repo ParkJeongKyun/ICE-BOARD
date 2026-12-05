@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { RULES, canUndo, type Side } from '../../games/rules';
 import type { Conn, LinkState } from '../../net/conn';
+import { track } from '../../net/telemetry';
 import {
   act,
   canMove,
@@ -100,7 +101,20 @@ export default function OnlineMatch({
     };
     // 듣기를 붙이기 전에 바뀐 상태도
     setState(link.state);
-    link.listen((m) => run((s) => receive(s, m)));
+    link.listen((m) =>
+      run((s) => {
+        const r = receive(s, m);
+        // 버그 추적: 상대 판본이 다름 (처음 한 번), 상대 수를 받았는데 판이 어긋나 맞추기를 함
+        if (m.t === 'hello' && r.s.mismatch && !s.mismatch)
+          track('net_mismatch', { role: s.role, peer_v: m.v });
+        if (
+          m.t === 'move' &&
+          r.send.some((x) => x.t === 'sync' || x.t === 'syncReq')
+        )
+          track('net_desync', { role: s.role, game: s.kind });
+        return r;
+      })
+    );
     link.send(hello(name));
     return () => {
       link.listen(null);

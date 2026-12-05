@@ -4,6 +4,7 @@
  * - 받기에 실패하면 (새 판본 배포로 옛 파일이 사라짐·잠깐 끊김) 한 번 새로 고침, 그래도 안 되면 안내 화면
  */
 import { Component, lazy, type ComponentType, type ReactNode } from 'react';
+import { trackError } from '../net/telemetry';
 import { L } from './i18n';
 import { Button, C } from './theme';
 
@@ -59,6 +60,10 @@ export class LoadFail extends Component<
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  // 버그 추적: 어떤 화면 오류였는지 (불러오기 실패·그리기 오류)
+  componentDidCatch(e: unknown) {
+    trackError('render', e);
   }
   render() {
     if (!this.state.failed) return this.props.children;

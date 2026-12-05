@@ -13,6 +13,8 @@ import type { DataConnection, Peer } from 'peerjs';
 import { RTC_CONFIG, type Conn, type LinkState } from './conn';
 import { parse, type Msg } from './protocol';
 import { L } from '../ui/i18n';
+import { routeOf } from '../ui/match/route';
+import { env, newSid, pcDiag, stopwatch, track } from './telemetry';
 
 /** 방 번호 글자 (헷갈리는 0·O·1·I·L 뺌) */
 const ALPHA = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -69,6 +71,16 @@ function why(type: string) {
     "Couldn't reach the connection server. Try again later or use [Connect with codes] below."
   );
 }
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** 버그 추적에 보내는 공통 값 */
+const base = (role: 'host' | 'guest', sid: string | null) => ({
+  role,
+  mode: 'room',
+  sid,
+  ...env(),
+});
 
 /** 서버에 이 안에 붙지 못하면 포기 (막힌 망에서 PeerJS는 아무 소식 없이 기다리기만 함) */
 const SERVER_MS = 15_000;
@@ -128,6 +140,11 @@ export class RoomLink implements Conn {
   /** 서버에 다시 붙기: 기다림 (1, 2, 4 … 15초) */
   private backoff = 1000;
   private again: ReturnType<typeof setTimeout> | undefined;
+  /** 버그 추적: 연결 한 번의 무작위 번호 (상대가 만들어 처음 연결에 실어 보냄, 두 쪽 기록을 잇기용) */
+  private sid: string | null;
+  /** 버그 추적: 지금 연결 시도·끊김이 시작된 때부터 잰 시계 */
+  private clock = stopwatch();
+  private dropClock: (() => { ms: number; hidden_ms: number }) | null = null;
 
   private constructor(
     private peer: Peer,
@@ -137,6 +154,7 @@ export class RoomLink implements Conn {
     private room: string | null = null
   ) {
     this.token = room ? newRoomCode() + newRoomCode() : null;
+    this.sid = room ? newSid() : null;
     // 시험 (nat-lab/smoke.mjs)이 연결을 일부러 끊어 볼 수 있게: 시험이 이 배열을 만들어 둔 때만
     (globalThis as { __iceLinks?: RoomLink[] }).__iceLinks?.push(this);
     peer.on('error', (e) => {
@@ -148,6 +166,12 @@ export class RoomLink implements Conn {
       // 상대 쪽: 연결 중 생긴 브라우저 연결 문제는 시간 초과로 판단 (방장은 다시 기다림)
       if (type === 'webrtc' || type === 'negotiation-failed') return;
       this.problem = why(type);
+      track('net_fail', {
+        ...this.base(),
+        stage: 'room',
+        reason: type || 'unknown',
+        ...this.clock(),
+      });
       this.set('failed');
     });
     // 서버와 끊기면 조금씩 더 기다렸다 다시 붙음 (방 번호 유지, 대전 중에도: 다시 잇기에 필요)
@@ -160,6 +184,32 @@ export class RoomLink implements Conn {
     addEventListener('online', this.wake);
     document.addEventListener('visibilitychange', this.wake);
     addEventListener('pagehide', this.farewell);
+  }
+
+  private base() {
+    return base(this.code ? 'host' : 'guest', this.sid);
+  }
+
+  /** 버그 추적: 이 연결의 진단 (후보·NAT·연결 확인 수, 열렸으면 경로)과 함께 이벤트 */
+  private async report(
+    name: 'net_open' | 'net_fail',
+    c: DataConnection,
+    extra: Record<string, string | number | null>
+  ) {
+    const pc = c.peerConnection ?? this.lastPc;
+    const time = this.clock();
+    const [diag, route] = await Promise.all([
+      pcDiag(pc),
+      name === 'net_open' && pc ? routeOf(pc).catch(() => null) : null,
+    ]);
+    track(name, {
+      ...this.base(),
+      ...extra,
+      ...diag,
+      ...time,
+      route: route?.kind ?? null,
+      rtt: route?.rtt ?? null,
+    });
   }
 
   private get done() {
@@ -203,8 +253,15 @@ export class RoomLink implements Conn {
         link.peer.on('connection', (c) => link.incoming(c));
         return link;
       } catch (e) {
-        if ((e as { type?: string }).type !== 'unavailable-id' || k >= 4)
-          throw new Error(why((e as { type?: string }).type ?? ''));
+        const type = (e as { type?: string }).type ?? '';
+        if (type !== 'unavailable-id' || k >= 4) {
+          track('net_fail', {
+            ...base('host', null),
+            stage: 'server',
+            reason: type || 'unknown',
+          });
+          throw new Error(why(type));
+        }
       }
     }
   }
@@ -212,10 +269,18 @@ export class RoomLink implements Conn {
   /** 상대: 방 번호로 들어감 */
   static async join(code: string): Promise<RoomLink> {
     let peer: Peer;
+    const time = stopwatch();
     try {
       peer = await makePeer();
     } catch (e) {
-      throw new Error(why((e as { type?: string }).type ?? ''));
+      const type = (e as { type?: string }).type ?? '';
+      track('net_fail', {
+        ...base('guest', null),
+        stage: 'server',
+        reason: type || 'unknown',
+        ...time(),
+      });
+      throw new Error(why(type));
     }
     const link = new RoomLink(peer, null, code);
     link.use(link.dial());
@@ -227,7 +292,7 @@ export class RoomLink implements Conn {
     return this.peer.connect(PREFIX + this.room, {
       reliable: true,
       serialization: 'raw',
-      metadata: { token: this.token },
+      metadata: { token: this.token, sid: this.sid },
     });
   }
 
@@ -239,6 +304,10 @@ export class RoomLink implements Conn {
       // 아직 이어지는 중이던 (안 될) 연결이면 새 것으로 바꿈 (상대가 다시 들어온 것)
       this.conn?.close();
       this.token = typeof token === 'string' ? token : null;
+      // 버그 추적 번호: 상대가 보낸 것 (8자리 16진수만, 아니면 없음)
+      const sid = (c.metadata as { sid?: unknown } | undefined)?.sid;
+      this.sid =
+        typeof sid === 'string' && /^[0-9a-f]{8}$/.test(sid) ? sid : null;
       return this.use(c);
     }
     // 대전 중: 같은 상대가 다시 이으러 온 것만 받음 (옛 연결은 버림), 다른 사람은 돌려보냄
@@ -272,7 +341,10 @@ export class RoomLink implements Conn {
     keep();
     c.on('iceStateChanged', keep);
     const resuming = this.opened;
-    if (!resuming) this.set('connecting');
+    if (!resuming) {
+      this.set('connecting');
+      this.clock = stopwatch();
+    }
     clearTimeout(this.timer);
     this.timer = setTimeout(
       () => {
@@ -285,6 +357,7 @@ export class RoomLink implements Conn {
           return;
         }
         // 방장은 방을 그대로 열어 두고 다시 기다림 (상대가 다시 들어올 수 있게), 상대는 실패
+        void this.report('net_fail', c, { stage: 'p2p', reason: 'timeout' });
         if (this.code) this.backToWaiting(c);
         else this.set('failed');
       },
@@ -292,6 +365,12 @@ export class RoomLink implements Conn {
     );
     c.on('open', () => {
       if (this.conn !== c) return;
+      // 버그 추적: 처음 열림은 연결 진단과 함께, 끊긴 뒤 다시 열림은 걸린 시간
+      if (!this.opened) void this.report('net_open', c, {});
+      else if (this.dropClock) {
+        track('net_resume', { ...this.base(), ok: true, ...this.dropClock() });
+        this.dropClock = null;
+      }
       this.opened = true;
       clearTimeout(this.timer);
       clearTimeout(this.deadline);
@@ -303,12 +382,12 @@ export class RoomLink implements Conn {
       pc?.addEventListener('connectionstatechange', () => {
         if (this.conn !== c) return;
         const s = pc.connectionState;
-        if (s === 'failed') this.lost(c);
+        if (s === 'failed') this.lost(c, 'ice-failed');
         else if (s === 'disconnected') {
           // 흔들림: 잠깐은 저절로 돌아오기를 기다리고, 안 돌아오면 새로 이음
           this.set('unstable');
           clearTimeout(this.grace);
-          this.grace = setTimeout(() => this.lost(c), GRACE_MS);
+          this.grace = setTimeout(() => this.lost(c, 'disconnected'), GRACE_MS);
         } else if (s === 'connected') {
           clearTimeout(this.grace);
           this.set('open');
@@ -331,12 +410,13 @@ export class RoomLink implements Conn {
     c.on('close', () => {
       if (this.conn !== c) return;
       // 대전 중 끊김: 다시 잇기, 방장 쪽 이어지는 중이던 연결이 닫힌 것은 끊김이 아님
-      if (this.opened) this.lost(c);
+      if (this.opened) this.lost(c, 'closed');
       else if (!this.code) this.set('closed');
     });
     c.on('error', () => {
       if (this.conn !== c) return;
-      if (this.opened) return this.lost(c);
+      if (this.opened) return this.lost(c, 'error');
+      void this.report('net_fail', c, { stage: 'p2p', reason: 'conn-error' });
       // 방장: 이 상대와는 안 됐으니 바로 다시 기다림, 상대: 실패
       if (this.code) this.backToWaiting(c);
       else this.set('failed');
@@ -347,17 +427,30 @@ export class RoomLink implements Conn {
    * 대전 중 끊김 (다시 잇는 연결이 안 열리고 닫힌 것도): 흔들림으로 두고 다시 이음
    * 상대는 다시 두드리고 방장은 기다림, 처음 끊긴 때부터 마감이 지나면 끊김
    */
-  private lost(c: DataConnection) {
+  private lost(c: DataConnection, reason: string) {
     if (this.conn !== c || this.done) return;
     this.conn = null;
     clearTimeout(this.grace);
     clearTimeout(this.timer);
     c.close();
     this.set('unstable');
-    if (this.deadline === undefined)
+    if (this.deadline === undefined) {
+      // 버그 추적: 이번 끊김의 처음 (다시 이어지면 net_resume ok, 마감이 지나면 ok 아님)
+      this.dropClock = stopwatch();
+      track('net_drop', { ...this.base(), reason });
       this.deadline = setTimeout(() => {
-        if (this.state === 'unstable') this.set('closed');
+        if (this.state !== 'unstable') return;
+        if (this.dropClock)
+          track('net_resume', {
+            ...this.base(),
+            ok: false,
+            tries: this.tries,
+            ...this.dropClock(),
+          });
+        this.dropClock = null;
+        this.set('closed');
       }, RESUME_MS);
+    }
     this.redial();
   }
 
@@ -411,17 +504,26 @@ export class RoomLink implements Conn {
 
   close() {
     const c = this.conn;
+    // 버그 추적: 이어지는 중에 그만둠 (사람이 기다리다 나간 것도 실패로 셈, 닫기 전에 진단을 잼)
+    const report =
+      c && !this.opened && this.state === 'connecting'
+        ? this.report('net_fail', c, { stage: 'p2p', reason: 'abandoned' })
+        : null;
     this.conn = null;
     this.state = 'closed';
     this.cleanup();
     // 작별을 보낸 뒤 잠깐 있다 닫음 (바로 닫으면 보낼 것이 버려짐)
     if (c?.open) c.send(BYE);
-    setTimeout(
-      () => {
-        c?.close();
-        this.peer.destroy();
-      },
-      c?.open ? 150 : 0
-    );
+    // 진단 (연결 통계)을 다 읽은 뒤에 닫음 (먼저 닫으면 통계가 비어 버림), 오래 걸려도 1초 안에
+    const shut = () =>
+      setTimeout(
+        () => {
+          c?.close();
+          this.peer.destroy();
+        },
+        c?.open ? 150 : 0
+      );
+    if (report) void Promise.race([report, sleep(1000)]).finally(shut);
+    else shut();
   }
 }
