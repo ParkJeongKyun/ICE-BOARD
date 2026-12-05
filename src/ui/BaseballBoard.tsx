@@ -244,6 +244,8 @@ type Anim = {
   path?: [number, number, number][];
   /** 포수가 공을 놓침 (미트에 맞고 튀어 뒤로 빠짐) */
   wild?: boolean;
+  /** 이 공의 타자가 좌타 (타구 지도를 왼쪽에), 없으면 지금 타자 쪽 */
+  left?: boolean;
 };
 
 const OUT_TEXT = (o: Outcome): [string, boolean] => {
@@ -504,8 +506,15 @@ export default function BaseballBoard({
       : oppPitch !== null
         ? throwHandOf(oppPitch)
         : 0;
+  // 홈런더비는 첫 공 전에도 고른 배팅볼 투수 폼으로 (오버핸드가 잠깐 보였다 바뀌지 않게)
   const oppSlot =
-    peer !== null ? infoSlot(peer) : oppPitch !== null ? slotOf(oppPitch) : 0;
+    peer !== null
+      ? infoSlot(peer)
+      : oppPitch !== null
+        ? slotOf(oppPitch)
+        : derby
+          ? derby.bp.slot
+          : 0;
   // 온라인 새 판: 상대도 선수를 다 골라야 (고르면 상대가 알림을 보냄) 첫 공을 던짐
   //  (예전에는 먼저 고른 투수가 상대가 고르는 중에도 던질 수 있었음)
   const peerChoosing = onTell !== undefined && fresh && peer === null;
@@ -575,7 +584,12 @@ export default function BaseballBoard({
    * 지금 타자가 좌타면 (포수 쪽에서 보면 화면 오른쪽에 섬) 방금 공 칸·타구 지도를 왼쪽 아래로 (타자를 가리지 않게),
    * 우타는 오른쪽 아래 (상대 손을 아직 모르면 우타로)
    */
-  const boxLeft = (batter(game) === me ? prefs.bats : (oppBats ?? 0)) === 1;
+  const leftOf = (side: Side) =>
+    (side === me ? prefs.bats : (oppBats ?? 0)) === 1;
+  const boxLeft = leftOf(batter(game));
+  /** 방금 공을 친 타자 쪽으로 (공수 교대 뒤에도 그 공의 구속·타구 정보가 새 타자 쪽으로 옮겨 가 내 선수를 가리지 않게) */
+  const leftRef = useRef(leftOf);
+  leftRef.current = leftOf;
   view.current = {
     pickZone: pitching ? zone : -1,
     aim,
@@ -635,6 +649,8 @@ export default function BaseballBoard({
     pitch: number;
     at: number;
     hit: Batted | null;
+    /** 이 공의 타자가 좌타 (구속·방금 공 칸을 왼쪽에) */
+    left: boolean;
   } | null>(null);
   /** 배트에 맞는 순간의 손맛 (진동·타격음·화면 흔들림): 결과 글보다 먼저, 맞는 그때 */
   const feelTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -699,12 +715,19 @@ export default function BaseballBoard({
     const release =
       a && a.live && a.pitch === last.pitch ? a.release : now + 700;
     const flight = flightMs(last.pitch);
+    // 이 공을 친 쪽: 공수가 바뀌었으면 지금 타자의 반대쪽
+    const g = latest.current;
+    const turn =
+      g.half !== halfSeen.current.half || g.inning !== halfSeen.current.inning;
+    halfSeen.current = { half: g.half, inning: g.inning };
+    const left = leftRef.current(turn ? ((1 - batter(g)) as Side) : batter(g));
     anim.current = {
       pitch: last.pitch,
       release,
       live: false,
       outcome: last.outcome,
       wild: !!last.wild,
+      left,
       // 맞은 공이 날아갈 길 (엔진이 정한 타구 그대로)
       // 아웃이면 잡힌 곳에서 멈춤 (뜬공·직선타는 떨어지기 직전, 땅볼은 내야 끝), 굴러가는 공은 펜스에서
       path: last.ball
@@ -754,10 +777,6 @@ export default function BaseballBoard({
       });
     }
     // 다음 공까지 쉼: 공이 홈에 닿고 결과 글을 볼 만큼 (타구는 날아가는 동안 더), 공수 교대면 더 길게
-    const g = latest.current;
-    const turn =
-      g.half !== halfSeen.current.half || g.inning !== halfSeen.current.inning;
-    halfSeen.current = { half: g.half, inning: g.inning };
     const settled =
       release + flight + (HIT.includes(last.outcome) ? 1900 : 1100);
     restFor(settled + (turn ? TURN_REST : 0), turn);
@@ -843,6 +862,7 @@ export default function BaseballBoard({
             ball && last.outcome !== 'foul' && kindOf(last.swing) !== BUNT
               ? ball
               : null,
+          left,
         });
       },
       Math.max(0, release + flight + 120 - now)
@@ -1110,7 +1130,7 @@ export default function BaseballBoard({
           a,
           now,
           view.current.derby ? marks.current : null,
-          view.current.mapLeft
+          a?.left ?? view.current.mapLeft
         );
     };
     raf = requestAnimationFrame(draw);
@@ -1710,7 +1730,7 @@ export default function BaseballBoard({
             {speedTag && shown.last && shown.last.pitch !== CLOCK && (
               <LastPitch
                 key={`last-${speedTag.at}`}
-                left={boxLeft}
+                left={speedTag.left}
                 pitch={shown.last.pitch}
                 swing={shown.last.swing}
                 missed={shown.last.swing !== TAKE && !shown.last.ball}
@@ -1720,7 +1740,7 @@ export default function BaseballBoard({
               <SpeedTag
                 key={`speed-${speedTag.at}`}
                 aria-live="polite"
-                data-flip={boxLeft}
+                data-flip={speedTag.left}
               >
                 <b>{speedOf(speedTag.kmh)}</b>
                 <small>{speedLabel()}</small>
