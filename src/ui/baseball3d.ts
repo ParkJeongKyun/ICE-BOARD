@@ -1074,6 +1074,9 @@ const sheets: Record<number, HTMLImageElement> =
         ])
       )
     : {};
+/** 투수 영상 도트 그림을 다 불러왔는지 (영상 그림을 안 쓰면 늘 참): 그 전에는 대신 그린 투수라 크기가 다름 */
+export const pitcherSpritesReady = () =>
+  Object.values(sheets).every((s) => s.complete && s.naturalWidth > 0);
 /**
  * 영상 도트 그림 한 장의 왼쪽 위 (화면 점): 디딤발 신발 바닥을 투수판 위에 맞추고,
  * 장마다 옆으로 옮김 (홈 쪽으로 곧게 · 마무리는 가운데로)

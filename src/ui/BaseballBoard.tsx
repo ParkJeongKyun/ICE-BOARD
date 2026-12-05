@@ -112,6 +112,7 @@ import {
   pitcherAxisX,
   plateAxisX,
   pitcherAt,
+  pitcherSpritesReady,
   videoSlot,
   project,
   shadowOf,
@@ -334,7 +335,7 @@ function resultText(o: Outcome, ball: Batted | null, kind: number) {
   return { text, big };
 }
 
-/** 내 선수: 투구 손·타격 손 (0 오른손 · 1 왼손), 투구 폼 (0 오버핸드 · 1 스리쿼터 · 2 사이드암 · 3 언더핸드), 이 판에 쓸 구종 3개 (구종 무리 차례: 1·2·3 키 순서) */
+/** 내 선수: 투구 손·타격 손 (0 오른손 · 1 왼손), 투구 폼 (0 오버핸드 · 1 스리쿼터 · 2 사이드암 · 3 언더핸드), 이 게임에 쓸 구종 3개 (포심 다음 고른 차례: 1·2·3 키·단추 순서) */
 type Player = { throws: number; slot: number; bats: number; pitches: number[] };
 /** 지난번 고른 선수 (이 브라우저에 저장: 새 판 고르기의 처음 값, 처음엔 오른손 스리쿼터·포심·커브·슬라이더) */
 let lastPlayer: Player = loadBaseballPlayer() ?? {
@@ -363,17 +364,13 @@ const SLOT_NOTE: [string, string][] = [
     'Submarine: crouch and release near the ground. Slow, but the ball rises',
   ],
 ];
-/** 비슷한 구종끼리 (고르기 창의 줄, 고른 셋의 1·2·3 차례도 이 차례): 빠른 공 · 휘는 공 · 떨어지는 공 · 특수 구종 */
+/** 비슷한 구종끼리 (고르기 창의 고를 구종 줄을 이 무리로 나눠 보여 줌): 빠른 공 · 휘는 공 · 떨어지는 공 · 특수 구종 */
 const PITCH_GROUPS: [string, string, number[]][] = [
   ['빠른 공', 'Fastballs', [0, 8, 4]],
   ['휘는 공', 'Breaking', [2, 5, 11, 1, 12]],
   ['떨어지는 공', 'Off-speed', [3, 10, 7]],
   ['특수', 'Specialty', [9, 6]],
 ];
-const FAMILY_ORDER = PITCH_GROUPS.flatMap(([, , ts]) => ts);
-/** 고른 구종을 무리 차례로 (키 1·2·3 · 휴대폰 단추 차례) */
-const byFamily = (ts: number[]) =>
-  [...ts].sort((a, b) => FAMILY_ORDER.indexOf(a) - FAMILY_ORDER.indexOf(b));
 /** 구종 한 줄 설명 (고르기 창) */
 const PITCH_NOTE: [string, string][] = [
   ['빠르고 곧게', 'Fast, straight'],
@@ -411,7 +408,12 @@ function playerOf(g: Baseball, me: Side): Player {
     const ts = [BASE_PITCH, ...used.filter((t) => t !== BASE_PITCH)];
     for (const t of [...lastPlayer.pitches, 1, 2, 3, 4])
       if (ts.length < 3 && !ts.includes(t)) ts.push(t);
-    p.pitches = byFamily(ts.slice(0, 3));
+    // 차례는 지난번 고른 차례 그대로 (고르기 창·게임 단추와 같게), 처음 보는 구종은 뒤에
+    const at = (t: number) => {
+      const i = lastPlayer.pitches.indexOf(t);
+      return i < 0 ? 9 : i;
+    };
+    p.pitches = [BASE_PITCH, ...ts.slice(1, 3).sort((a, b) => at(a) - at(b))];
   }
   return p;
 }
@@ -2126,7 +2128,7 @@ function PlayerSetup({
                     </i>
                   </div>
                   {[0, 1].map((k) => {
-                    const t = byFamily(others)[k];
+                    const t = others[k];
                     return t === undefined ? (
                       <div key={`empty${k}`} className="card-pitch empty">
                         {L('고르기', 'Pick')}
@@ -2156,25 +2158,42 @@ function PlayerSetup({
                   role="group"
                   aria-label={L('고를 구종', 'Pitches to pick')}
                 >
-                  {FAMILY_ORDER.filter(
-                    (t) => t !== BASE_PITCH && !p.pitches.includes(t)
-                  ).map((t) => (
-                    <button
-                      key={t}
-                      className="card-pitch"
-                      aria-label={L(
-                        `${PITCH_NAMES[t]} 고르기`,
-                        `Pick ${TYPE_EN[t]}`
-                      )}
-                      onClick={() => toggle(t)}
-                    >
-                      <b>{L(PITCH_NAMES[t], TYPE_EN[t])}</b>
-                      <small>{L(...PITCH_NOTE[t])}</small>
-                      <i>
-                        {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
-                      </i>
-                    </button>
-                  ))}
+                  {/* 무리마다 이름표와 세로 줄로 나눔, 다 고른 무리는 빠짐 */}
+                  {PITCH_GROUPS.map(([ko, en, types]) => {
+                    const left = types.filter(
+                      (t) => t !== BASE_PITCH && !p.pitches.includes(t)
+                    );
+                    if (!left.length) return null;
+                    return (
+                      <div
+                        key={ko}
+                        className="fam"
+                        role="group"
+                        aria-label={L(ko, en)}
+                      >
+                        <span>{L(ko, en)}</span>
+                        <div>
+                          {left.map((t) => (
+                            <button
+                              key={t}
+                              className="card-pitch"
+                              aria-label={L(
+                                `${PITCH_NAMES[t]} 고르기`,
+                                `Pick ${TYPE_EN[t]}`
+                              )}
+                              onClick={() => toggle(t)}
+                            >
+                              <b>{L(PITCH_NAMES[t], TYPE_EN[t])}</b>
+                              <small>{L(...PITCH_NOTE[t])}</small>
+                              <i>
+                                {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
+                              </i>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </section>
@@ -2186,7 +2205,7 @@ function PlayerSetup({
           $tone="ice"
           disabled={!ready}
           onClick={() =>
-            onDone({ ...p, pitches: byFamily(p.pitches) }, firstBp && bp)
+            onDone({ ...p, pitches: [BASE_PITCH, ...others] }, firstBp && bp)
           }
         >
           {ready
@@ -2208,23 +2227,27 @@ function previewBox() {
   if (previewFrame) return previewFrame;
   const ax = pitcherAxisX();
   let [x1, y1, x2, y2] = [Infinity, Infinity, -Infinity, -Infinity];
+  const ready = pitcherSpritesReady();
   for (let k = 0; k < SLOT_NAMES.length; k++)
-    // 네 단계마다 하나씩만 재 봄 (창을 열 때 멈칫하지 않게), 사이 동작이 조금 넘쳐도 되게 여백
-    for (let s = 0; s <= 32; s += 4) {
+    // 동작 전부 (영상 그림은 장마다 옆으로 옮겨 가니 모든 단계를 잼)
+    for (let s = 0; s <= 32; s++) {
       const a = pitcherAt(s / 32, k);
       x1 = Math.min(x1, a.x);
       y1 = Math.min(y1, a.y);
       x2 = Math.max(x2, a.x + a.c.width);
       y2 = Math.max(y2, a.y + a.c.height);
     }
-  const half = Math.ceil(Math.max(ax - x1, x2 - ax)) + 4;
-  previewFrame = {
+  // 옆으로 넉넉하게 (경기장이 더 보이고 투수가 너무 크지 않게, 팔을 뻗어도 잘리지 않게)
+  const half = Math.ceil(Math.max(ax - x1, x2 - ax) * 1.45) + 6;
+  const box = {
     x0: Math.floor(ax) - half,
-    y0: Math.floor(y1) - 4,
+    y0: Math.floor(y1) - 8,
     w: half * 2,
-    h: Math.ceil(y2 - y1) + 5,
+    h: Math.ceil(y2 - y1) + 12,
   };
-  return previewFrame;
+  // 영상 그림을 다 불러오기 전에는 대신 그린 투수 크기라 기억하지 않음 (불러온 뒤 다시 잼)
+  if (ready) previewFrame = box;
+  return box;
 }
 /** 미리 보기 한 바퀴: 판과 똑같이 와인드업 (windupMs) → 마무리 (followMs), 그다음 끝 자세 0.5초, 처음 자세 0.4초 */
 const PREVIEW_MS = [500, 400];
@@ -2238,10 +2261,17 @@ function PitcherPreview({ slot, hand }: { slot: number; hand: number }) {
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return;
-    const box = previewBox();
+    let box = previewBox();
     cv.width = box.w;
     cv.height = box.h;
     const g = cv.getContext('2d')!;
+    /** 영상 그림을 불러왔으면 틀을 다시 잼 (그 전 틀은 대신 그린 투수 크기라 영상 투수가 잘림) */
+    const remeasure = () => {
+      if (previewFrame || !pitcherSpritesReady()) return;
+      box = previewBox();
+      cv.width = box.w;
+      cv.height = box.h;
+    };
     // 배경: 판과 같은 경기장 도트 그림에서 투수 뒤 자리 그대로 (마운드·잔디·펜스·관중석), 판 밖은 밤하늘
     const field = stadium();
     const back = () => {
@@ -2250,6 +2280,7 @@ function PitcherPreview({ slot, hand }: { slot: number; hand: number }) {
       g.drawImage(field, -box.x0, -box.y0);
     };
     const draw = (phase: number) => {
+      remeasure();
       const sp = pitcherAt(phase, slot);
       g.clearRect(0, 0, cv.width, cv.height);
       back();
@@ -2266,7 +2297,12 @@ function PitcherPreview({ slot, hand }: { slot: number; hand: number }) {
       matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (still) {
       draw(RELEASE_PHASE);
-      return;
+      // 영상 그림을 불러올 때까지 가끔 다시 그림
+      const t = setInterval(() => {
+        draw(RELEASE_PHASE);
+        if (previewFrame) clearInterval(t);
+      }, 300);
+      return () => clearInterval(t);
     }
     const [hold, rest] = PREVIEW_MS;
     // 판에서 던질 때와 같은 시간표 (와인드업 단계 · 마무리 길이)
@@ -3027,25 +3063,22 @@ const Setup = styled.div`
     ${pixelBox(C.accent)}
   }
 
-  /* 투수 미리 보기 | 투구 폼 (위에서 아래로 공을 놓는 높이 차례), 미리 보기는 투구 폼 칸 높이에 맞춤 */
+  /* 투수 미리 보기 | 투구 폼 (위에서 아래로 공을 놓는 높이 차례), 미리 보기는 그림 크기대로 세로 가운데 */
   .top {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 8.5em;
+    align-items: center;
     gap: 0.9em;
   }
   .preview {
-    position: relative;
-    min-height: 6em;
+    padding: 3px;
     /* 배경은 캔버스에 경기장 도트 그림으로 (PitcherPreview) */
     background: #1b2c4c;
     ${pixelBox(C.line)}
-    /* 그림은 칸 크기를 늘리지 않고 칸 안에 꽉 (가로세로 비율 그대로) */
     canvas {
-      position: absolute;
-      inset: 4px;
-      width: calc(100% - 8px);
-      height: calc(100% - 8px);
-      object-fit: contain;
+      display: block;
+      width: 100%;
+      height: auto;
       image-rendering: pixelated;
     }
   }
@@ -3215,6 +3248,8 @@ const Setup = styled.div`
     }
     .mine {
       flex: none;
+      /* 고를 구종 카드 (이름표 아래)와 아래 끝을 맞춤 */
+      align-self: flex-end;
       padding: 4px 6px 8px 4px;
       .card-pitch {
         flex: 0 0 6.6em;
@@ -3225,7 +3260,8 @@ const Setup = styled.div`
     flex: 1;
     min-width: 0;
     display: flex;
-    gap: 6px;
+    /* 무리 사이 간격은 무리 안쪽 여백으로 (세로 줄 양옆이 같게) */
+    gap: 0;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
@@ -3260,6 +3296,30 @@ const Setup = styled.div`
     }
     .card-pitch {
       scroll-snap-align: start;
+    }
+  }
+  /* 고를 구종 무리: 위에 이름표, 무리 사이는 세로 줄로 확실히 나눔 */
+  .fam {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0 10px;
+    border-left: 2px solid ${C.line};
+    &:first-child {
+      padding-left: 0;
+      border-left: 0;
+    }
+    > span {
+      font-size: 0.66em;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      color: ${C.iceDeep};
+    }
+    > div {
+      display: flex;
+      flex: 1;
+      gap: 6px;
     }
   }
   /* 휴대폰 가로: 높이가 낮으니 제목을 줄이고, 위에 선수 | 투구 폼 두 칸, 아래 구종 줄 (설명은 빼고 짧게) */
@@ -3298,6 +3358,8 @@ const Setup = styled.div`
     }
     .mine {
       flex: none;
+      /* 고를 구종 카드 (이름표 아래)와 아래 끝을 맞춤 */
+      align-self: flex-end;
       padding: 4px 6px 8px 4px;
       .card-pitch {
         flex: 0 0 5.4em;
