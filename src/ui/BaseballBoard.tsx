@@ -1937,6 +1937,35 @@ function PlayerSetup({
   // 처음엔 시작 단추에 초점 (Enter로 바로), 창이 아래로 밀리지 않게 스크롤 없이
   const go = useRef<HTMLButtonElement>(null);
   useEffect(() => go.current?.focus({ preventScroll: true }), []);
+  /** 구종 줄: PC 마우스 휠 (위아래)로도 좌우로 넘김 */
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      if (el.scrollWidth <= el.clientWidth) return;
+      el.scrollLeft += e.deltaY;
+      e.preventDefault();
+    };
+    // 넘길 카드가 남은 쪽 끝을 흐리게 (끝에서 잘린 카드가 '더 있음'으로 보이게)
+    const edges = () => {
+      el.dataset.left = String(el.scrollLeft > 2);
+      el.dataset.right = String(
+        el.scrollLeft + el.clientWidth < el.scrollWidth - 2
+      );
+    };
+    edges();
+    const ro = new ResizeObserver(edges);
+    ro.observe(el);
+    el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('scroll', edges, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('scroll', edges);
+    };
+  }, [batOnly]);
   return (
     <Setup>
       <div
@@ -1960,13 +1989,16 @@ function PlayerSetup({
                 )}
           </p>
         </header>
-        {/* 가운데만 스크롤 (시작 단추는 늘 아래에 보임), 넓은 화면은 왼쪽 선수·폼 · 오른쪽 구종 두 칸 */}
-        <div className="body" data-two={!batOnly}>
-          {batOnly ? (
-            <div className="col">
-              <div className="top">
-                <PitcherPreview slot={bp.slot} hand={0} />
-                <div className="hands">
+        {/* 가운데만 스크롤 (시작 단추는 늘 아래에 보임), 넓은 화면은 위에 선수 | 투구 폼 두 칸, 그 아래 구종 줄 */}
+        <div className="body">
+          <div className="top">
+            <PitcherPreview
+              slot={batOnly ? bp.slot : p.slot}
+              hand={batOnly ? 0 : p.throws}
+            />
+            <div className="hands">
+              {batOnly ? (
+                <>
                   {pair(
                     L('타격', 'Bats'),
                     p.bats,
@@ -1986,144 +2018,120 @@ function PlayerSetup({
                     </b>{' '}
                     {speedLabel()}
                   </p>
-                </div>
-              </div>
-              <section>
-                <h3>{L('배팅볼 투수 폼', 'BP arm slot')}</h3>
-                <div
-                  className="slots"
-                  role="radiogroup"
-                  aria-label={L('배팅볼 투수 폼', 'BP arm slot')}
-                >
-                  {SLOT_NAMES.map((name, k) => (
-                    <button
-                      key={k}
-                      role="radio"
-                      aria-checked={bp.slot === k}
-                      aria-label={L(name, SLOT_EN[k])}
-                      data-on={bp.slot === k}
-                      onClick={() => setBp({ ...bp, slot: k })}
-                    >
-                      <SlotPose slot={k} hand={0} />
-                      <span>{L(name, SLOT_EN[k])}</span>
-                    </button>
-                  ))}
-                </div>
-                <p className="note">
-                  {bp.kind === 0
-                    ? L(
-                        '포심 배팅볼: 실제 홈런더비처럼 느리고 곧게 와요',
-                        'BP fastball: slow and straight, like a real derby'
-                      )
-                    : L(
-                        '이퓨스볼: 아주 느리게 높이 떠서 떨어져요. 끝까지 기다렸다 쳐야 하고, 느린 만큼 덜 날아가요',
-                        'Eephus: a slow, high lob. Wait on it, and it carries less'
-                      )}
-                </p>
-              </section>
-            </div>
-          ) : (
-            <>
-              <div className="col">
-                <div className="top">
-                  <PitcherPreview slot={p.slot} hand={p.throws} />
-                  <div className="hands">
-                    {pair(
-                      L('투구', 'Throws'),
-                      p.throws,
-                      [L('우투', 'Right'), L('좌투', 'Left')],
-                      (v) => setP({ ...p, throws: v })
-                    )}
-                    {pair(
-                      L('타격', 'Bats'),
-                      p.bats,
-                      [L('우타', 'Right'), L('좌타', 'Left')],
-                      (v) => setP({ ...p, bats: v })
-                    )}
-                    <p className="top-speed">
-                      {L('포심 최고', 'Four-seam up to')}{' '}
-                      <b>{speedOf(kmhOf(0, SPEEDS - 1, p.slot))}</b>{' '}
-                      {speedLabel()}
-                    </p>
-                  </div>
-                </div>
-                <section>
-                  <h3>{L('투구 폼', 'Arm slot')}</h3>
-                  <div
-                    className="slots"
-                    role="radiogroup"
-                    aria-label={L('투구 폼', 'Arm slot')}
-                  >
-                    {SLOT_NAMES.map((name, k) => (
-                      <button
-                        key={k}
-                        role="radio"
-                        aria-checked={p.slot === k}
-                        aria-label={L(name, SLOT_EN[k])}
-                        data-on={p.slot === k}
-                        onClick={() => setP({ ...p, slot: k })}
-                      >
-                        <SlotPose slot={k} hand={p.throws} />
-                        <span>{L(name, SLOT_EN[k])}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <p className="note">{L(...SLOT_NOTE[p.slot])}</p>
-                </section>
-              </div>
-              <section className="col">
-                <h3>
-                  {L('구종', 'Pitches')}{' '}
-                  <b data-full={ready}>{others.length}/2</b>
-                  <small>
-                    {L(
-                      '포심은 기본, 나머지 2가지를 골라요',
-                      'Four-seam is standard, pick 2 more'
-                    )}
-                  </small>
-                </h3>
-                {/* 비슷한 구종끼리 한 줄에 */}
-                <div
-                  className="pitches"
-                  role="group"
-                  aria-label={L(
-                    '구종 (포심 + 2가지)',
-                    'Pitches (four-seam + 2)'
+                </>
+              ) : (
+                <>
+                  {pair(
+                    L('투구', 'Throws'),
+                    p.throws,
+                    [L('우투', 'Right'), L('좌투', 'Left')],
+                    (v) => setP({ ...p, throws: v })
                   )}
-                >
-                  {PITCH_GROUPS.map(([ko, en, types]) => (
-                    <div className="family" key={ko}>
-                      <span>{L(ko, en)}</span>
-                      <div>
-                        {types.map((t) => (
-                          <button
-                            key={t}
-                            role="checkbox"
-                            aria-checked={p.pitches.includes(t)}
-                            aria-disabled={t === BASE_PITCH || undefined}
-                            aria-label={L(PITCH_NAMES[t], TYPE_EN[t])}
-                            data-on={p.pitches.includes(t)}
-                            data-fixed={t === BASE_PITCH || undefined}
-                            onClick={() => toggle(t)}
-                          >
-                            <b>
-                              {L(PITCH_NAMES[t], TYPE_EN[t])}
-                              {t === BASE_PITCH && (
-                                <em>{L('기본', 'Standard')}</em>
-                              )}
-                            </b>
-                            <small>{L(...PITCH_NOTE[t])}</small>
-                            <i>
-                              {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
-                            </i>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            </>
+                  {pair(
+                    L('타격', 'Bats'),
+                    p.bats,
+                    [L('우타', 'Right'), L('좌타', 'Left')],
+                    (v) => setP({ ...p, bats: v })
+                  )}
+                  <p className="top-speed">
+                    {L('포심 최고', 'Four-seam up to')}{' '}
+                    <b>{speedOf(kmhOf(0, SPEEDS - 1, p.slot))}</b>{' '}
+                    {speedLabel()}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+          <section>
+            <h3>
+              {batOnly
+                ? L('배팅볼 투수 폼', 'BP arm slot')
+                : L('투구 폼', 'Arm slot')}
+            </h3>
+            <div
+              className="slots"
+              role="radiogroup"
+              aria-label={
+                batOnly
+                  ? L('배팅볼 투수 폼', 'BP arm slot')
+                  : L('투구 폼', 'Arm slot')
+              }
+            >
+              {SLOT_NAMES.map((name, k) => {
+                const on = (batOnly ? bp.slot : p.slot) === k;
+                return (
+                  <button
+                    key={k}
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={L(name, SLOT_EN[k])}
+                    data-on={on}
+                    onClick={() =>
+                      batOnly
+                        ? setBp({ ...bp, slot: k })
+                        : setP({ ...p, slot: k })
+                    }
+                  >
+                    <SlotPose slot={k} hand={batOnly ? 0 : p.throws} />
+                    <span>{L(name, SLOT_EN[k])}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="note">
+              {!batOnly
+                ? L(...SLOT_NOTE[p.slot])
+                : bp.kind === 0
+                  ? L(
+                      '포심 배팅볼: 실제 홈런더비처럼 느리고 곧게 와요',
+                      'BP fastball: slow and straight, like a real derby'
+                    )
+                  : L(
+                      '이퓨스볼: 아주 느리게 높이 떠서 떨어져요. 끝까지 기다렸다 쳐야 하고, 느린 만큼 덜 날아가요',
+                      'Eephus: a slow, high lob. Wait on it, and it carries less'
+                    )}
+            </p>
+          </section>
+          {!batOnly && (
+            <section className="pitch-sec">
+              <h3>
+                {L('구종', 'Pitches')}{' '}
+                <b data-full={ready}>{others.length}/2</b>
+                <small>
+                  {L(
+                    '포심은 기본, 나머지 2가지를 골라요 · 옆으로 넘겨 보기',
+                    'Four-seam is standard, pick 2 more · scroll sideways'
+                  )}
+                </small>
+              </h3>
+              {/* 구종 카드 한 줄 (비슷한 구종끼리 이어서), 좌우로 넘김: 같은 너비라 글자가 잘리거나 겹치지 않음 */}
+              <div
+                ref={strip}
+                className="pitches"
+                role="group"
+                aria-label={L('구종 (포심 + 2가지)', 'Pitches (four-seam + 2)')}
+              >
+                {FAMILY_ORDER.map((t) => (
+                  <button
+                    key={t}
+                    role="checkbox"
+                    aria-checked={p.pitches.includes(t)}
+                    aria-disabled={t === BASE_PITCH || undefined}
+                    aria-label={L(PITCH_NAMES[t], TYPE_EN[t])}
+                    data-on={p.pitches.includes(t)}
+                    data-fixed={t === BASE_PITCH || undefined}
+                    onClick={() => toggle(t)}
+                  >
+                    <b>{L(PITCH_NAMES[t], TYPE_EN[t])}</b>
+                    {t === BASE_PITCH && <em>{L('기본', 'Standard')}</em>}
+                    <small>{L(...PITCH_NOTE[t])}</small>
+                    <i>
+                      {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
+                    </i>
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
         </div>
         <Button
@@ -2942,25 +2950,22 @@ const Setup = styled.div`
     margin: -4px;
     padding: 4px;
   }
-  .col {
-    display: flex;
-    flex-direction: column;
-    gap: 0.85em;
-    min-width: 0;
-  }
   .go {
     flex: none;
   }
-  /* 넓은 화면 (PC): 왼쪽 선수·투구 폼, 오른쪽 구종 (스크롤 없이 시작 단추까지) */
+  /* 넓은 화면 (PC): 위에 선수 | 투구 폼 두 칸, 아래에 구종 줄 (스크롤 없이 시작 단추까지) */
   @media (min-width: 900px) {
-    .card:has(.body[data-two='true']) {
-      width: min(62rem, 100%);
+    .card {
+      width: min(56rem, 100%);
     }
-    .body[data-two='true'] {
+    .body {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       align-items: start;
-      gap: 1.2em;
+      gap: 1em 1.4em;
+    }
+    .pitch-sec {
+      grid-column: 1 / -1;
     }
   }
   header {
@@ -3080,7 +3085,7 @@ const Setup = styled.div`
     }
   }
 
-  /* 투구 폼: 팔 각도 그림 카드 넷 */
+  /* 투구 폼: 그 폼의 투수 도트 그림 카드 넷 */
   .slots {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -3109,44 +3114,73 @@ const Setup = styled.div`
     color: ${C.text};
   }
 
-  /* 구종: 무리마다 한 줄 (이름표 + 카드 다섯 칸 자리), 카드는 이름 · 한 줄 설명 · 구속 */
+  /* 구종: 같은 너비 카드 한 줄 (이름 · 한 줄 설명 · 구속), 좌우로 넘김 */
   .pitches {
     display: flex;
-    flex-direction: column;
-    gap: 7px;
-  }
-  .family {
-    > span {
-      display: block;
-      margin-bottom: 3px;
-      font-size: 0.68em;
-      letter-spacing: 0.05em;
-      color: ${C.iceDeep};
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    /* 첫 카드가 둘레 여유 (4px)만큼 들어간 자리에 맞물리게 (처음에 저절로 4px 밀리지 않게) */
+    scroll-padding-inline: 4px;
+    /* 카드의 바깥 테두리가 잘리지 않게 둘레 여유, 아래는 스크롤 막대 자리 */
+    margin: 0 -4px;
+    padding: 4px 4px 8px;
+    scrollbar-width: thin;
+    scrollbar-color: ${C.line} transparent;
+    &[data-right='true'] {
+      mask-image: linear-gradient(
+        to right,
+        #000 calc(100% - 2.2em),
+        transparent
+      );
     }
-    > div {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 6px;
+    &[data-left='true'] {
+      mask-image: linear-gradient(
+        to left,
+        #000 calc(100% - 2.2em),
+        transparent
+      );
+    }
+    &[data-left='true'][data-right='true'] {
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 2.2em,
+        #000 calc(100% - 2.2em),
+        transparent
+      );
     }
     button {
+      flex: 0 0 7.4em;
+      scroll-snap-align: start;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 0.1em;
-      padding: 0.4em 0.45em;
+      gap: 0.15em;
+      padding: 0.45em 0.55em;
       text-align: left;
       b {
         font-size: 0.88em;
         font-weight: normal;
         white-space: nowrap;
       }
+      /* 포심: 늘 가짐 (누를 수 없음), 이름 아래 '기본' */
+      em {
+        font-style: normal;
+        font-size: 0.66em;
+        color: ${C.accent};
+      }
       small {
         font-size: 0.64em;
+        line-height: 1.3;
         color: ${C.faint};
       }
       i {
+        margin-top: auto;
         font-style: normal;
         font-size: 0.68em;
+        white-space: nowrap;
         color: ${C.sub};
       }
     }
@@ -3158,18 +3192,11 @@ const Setup = styled.div`
         color: ${C.sub};
       }
     }
-    /* 포심: 늘 가짐 (누를 수 없음), 이름 옆 '기본' */
     button[data-fixed='true'] {
       cursor: default;
-      b em {
-        margin-left: 0.4em;
-        font-style: normal;
-        font-size: 0.78em;
-        color: ${C.accent};
-      }
     }
   }
-  /* 휴대폰 가로: 높이가 낮으니 제목을 줄이고 두 칸 (왼쪽 선수·폼, 오른쪽 구종), 시작 단추는 아래에 늘 */
+  /* 휴대폰 가로: 높이가 낮으니 제목을 줄이고, 위에 선수 | 투구 폼 두 칸, 아래 구종 줄 (설명은 빼고 짧게) */
   ${LANDSCAPE_PHONE} {
     padding: 0.4em;
     .card {
@@ -3192,16 +3219,13 @@ const Setup = styled.div`
       }
     }
     .body {
-      gap: 0.5em;
-    }
-    .col {
-      gap: 0.5em;
-    }
-    .body[data-two='true'] {
       display: grid;
-      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       align-items: start;
-      gap: 0.8em;
+      gap: 0.5em 0.9em;
+    }
+    .pitch-sec {
+      grid-column: 1 / -1;
     }
     .preview canvas {
       height: 4.6em;
@@ -3213,56 +3237,28 @@ const Setup = styled.div`
       padding: 0.25em 0.3em 0.2em;
       font-size: 0.74em;
     }
+    .slots .pose {
+      height: 2.8em;
+    }
     .note {
       min-height: 0;
       margin-top: 0.35em;
       font-size: 0.72em;
     }
     h3 {
-      margin-bottom: 0.3em;
+      margin-bottom: 0.2em;
+    }
+    .pitches button {
+      flex-basis: 5.6em;
+      padding: 0.3em 0.45em;
       small {
         display: none;
       }
-    }
-    .pitches {
-      gap: 6px;
-    }
-    .family {
-      display: grid;
-      grid-template-columns: 3.5em 1fr;
-      align-items: center;
-      gap: 6px;
-      > span {
-        margin: 0;
-        font-size: 0.62em;
-        line-height: 1.2;
-        word-break: keep-all;
-      }
-      > div {
-        gap: 6px;
-      }
-    }
-    .family button {
-      min-width: 0;
-      padding: 0.3em 0.4em;
       b {
-        font-size: 0.7em;
-        letter-spacing: -0.03em;
-        white-space: normal;
-        word-break: keep-all;
-        line-height: 1.15;
-        /* '기본' 표시는 이름 아래 줄로 (좁은 칸에서 이름을 가리지 않게) */
-        em {
-          display: block;
-          margin-left: 0 !important;
-        }
+        font-size: 0.78em;
       }
       i {
-        font-size: 0.6em;
-        white-space: nowrap;
-      }
-      small {
-        display: none;
+        font-size: 0.62em;
       }
     }
     .go {
@@ -3282,56 +3278,22 @@ const Setup = styled.div`
     }
     .note {
       min-height: 0;
+      font-size: 0.72em;
     }
     .preview canvas {
       height: 5.4em;
     }
-    .note {
-      font-size: 0.72em;
-    }
-    /* 구종: 무리 이름표는 줄 왼쪽에 (세로 자리를 아낌), 카드는 한 줄 설명을 빼고 짧게 */
-    .pitches {
-      gap: 6px;
-    }
-    .family {
-      display: grid;
-      grid-template-columns: 2.6em 1fr;
-      align-items: center;
-      gap: 6px;
-      > span {
-        margin: 0;
-        font-size: 0.62em;
-        line-height: 1.2;
-        word-break: keep-all;
-      }
-      > div {
-        gap: 6px;
-      }
-      /* 영어 무리 이름 ('Specialty' · 'Breaking')은 길어서 칸을 넓힘 (단추를 덮지 않게) */
-      &:lang(en) {
-        grid-template-columns: 3.5em 1fr;
-      }
-    }
-    .family button {
-      padding: 0.35em 0.3em;
+    .pitches button {
+      flex-basis: 6.4em;
+      padding: 0.4em 0.5em;
       b {
-        font-size: 0.74em;
-        letter-spacing: -0.04em;
-        /* 칸은 가장 긴 낱말 너비까지 줄어듦: 두 낱말 이름 ('Knuckle curve')은 두 줄, '기본'은 이름 아래 줄 (Four-seam 칸이 넓어지지 않게) */
-        white-space: normal;
-        word-break: keep-all;
-        line-height: 1.15;
-        em {
-          display: block;
-          margin-left: 0 !important;
-        }
-      }
-      i {
-        font-size: 0.6em;
-        white-space: nowrap;
+        font-size: 0.8em;
       }
       small {
-        display: none;
+        font-size: 0.6em;
+      }
+      i {
+        font-size: 0.62em;
       }
     }
   }
