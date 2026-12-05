@@ -120,6 +120,7 @@ import {
   OUTER,
   warm,
   warmBat,
+  whenPitcherSprite,
   zoneAt,
 } from './baseball3d';
 import { loadBaseballPlayer, saveBaseballPlayer } from './store';
@@ -363,8 +364,6 @@ const SLOT_NOTE: [string, string][] = [
     'Submarine: crouch and release near the ground. Slow, but the ball rises',
   ],
 ];
-/** 폼 그림의 팔 각도 (도, 수평에서 위로 +) */
-const SLOT_ANGLE = [82, 45, 4, -38];
 /** 비슷한 구종끼리 (고르기 창의 줄, 고른 셋의 1·2·3 차례도 이 차례): 빠른 공 · 휘는 공 · 떨어지는 공 · 특수 구종 */
 const PITCH_GROUPS: [string, string, number[]][] = [
   ['빠른 공', 'Fastballs', [0, 8, 4]],
@@ -2005,7 +2004,7 @@ function PlayerSetup({
                       data-on={bp.slot === k}
                       onClick={() => setBp({ ...bp, slot: k })}
                     >
-                      <ArmIcon angle={SLOT_ANGLE[k]} left={false} />
+                      <SlotPose slot={k} hand={0} />
                       <span>{L(name, SLOT_EN[k])}</span>
                     </button>
                   ))}
@@ -2064,7 +2063,7 @@ function PlayerSetup({
                         data-on={p.slot === k}
                         onClick={() => setP({ ...p, slot: k })}
                       >
-                        <ArmIcon angle={SLOT_ANGLE[k]} left={p.throws === 1} />
+                        <SlotPose slot={k} hand={p.throws} />
                         <span>{L(name, SLOT_EN[k])}</span>
                       </button>
                     ))}
@@ -2148,39 +2147,44 @@ function PlayerSetup({
   );
 }
 
-/** 폼 그림: 몸과 던지는 팔 각도 (포수 쪽에서 본 모습, 오른손은 화면 왼쪽으로 팔을 뻗음) */
-function ArmIcon({ angle, left }: { angle: number; left: boolean }) {
-  const a = (angle * Math.PI) / 180;
-  const sx = 16;
-  const sy = 12;
-  const dir = left ? 1 : -1;
-  const ex = sx + dir * Math.cos(a) * 11;
-  const ey = sy - Math.sin(a) * 11;
-  return (
-    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden>
-      <circle cx="16" cy="6" r="3.2" fill="currentColor" />
-      <path
-        d="M16 10 V21 M16 21 L12 30 M16 21 L20 30"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        fill="none"
-        strokeLinecap="square"
-      />
-      <path
-        d={`M${sx} ${sy} L${sx - dir * 5} ${sy + 6}`}
-        stroke="currentColor"
-        strokeWidth="2"
-        opacity="0.55"
-      />
-      <path
-        d={`M${sx} ${sy} L${ex.toFixed(1)} ${ey.toFixed(1)}`}
-        stroke="#ffe27a"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-      />
-      <circle cx={ex} cy={ey} r="2" fill="#ffffff" />
-    </svg>
-  );
+/** 투구 폼 단추 그림: 그 폼의 실제 투수 도트 그림을 공을 놓는 순간으로 (그린 자리만 잘라서, 왼손이면 거울) */
+function SlotPose({ slot, hand }: { slot: number; hand: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const draw = () => {
+      const cv = ref.current;
+      if (!cv) return;
+      const sp = pitcherAt(RELEASE_PHASE, slot).c;
+      const px = sp
+        .getContext('2d')!
+        .getImageData(0, 0, sp.width, sp.height).data;
+      let [x1, y1, x2, y2] = [sp.width, sp.height, -1, -1];
+      for (let y = 0; y < sp.height; y++)
+        for (let x = 0; x < sp.width; x++)
+          if (px[(y * sp.width + x) * 4 + 3] > 24) {
+            if (x < x1) x1 = x;
+            if (x > x2) x2 = x;
+            if (y < y1) y1 = y;
+            if (y > y2) y2 = y;
+          }
+      if (x2 < 0) return;
+      cv.width = x2 - x1 + 1;
+      cv.height = y2 - y1 + 1;
+      const g = cv.getContext('2d')!;
+      g.clearRect(0, 0, cv.width, cv.height);
+      g.save();
+      if (hand) {
+        g.translate(cv.width, 0);
+        g.scale(-1, 1);
+      }
+      g.drawImage(sp, -x1, -y1);
+      g.restore();
+    };
+    // 영상 그림을 불러오기 전에는 대신 그린 투수, 불러오면 다시 그림
+    draw();
+    return whenPitcherSprite(slot, draw);
+  }, [slot, hand]);
+  return <canvas ref={ref} className="pose" aria-hidden />;
 }
 
 /** 미리 보기 틀 (판 좌표): 네 폼의 동작 전부가 들어가고 투수판 가운데를 축으로 좌우 같게 (왼손으로 뒤집어도 제자리) */
@@ -2934,8 +2938,9 @@ const Setup = styled.div`
     display: flex;
     flex-direction: column;
     gap: 0.85em;
-    /* 스크롤 막대가 단추에 붙지 않게 */
-    padding-right: 2px;
+    /* 단추의 바깥 테두리가 스크롤 칸 가장자리에서 잘리지 않게 안쪽 여유 (자리는 그대로) */
+    margin: -4px;
+    padding: 4px;
   }
   .col {
     display: flex;
@@ -2994,29 +2999,21 @@ const Setup = styled.div`
       color: ${C.faint};
     }
   }
-  /* 고르는 단추: 테두리를 단추 안쪽에 그림 (바깥 테두리는 붙은 옆 단추가 덮거나 스크롤 칸 가장자리에서 잘림) */
+  /* 고르는 단추: 첫 화면 난이도·쪽 고르기와 같은 모양 (시작 단추는 공통 Button 그대로)
+     테두리는 바깥 2px라 단추 사이는 6px 이상 띄움 (붙으면 옆 단추가 테두리를 덮음) */
   .body button {
     border: 0;
     font: inherit;
     cursor: pointer;
     color: ${C.sub};
     background: ${C.panelDeep};
-    box-shadow: inset 0 0 0 2px ${C.line};
+    ${pixelBox(C.line)}
     -webkit-tap-highlight-color: transparent;
   }
-  .body button:hover:not([data-on='true']):not([data-fixed='true']) {
-    box-shadow: inset 0 0 0 2px ${C.lineStrong};
-  }
-  /* 고른 것: 밝은 테두리 + 조금 밝은 바탕 */
+  /* 고른 것: 테두리·글자만 밝게 */
   .body button[data-on='true'] {
     color: ${C.ice};
-    background: #16305a;
-    box-shadow: inset 0 0 0 2px ${C.accent};
-  }
-  /* 키보드 초점: 안쪽 점선 (칸 밖으로 나가 잘리지 않게) */
-  .body button:focus-visible {
-    outline: 2px dashed ${C.ice};
-    outline-offset: -5px;
+    ${pixelBox(C.accent)}
   }
 
   /* 투수 미리 보기 + 손 고르기 */
@@ -3033,9 +3030,9 @@ const Setup = styled.div`
     /* 칸 너비는 그림 너비대로 (네 폼 동작이 다 들어가는 틀이라 옆으로 넓음): 고정 너비면 옆 글을 덮음 */
     flex: none;
     padding: 0.3em 0.3em 0.2em;
-    /* 배경은 캔버스에 경기장 도트 그림으로 (PitcherPreview), 테두리는 안쪽 */
+    /* 배경은 캔버스에 경기장 도트 그림으로 (PitcherPreview) */
     background: #1b2c4c;
-    box-shadow: inset 0 0 0 2px ${C.line};
+    ${pixelBox(C.line)}
     canvas {
       display: block;
       height: 7.5em;
@@ -3092,9 +3089,16 @@ const Setup = styled.div`
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 0.15em;
-      padding: 0.45em 0.1em 0.4em;
+      gap: 0.25em;
+      padding: 0.45em 0.2em 0.4em;
       font-size: 0.8em;
+    }
+    /* 그 폼으로 공을 놓는 투수 도트 그림 (모두 같은 높이) */
+    .pose {
+      display: block;
+      height: 3.4em;
+      width: auto;
+      image-rendering: pixelated;
     }
   }
   .note {
@@ -3122,7 +3126,7 @@ const Setup = styled.div`
     > div {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      gap: 5px;
+      gap: 6px;
     }
     button {
       display: flex;
@@ -3221,13 +3225,13 @@ const Setup = styled.div`
       }
     }
     .pitches {
-      gap: 4px;
+      gap: 6px;
     }
     .family {
       display: grid;
       grid-template-columns: 3.5em 1fr;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
       > span {
         margin: 0;
         font-size: 0.62em;
@@ -3235,7 +3239,7 @@ const Setup = styled.div`
         word-break: keep-all;
       }
       > div {
-        gap: 4px;
+        gap: 6px;
       }
     }
     .family button {
@@ -3245,6 +3249,7 @@ const Setup = styled.div`
         font-size: 0.7em;
         letter-spacing: -0.03em;
         white-space: normal;
+        word-break: keep-all;
         line-height: 1.15;
         /* '기본' 표시는 이름 아래 줄로 (좁은 칸에서 이름을 가리지 않게) */
         em {
@@ -3286,13 +3291,13 @@ const Setup = styled.div`
     }
     /* 구종: 무리 이름표는 줄 왼쪽에 (세로 자리를 아낌), 카드는 한 줄 설명을 빼고 짧게 */
     .pitches {
-      gap: 5px;
+      gap: 6px;
     }
     .family {
       display: grid;
       grid-template-columns: 2.6em 1fr;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
       > span {
         margin: 0;
         font-size: 0.62em;
@@ -3300,7 +3305,7 @@ const Setup = styled.div`
         word-break: keep-all;
       }
       > div {
-        gap: 4px;
+        gap: 6px;
       }
       /* 영어 무리 이름 ('Specialty' · 'Breaking')은 길어서 칸을 넓힘 (단추를 덮지 않게) */
       &:lang(en) {
@@ -3308,12 +3313,13 @@ const Setup = styled.div`
       }
     }
     .family button {
-      padding: 0.35em 0.4em;
+      padding: 0.35em 0.3em;
       b {
         font-size: 0.74em;
         letter-spacing: -0.04em;
         /* 칸은 가장 긴 낱말 너비까지 줄어듦: 두 낱말 이름 ('Knuckle curve')은 두 줄, '기본'은 이름 아래 줄 (Four-seam 칸이 넓어지지 않게) */
         white-space: normal;
+        word-break: keep-all;
         line-height: 1.15;
         em {
           display: block;

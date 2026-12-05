@@ -1074,6 +1074,16 @@ const sheets: Record<number, HTMLImageElement> =
         ])
       )
     : {};
+/** 그 폼의 영상 도트 그림을 다 불러오면 cb (이미 됐거나 영상 그림을 안 쓰면 바로), 돌려준 함수로 그만 기다림 */
+export function whenPitcherSprite(slot: number, cb: () => void) {
+  const s = sheets[slot];
+  if (!s || (s.complete && s.naturalWidth)) {
+    cb();
+    return () => {};
+  }
+  s.addEventListener('load', cb);
+  return () => s.removeEventListener('load', cb);
+}
 /**
  * 영상 도트 그림 한 장의 왼쪽 위 (화면 점): 디딤발 신발 바닥을 투수판 위에 맞추고,
  * 장마다 옆으로 옮김 (홈 쪽으로 곧게 · 마무리는 가운데로)
