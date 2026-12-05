@@ -166,10 +166,8 @@ export default function DerbyMatch({
     <MatchView
       kind="baseball"
       rulesKind="derby"
-      mode={L(
-        `홈런더비 · ${levelName(level)}`,
-        `Home Run Derby · ${levelName(level)}`
-      )}
+      // 제목이 이미 '홈런더비'라 아래 줄은 '혼자 · 난이도' (컴퓨터와 할 때의 '컴퓨터 · 난이도'처럼)
+      mode={L(`혼자 · ${levelName(level)}`, `Solo · ${levelName(level)}`)}
       onExit={onExit}
       players={[
         { icon: UI.icon(1), name: nameOf(tour, ME), active: !over },
