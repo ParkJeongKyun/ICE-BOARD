@@ -74,6 +74,10 @@ describe('야구 규칙', () => {
     for (let k = 0; k < 3; k++) g = pa(g, 2, 30, TAKE);
     expect(g.last!.outcome).toBe('strikeout');
     expect(g.outs).toBe(1);
+    // 삼진은 던진 쪽 (초는 홈 투수)에 쌓임
+    expect(g.ks).toEqual([1, 0]);
+    for (let k = 0; k < 3; k++) g = pa(g, 2, 30, TAKE);
+    expect(g.ks).toEqual([2, 0]);
   });
 
   it('맞힘: 타이밍·높이·좌우가 맞을수록 세고, 볼을 치면 약하고, 많이 빗나가면 헛스윙', () => {

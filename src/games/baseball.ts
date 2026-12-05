@@ -292,6 +292,8 @@ export type Baseball = {
   pending: number | null;
   /** 쪽마다 던진 공 수 (0 홈 · 1 원정) */
   pitches: [number, number];
+  /** 쪽마다 잡은 삼진 수 (0 홈 · 1 원정, 낫아웃도 삼진) */
+  ks: [number, number];
   moves: number[];
   result: Side | 'draw' | null;
   reason: string | null;
@@ -360,6 +362,7 @@ export const newBaseball = (): Baseball => ({
   halfBase: 0,
   pending: null,
   pitches: [0, 0],
+  ks: [0, 0],
   moves: [],
   result: null,
   reason: null,
@@ -1011,6 +1014,12 @@ function settle(
     halfBase,
     pending: null,
     pitches: g.pitches,
+    ks:
+      outcome === 'strikeout'
+        ? pitcher(g) === 0
+          ? [g.ks[0] + 1, g.ks[1]]
+          : [g.ks[0], g.ks[1] + 1]
+        : g.ks,
     moves,
     result,
     reason,

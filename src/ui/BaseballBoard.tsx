@@ -1445,6 +1445,11 @@ export default function BaseballBoard({
   const slide = (dx: number, dy: number) =>
     placeBat(pos.current[0] + dx, pos.current[1] + dy);
   const side = (s: Side) => (s === 1 ? L('원정', 'Away') : L('홈', 'Home'));
+  /** 투구 수·삼진을 보여 줄 투수: 지금 던지는 쪽, 공수 교대 쉼 동안은 방금 던진 쪽 (마지막 삼진도 보이게) */
+  const mound: Side =
+    rest === 'turn' && shown.half === game.half
+      ? ((1 - pitcher(shown)) as Side)
+      : pitcher(shown);
   /** 손가락: 판 아래 투구 단추 (상대가 칠 차례) */
   const pitchPad =
     touch && !setup && game.result === null && batter(game) !== me;
@@ -1626,9 +1631,23 @@ export default function BaseballBoard({
               : ''}
           </span>
         ) : (
-          <span className="pc">
-            {L('투구 수', 'Pitches')} · {side(0)} <b>{shown.pitches[0]}</b> ·{' '}
-            {side(1)} <b>{shown.pitches[1]}</b>
+          <span
+            className="pc"
+            aria-label={L(
+              `${side(mound)} 투수 투구 수 ${shown.pitches[mound]} · 삼진 ${shown.ks[mound]}`,
+              `${side(mound)} pitcher: ${shown.pitches[mound]} pitches · ${shown.ks[mound]} K`
+            )}
+          >
+            {/* 지금 던지는 투수만: 투구 수와 삼진 (KKK처럼 쌓임, 많으면 K×n) */}
+            {side(mound)} · {L('투구 수', 'Pitches')}{' '}
+            <b>{shown.pitches[mound]}</b>
+            {shown.ks[mound] > 0 && (
+              <span className="ks">
+                {shown.ks[mound] <= 9
+                  ? 'K'.repeat(shown.ks[mound])
+                  : `K×${shown.ks[mound]}`}
+              </span>
+            )}
           </span>
         )}
       </Clock>
@@ -3717,6 +3736,11 @@ const Clock = styled.div`
     }
   }
   b {
+  .ks {
+    margin-left: 0.4em;
+    letter-spacing: 0.05em;
+    color: #ff6b7a;
+  }
     font-weight: 400;
     color: ${C.text};
   }
