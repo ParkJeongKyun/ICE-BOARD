@@ -1516,7 +1516,11 @@ export default function BaseballBoard({
   return (
     <Wrap>
       {derby && shown.derby ? (
-        <Board aria-label={L('점수판', 'Scoreboard')} data-derby>
+        <Board
+          className="score"
+          aria-label={L('점수판', 'Scoreboard')}
+          data-derby
+        >
           <div className="inn">{derby.round}</div>
           <div className="score">
             <span data-me>
@@ -1536,7 +1540,7 @@ export default function BaseballBoard({
           </div>
         </Board>
       ) : (
-        <Board aria-label={L('점수판', 'Scoreboard')}>
+        <Board className="score" aria-label={L('점수판', 'Scoreboard')}>
           <div className="inn">
             {L(
               `${shown.inning + 1}회 ${shown.half === 0 ? '초' : '말'}`,
@@ -1570,7 +1574,7 @@ export default function BaseballBoard({
           </div>
         </Board>
       )}
-      <Clock aria-live="off">
+      <Clock className="clock" aria-live="off">
         {pitchTurn ? (
           <span
             className="left"
@@ -1702,9 +1706,10 @@ export default function BaseballBoard({
               </BatterTag>
             )}
             {banner}
-            {/* 방금 공: 온 자리·휘두른 배트 자리·타이밍 (결과가 나올 때 바뀜) */}
-            {shown.last && shown.last.pitch !== CLOCK && (
+            {/* 방금 공: 온 자리·휘두른 배트 자리·타이밍 (구속 표시와 함께 떴다 사라짐) */}
+            {speedTag && shown.last && shown.last.pitch !== CLOCK && (
               <LastPitch
+                key={`last-${speedTag.at}`}
                 left={boxLeft}
                 pitch={shown.last.pitch}
                 swing={shown.last.swing}
@@ -3144,27 +3149,67 @@ const Wrap = styled.div`
   }
   /* 터치 단추·터치패드 높이 */
   --pad-h: 132px;
-  /* 휴대폰 가로: 높이가 모자라 경기장 오른쪽에 터치 단추를 세로로 (경기장이 작아지지 않게) */
+  /*
+   * 휴대폰 가로: 엄지 배치. 가운데 경기장 (세로를 다 씀), 왼쪽은 점수판과 배트 터치패드 (던질 때는 구종),
+   * 오른쪽은 피치 클락·구속과 스윙 단추 (던질 때는 던지기), 아래 안내 한 줄
+   * 단추 칸 (BatPad·PitchPad)은 풀어 놓고 (display: contents) 안의 것을 왼쪽·오른쪽 칸에 둠
+   */
   ${LANDSCAPE_PHONE} {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-    gap: 0.3em 0.5em;
-    > * {
-      grid-column: 1 / -1;
+    grid-template-columns: minmax(7rem, 1fr) minmax(0, 2.6fr) minmax(7rem, 1fr);
+    /* 첫 줄은 높이를 정해 둠 (경기장이 두 줄에 걸쳐 있어 auto면 경기장 크기와 줄 높이가 서로 따라 커짐) */
+    grid-template-rows: 5.2rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      'score field clock'
+      'lpad field rpad'
+      'hint hint hint';
+    gap: 0.35em 0.5em;
+    > .score {
+      grid-area: score;
+      align-self: stretch;
+      overflow: hidden;
+      flex-wrap: wrap;
+      gap: 0.2em 0.5em;
+      padding: 0.3em 0.45em;
+      font-size: 0.72em;
+    }
+    > .clock {
+      grid-area: clock;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      height: 4.4em;
+      line-height: 1.4em;
+      font-size: 0.72em;
     }
     > .field {
-      grid-column: 1;
-      grid-row: 3;
+      grid-area: field;
+      /* 칸을 꽉 채움 (가운데 맞춤이면 그림 크기를 따라 커져 경기장이 칸 밖으로 넘침) */
+      align-self: stretch;
+      width: 100%;
     }
     > .pads {
-      grid-column: 2;
-      grid-row: 3;
-      width: 10.5rem;
-      height: auto;
+      display: contents;
+    }
+    .pads .pad,
+    .pads .types {
+      grid-area: lpad;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+    .pads .swings,
+    .pads .throw {
+      grid-area: rpad;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+    .pads .swings .row {
       flex-direction: column;
     }
-    .hint {
+    > .hint {
+      grid-area: hint;
       font-size: 0.72em;
       white-space: nowrap;
       overflow: hidden;
@@ -3510,6 +3555,23 @@ const BatterTag = styled.div`
 /** 방금 공 칸: 타구 지도 (캔버스 아래 구석 MAP)와 같은 너비로 바로 위에, 타자 반대쪽 (우타 오른쪽 · 좌타 왼쪽) */
 const LastBox = styled.figure<{ $left: boolean }>`
   position: absolute;
+  /* 구속 표시 (SpeedTag)와 같은 때에 떴다가 사라짐 */
+  animation: lastIn 3.2s steps(8) forwards;
+  @keyframes lastIn {
+    0% {
+      opacity: 0;
+    }
+    8%,
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
   display: flex;
   align-items: center;
   margin: 0;

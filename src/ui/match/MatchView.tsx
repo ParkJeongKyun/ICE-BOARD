@@ -195,7 +195,7 @@ export default function MatchView({
         {rules && <Rules kind={kind} onClose={() => setRules(false)} />}
         {settings && <Settings onClose={() => setSettings(false)} />}
 
-        <Players>
+        <Players className="players">
           {players.map((p, k) => (
             <div key={k} className="p" data-active={p.active}>
               <img className="chip" src={p.icon} alt="" />
@@ -451,6 +451,100 @@ const Wrap = styled.main<{ $fill: boolean }>`
     }
   }
 
+  /*
+   * 꽉 채우는 게임 (야구)의 휴대폰 가로: 위에 얇은 줄 하나 (나가기·이름·두 사람·상태 | 단추),
+   * 그 아래는 판이 화면을 다 씀 (판 안에서 왼쪽·오른쪽 엄지 단추와 가운데 경기장)
+   */
+  ${(p) =>
+    p.$fill &&
+    `
+    @media (orientation: landscape) and (max-height: 540px) {
+      && {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas: 'side bar' 'stage stage';
+        gap: 0.3em 0.6em;
+        padding-top: max(0.35em, env(safe-area-inset-top));
+        padding-bottom: max(0.35em, env(safe-area-inset-bottom));
+      }
+      && .side {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.5em;
+        min-width: 0;
+        font-size: 0.78em;
+      }
+      && .side > header {
+        width: auto;
+        flex: none;
+        gap: 0.45em;
+      }
+      && .side > header button {
+        padding-left: 0.55em;
+        padding-right: 0.55em;
+      }
+      /* 게임 이름이 글자마다 줄바꿈되지 않게 한 줄로 */
+      && .side > header .title {
+        white-space: nowrap;
+      }
+      && .players {
+        width: auto;
+        flex: none;
+      }
+      && .players .p {
+        padding: 0.25em 0.55em;
+      }
+      /* 말풍선·감정 표현은 이름표 아래로 (위는 화면 끝) */
+      && .players .p > em {
+        bottom: auto;
+        top: calc(100% + 0.3em);
+      }
+      && .players .p > img:not(.chip) {
+        bottom: auto;
+        top: calc(100% - 0.3em);
+      }
+      && .status {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      && .bar {
+        flex-direction: row;
+        align-self: center;
+        width: auto;
+        padding: 0;
+        font-size: 0.78em;
+      }
+      && .bar > div {
+        flex-wrap: nowrap;
+        gap: 0.35em;
+      }
+      /* 위 줄 단추는 낮게 (경기장에 높이를 더 주려고) */
+      && .side button,
+      && .bar button {
+        min-height: 0;
+        height: 2.5em;
+        padding-top: 0;
+        padding-bottom: 0;
+      }
+      && .bar .toggle {
+        width: 2.5em;
+        height: 2.5em;
+        padding: 0;
+      }
+      && .bar .toggle img {
+        width: 70%;
+        height: auto;
+      }
+      /* 감정 표현 고르기는 단추 아래로 펼침 */
+      && .bar .fan {
+        bottom: auto;
+        top: calc(100% + 10px);
+      }
+    }
+  `}
   .status {
     margin: 0;
     font-size: 0.95em;
