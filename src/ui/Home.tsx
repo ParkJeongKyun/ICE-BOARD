@@ -346,7 +346,23 @@ export default function Home({
       )}
 
       <footer>
-        {/* 개인정보 처리방침은 ICE 웹사이트의 것을 함께 씀 (ICE BOARD 항목 있음) */}
+        {/* 문서 (하는 법·규칙)는 ICE-DOCS 사이트, 개발자 소개·개인정보 처리방침은 ICE 웹사이트의 것을 함께 씀 (ICE BOARD 항목 있음) */}
+        <a
+          href={`https://docs.ice-forensic.com/${getLang()}/board`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {L('문서', 'Docs')}
+        </a>{' '}
+        ·{' '}
+        <a
+          href={`https://www.ice-forensic.com/${getLang()}/about`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {L('개발자 소개', 'About the developer')}
+        </a>{' '}
+        ·{' '}
         <a
           href={`https://www.ice-forensic.com/${getLang()}/privacy`}
           target="_blank"
