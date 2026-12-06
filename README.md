@@ -11,6 +11,8 @@ https://docs.ice-forensic.com/ko/board ([ICE-DOCS](https://github.com/ParkJeongK
 
 규칙 (`src/ui/Rules.tsx`의 [규칙] 화면 글)이나 야구 계산을 바꾸면 문서 사이트의 같은 내용도 함께 고침.
 
+도트 그림 (야구 투수·타자 스프라이트 시트, 구장 배경, 기물·아이콘)을 직접 다시 찍어 넣는 법은 [ART.md](ART.md).
+
 ## 개발
 
 ```sh
