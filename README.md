@@ -9,7 +9,7 @@ https://board.ice-forensic.com/
 하는 법, 온라인 연결, 알려진 한계, 게임별 규칙, 야구 투구·타격 메커니즘은 문서 사이트에 있음:
 https://docs.ice-forensic.com/ko/board ([ICE-DOCS](https://github.com/ParkJeongKyun/ICE-DOCS) `docs/ko/board.md`, `docs/ko/board/`, 영어는 `docs/en/board…`)
 
-규칙 (`src/ui/Rules.tsx`의 [규칙] 화면 글)이나 야구 계산을 바꾸면 문서 사이트의 같은 내용도 함께 고침.
+규칙 (`src/ui/screens/Rules.tsx`의 [규칙] 화면 글)이나 야구 계산을 바꾸면 문서 사이트의 같은 내용도 함께 고침.
 
 도트 그림 (야구 투수·타자 스프라이트 시트, 구장 배경, 기물·아이콘)을 직접 다시 찍어 넣는 법은 [ART.md](ART.md).
 
@@ -51,14 +51,17 @@ Docker 이미지가 없으면 `docker build -t ice-board-nat-host nat-lab/client
 - `src/net/` 온라인
   - `room.ts` 방 번호 연결 (PeerJS), `link.ts`·`code.ts` 서버 없는 코드 연결, `conn.ts` 둘이 같이 쓰는 모양
   - `protocol.ts` 주고받는 메시지와 받은 것 확인, `session.ts` 대전 진행 (받은 메시지·내 행동 → 새 상태 + 보낼 메시지, 방장 기준)
-- `src/ui/` 화면
-  - `games.tsx` 게임 등록표 (화면 쪽): 판·쪽 그림·상태 글·결과 글·잡은 기물·시점·한 화면 둘이 여부
-  - `match/` 대전 화면 (컴퓨터와·한 화면 둘이·온라인이 같은 `MatchView`)
-  - 판: `Board` (오목)·`OthelloBoard`·`ChessBoard`·`JanggiBoard`·`CardBoard`·`BattleBoard`·`BaseballBoard` (3D 장면 `baseball3d`), 같이 쓰는 것 `boardKit` (끌어 놓기 포함)·`view3d`·`iceFx`·`Banner`
-  - 야구 판은 `baseball/` 폴더: `BaseballBoard` (경기 화면: 상태·입력·다시 보기), `PlayerSetup` (선수 고르기 창·미리 보기), `draw` (캔버스 그리기), `parts` (터치패드·타이밍 막대·방금 공 칸), `styles`, `text` (이름·설명 글), `common` (같이 쓰는 값·타입). 3D 장면과 도트 그림 (스프라이트 시트·구장 배경)은 그대로 `src/ui/` (BASEBALL 저장소 스크립트가 거기에 씀)
-  - 배경 음악 `music` (Web Audio 합성)
-  - 첫 화면 `Home`, 연결 `Room`·`Connect`·`Qr`·`QrScan`, `Chat`·`Rules`·`Settings`·`Confirm`, 저장 `store`
-  - 다국어 `i18n` (글 쓰는 자리에서 `L('한국어', 'English')`, 규칙·통신이 준 한국어는 `tr`), 도트 아이콘 `icons`, Esc 겹창 처리 `escape`
+- `src/ui/` 화면 (공통은 바로 아래: 게임 등록표 `games.tsx`, 꾸밈 `theme`, 저장 `store`, 다국어 `i18n` (글 쓰는 자리에서 `L('한국어', 'English')`, 규칙·통신이 준 한국어는 `tr`), 단위 `units`, 효과음 `sfx`, 배경 음악 `music` (Web Audio 합성), 도트 아이콘 `icons`, 확인 창 `Confirm`, Esc 겹창 처리 `escape`, 화면 나눠 받기 `lazyLoad`)
+  - `screens/` 첫 화면 `Home`·`Rules`·`Settings`·링크 미리 보기 `OgCard`·게임 아이콘 `gameIcon`
+  - `match/` 대전 화면 (컴퓨터와·한 화면 둘이·온라인이 같은 `MatchView`, 홈런더비 `DerbyMatch`), `Chat`·감정 표현
+  - `online/` 방 `Room`·코드 연결 `Connect`·`Qr`·`QrScan`·같은 와이파이 돕기 `lanAssist`·링크 `links`
+  - `boards/` 판: `OmokBoard`·`OthelloBoard`·`ChessBoard`·`JanggiBoard`·`CardBoard`·`BattleBoard` (+ 도트 그림 `chessPixel`·`janggiPixel`·`battlePixel`·`pieces3d`·`pixel`), 같이 쓰는 것 `boardKit` (끌어 놓기 포함)·`view3d`·`iceFx`·`Banner`
+  - `tetris/` 테트리스 (`TetrisGame`·그리기 `draw`·`styles`)
+  - `baseball/` 야구
+    - 경기 화면 `BaseballBoard` (상태·입력), 승부 다시 보기 `replay`, 그리기 고리 `drawLoop`, 점수판 `ScoreBoard`, 캔버스 그리기 `draw`, 부품 `parts` (터치패드·타이밍 막대·방금 공 칸), `styles`, 글 `text`, 같이 쓰는 값 `common`
+    - 선수 고르기 창 `PlayerSetup` (+ 미리 보기 `PitcherPreview`, `setupStyles`)
+    - `scene/` 3D 장면: 카메라·존 `camera`, 공 궤적·타구 `flight`, 경기장 `field`, 입체 그리기 `render`, 투수 `pitcher`, 타자 `batter`, 배트 `bat`, 미리 그리기 `warm`
+    - `art/` 도트 그림: 스프라이트 시트 PNG·칸 정보·관절 자료, 구장 배경 `stadiumBackdrop`, 게임 색 `palette` (BASEBALL 저장소 변환 스크립트가 여기에 씀). 고치는 법은 [ART.md](ART.md)
 
 게임을 새로 넣으려면: `src/games/`에 규칙 → `rules.ts`의 `RULES`에 한 줄 → `ui/games.tsx`에 한 칸. `tests/rules.conformance.test.ts`가 새 게임도 저절로 검사함.
 
