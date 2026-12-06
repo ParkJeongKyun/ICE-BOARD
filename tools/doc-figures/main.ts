@@ -22,7 +22,7 @@ import {
   windupMs,
   followMs,
   battedPath,
-} from '../../src/ui/baseball3d';
+} from '../../src/ui/baseball/scene';
 import {
   MIDDLE,
   PITCH_NAMES,

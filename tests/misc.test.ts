@@ -11,8 +11,13 @@ import {
 } from '../src/games/omok';
 import { aiMove, type Level } from '../src/games/omokAi';
 import { RULES, isGameId, undoMoves } from '../src/games/rules';
-import { cellOf, chessLayout, hitSquare, squareAt } from '../src/ui/chessPixel';
-import { hit, layout, pointOf } from '../src/ui/pixel';
+import {
+  cellOf,
+  chessLayout,
+  hitSquare,
+  squareAt,
+} from '../src/ui/boards/chessPixel';
+import { hit, layout, pointOf } from '../src/ui/boards/pixel';
 
 function rng(seed: number) {
   let s = seed;

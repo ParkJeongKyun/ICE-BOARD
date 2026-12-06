@@ -30,7 +30,7 @@ import {
   project,
   stadium,
   OUTER,
-} from '../baseball3d';
+} from './scene';
 import { L } from '../i18n';
 import { Button, C, PHONE, backdrop, dialogCard, pixelBox } from '../theme';
 import { BpPick, LANDSCAPE_PHONE, Player, windupPhase } from './common';

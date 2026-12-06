@@ -9,10 +9,10 @@ import type { Level } from './games/omokAi';
 import { isGameId, type AnyGame, type GameId, type Side } from './games/rules';
 import type { Conn } from './net/conn';
 import type { Role, Session } from './net/session';
-import { answerFromHash, joinFromHash, roomFromHash } from './ui/links';
+import { answerFromHash, joinFromHash, roomFromHash } from './ui/online/links';
 import { GAMES, preloadBoards, type PickId } from './ui/games';
 import { LoadFail, lazyLoad, whenIdle } from './ui/lazyLoad';
-import Home from './ui/Home';
+import Home from './ui/screens/Home';
 import { AiMatch, LocalMatch, OnlineMatch } from './ui/match';
 import {
   loadAi,
@@ -34,13 +34,13 @@ import { Global } from './ui/theme';
 import { useLang } from './ui/i18n';
 
 // 첫 화면에 없는 화면은 열 때 불러옴 (처음 받는 양을 줄임)
-const TetrisGame = lazyLoad(() => import('./ui/TetrisGame'));
+const TetrisGame = lazyLoad(() => import('./ui/tetris/TetrisGame'));
 const DerbyMatch = lazyLoad(() => import('./ui/match/DerbyMatch'));
-const OgCard = lazyLoad(() => import('./ui/OgCard'));
-const Room = lazyLoad(() => import('./ui/Room'));
-const Connect = lazyLoad(() => import('./ui/Connect'));
+const OgCard = lazyLoad(() => import('./ui/screens/OgCard'));
+const Room = lazyLoad(() => import('./ui/online/Room'));
+const Connect = lazyLoad(() => import('./ui/online/Connect'));
 const AnswerRelay = lazyLoad(() =>
-  import('./ui/Connect').then((m) => ({ default: m.AnswerRelay }))
+  import('./ui/online/Connect').then((m) => ({ default: m.AnswerRelay }))
 );
 
 type Screen =

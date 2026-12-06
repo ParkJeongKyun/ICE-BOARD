@@ -23,7 +23,7 @@ import {
   shadowOf,
   targetOf,
   OUTER,
-} from '../baseball3d';
+} from './scene';
 import { Anim, MAP, Mark, SPIN, SPIN_MS } from './common';
 
 export function drawZone(

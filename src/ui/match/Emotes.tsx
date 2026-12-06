@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
 import { EMOTE_COUNT } from '../../net/protocol';
-import { EMOTE_ICONS, emoteIcon } from '../emotePixel';
+import { EMOTE_ICONS, emoteIcon } from './emotePixel';
 import { useEscape } from '../escape';
 import { L } from '../i18n';
 import { C, pixelBox } from '../theme';

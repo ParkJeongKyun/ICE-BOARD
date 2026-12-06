@@ -29,12 +29,12 @@ import {
   type Session,
 } from '../../net/session';
 import type { GameId } from '../../games/rules';
-import Chat from '../Chat';
+import Chat from './Chat';
 import Emotes, { EMOTE_MS } from './Emotes';
-import { useWakeLock } from '../links';
+import { useWakeLock } from '../online/links';
 import { GAMES, gameName, sideName } from '../games';
 import { L, josa, tr } from '../i18n';
-import { buzz } from '../pixel';
+import { buzz } from '../boards/pixel';
 import { saveOnline } from '../store';
 import { Button } from '../theme';
 import {

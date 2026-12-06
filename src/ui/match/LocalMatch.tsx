@@ -11,7 +11,7 @@ import {
   type GameId,
   type Side,
 } from '../../games/rules';
-import Chat from '../Chat';
+import Chat from './Chat';
 import { GAMES, sideName } from '../games';
 import { L } from '../i18n';
 import { loadLocal, saveLocal } from '../store';

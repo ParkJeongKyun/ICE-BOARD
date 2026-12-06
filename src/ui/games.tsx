@@ -24,12 +24,12 @@ import { RULES, type AnyGame, type GameId, type Side } from '../games/rules';
 import { L, tr } from './i18n';
 import { lazyLoad } from './lazyLoad';
 // 판 화면은 그 게임을 열 때 불러옴 (첫 화면은 이름·아이콘만)
-const Board = lazyLoad(() => import('./Board'));
-const BattleBoard = lazyLoad(() => import('./BattleBoard'));
-import CardBoard, { cardBackIcon } from './CardBoard';
-const ChessBoard = lazyLoad(() => import('./ChessBoard'));
-const JanggiBoard = lazyLoad(() => import('./JanggiBoard'));
-const OthelloBoard = lazyLoad(() => import('./OthelloBoard'));
+const Board = lazyLoad(() => import('./boards/OmokBoard'));
+const BattleBoard = lazyLoad(() => import('./boards/BattleBoard'));
+import CardBoard, { cardBackIcon } from './boards/CardBoard';
+const ChessBoard = lazyLoad(() => import('./boards/ChessBoard'));
+const JanggiBoard = lazyLoad(() => import('./boards/JanggiBoard'));
+const OthelloBoard = lazyLoad(() => import('./boards/OthelloBoard'));
 const BaseballBoard = lazyLoad(() => import('./baseball/BaseballBoard'));
 /** 판 화면 미리 받기 (첫 화면이 뜬 뒤 쉬는 틈에) */
 export const preloadBoards = () =>
@@ -43,9 +43,9 @@ export const preloadBoards = () =>
   ].forEach((b) => b.preload());
 import type { Baseball } from '../games/baseball';
 import { cpuInfo } from '../games/baseballAi';
-import { kingIcon, pieceIcon } from './chessPixel';
-import { janggiIcon } from './janggiPixel';
-import { stoneIcon } from './pixel';
+import { kingIcon, pieceIcon } from './boards/chessPixel';
+import { janggiIcon } from './boards/janggiPixel';
+import { stoneIcon } from './boards/pixel';
 
 /** 게임 이름 (지금 말) */
 const NAME_EN: Record<GameId, string> = {

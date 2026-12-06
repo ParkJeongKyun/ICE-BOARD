@@ -6,11 +6,11 @@ import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import type { GameId } from '../../games/rules';
 import { useEscape } from '../escape';
-import { gameIcon } from '../gameIcon';
+import { gameIcon } from '../screens/gameIcon';
 import { GAME_ORDER, gameName } from '../games';
 import { L } from '../i18n';
 import { IconButton } from '../icons';
-import { isFontReady, whenFontReady } from '../janggiPixel';
+import { isFontReady, whenFontReady } from '../boards/janggiPixel';
 import { C, backdrop, dialogCard, pixelBox } from '../theme';
 
 export default function GamePicker({

@@ -708,7 +708,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
 
   it('너클볼: 손에서 나와 목표에 닿고, 가운데서 흔들림 (같은 공이면 늘 같게: 두 화면이 같음)', async () => {
     const { pitchAt, releasePoint, targetOf, flightOf } =
-      await import('../src/ui/baseball3d');
+      await import('../src/ui/baseball/scene');
     const T = flightOf(pitchMove(9, 40));
     const near = (a: number[], b: number[]) =>
       a.every((v, i) => Math.abs(v - b[i]) < 1e-6);

@@ -14,10 +14,10 @@ import {
   type GameId,
   type Side,
 } from '../../games/rules';
-import Chat from '../Chat';
+import Chat from './Chat';
 import { GAMES, levelName, sideName } from '../games';
 import { L } from '../i18n';
-import { buzz } from '../pixel';
+import { buzz } from '../boards/pixel';
 import { saveAi, type SidePick } from '../store';
 import { Button } from '../theme';
 import {

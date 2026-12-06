@@ -9,7 +9,7 @@ import {
   cellX,
   cellY,
   videoSlot,
-} from '../baseball3d';
+} from './scene';
 
 /** 투구가 날아오는 시간 (ms): 구종·구속마다 (3D 물리와 같게) */
 export const flightMs = (pitch: number) => flightOf(pitch) * 1000;

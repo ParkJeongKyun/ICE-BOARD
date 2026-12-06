@@ -1,5 +1,5 @@
 /*
- * 야구 공 궤적 (baseball3d.ts): 투구 폼 4 × 손 2 × 구종 13 모두
+ * 야구 공 궤적 (src/ui/baseball/scene/flight.ts): 투구 폼 4 × 손 2 × 구종 13 모두
  * - 날아오는 시간은 표시하는 구속 그대로 (거리 ÷ 시간 = 구속)
  * - 땅에 닿거나 하늘로 솟지 않음, 늘 홈 쪽으로만 (뒤로 가지 않음), 끝은 노린 칸
  * - 왼손은 오른손의 거울 (놓는 곳·높이·앞뒤 같고 좌우만 반대)
@@ -12,7 +12,7 @@ import {
   pitchAt,
   releasePoint,
   targetOf,
-} from '../src/ui/baseball3d';
+} from '../src/ui/baseball/scene';
 import { TYPES, pitchKmh, pitchMove } from '../src/games/baseball';
 
 /** 처음 방향 그대로 갔을 때보다 도착이 얼마나 비켰나 (m): 타자 눈에 보이는 휨 */

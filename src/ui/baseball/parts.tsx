@@ -12,7 +12,7 @@ import {
   swingTiming,
   zoneOf,
 } from '../../games/baseball';
-import { H, W } from '../baseball3d';
+import { H, W } from './scene';
 import { L } from '../i18n';
 import { C, pixelBox } from '../theme';
 import { CELL_H, MAP, meterAt } from './common';

@@ -1,5 +1,5 @@
 /*
- * 야구 판 (캔버스 도트, 포수 뒤에서 본 모습, baseball3d.ts): 화면만으로 (휴대폰은 판 아래 단추도: 투수 구종·던지기, 타자 터치패드·스윙)
+ * 야구 판 (캔버스 도트, 포수 뒤에서 본 모습, 3D 장면은 scene/): 화면만으로 (휴대폰은 판 아래 단추도: 투수 구종·던지기, 타자 터치패드·스윙)
  * - 투수 차례: 경기장의 코스 (9×9: 존 5×5 + 둘레 볼 두 겹)를 눌러 고르고, 같은 곳을 한 번 더 누르면 타이밍 막대
  *   → 막대를 가운데에서 멈출수록 빠르고 정확하게, 어긋날수록 느리고 빗나감 (구속·빗나감은 던진 쪽이 정해 수에 담음)
  *   구종은 판을 시작할 때 고른 셋 (화면 왼쪽 위 칩, 휴대폰은 판 아래), 키보드: 1·2·3 구종 · 방향키·WASD 코스 · Space/Enter 던지기·멈추기
@@ -12,10 +12,10 @@
  *     배트를 잡은 채 다른 손가락으로 누르면 지금 자리로, 아래 터치패드 (끄는 만큼 배트가 미끄러지듯)·[◀ 당겨치기|밀어치기 ▶] 단추
  *   배트는 칸 사이까지 손가락·마우스를 그대로 따라 그리고, 판정은 가장 가까운 칸 / 안 치면 공이 지나간 뒤 저절로 지켜봄
  *   방식마다 스윙이 다름: 당겨치기는 앞에서 감아 돌고, 밀어치기는 끝까지 붙여 밀어내고, 번트는 배트를 눕혀 댐
- * - 맞은 공은 엔진이 정한 타구 (속도·발사각·방향·비거리)대로 날아가고 (baseball3d battedPath), 오른쪽 아래 작은 구장에 위에서 본 길,
+ * - 맞은 공은 엔진이 정한 타구 (속도·발사각·방향·비거리)대로 날아가고 (scene/flight battedPath), 오른쪽 아래 작은 구장에 위에서 본 길,
  *   구속 표시 아래 타구 속도·발사각·비거리, 맞는 순간 타구 속도만큼 진동·타격음 (sfx)·세면 화면이 살짝 흔들림
  *   공이 없을 때 휘두르면 연습 스윙 (수는 안 둠)
- * - 구종·투구 폼마다 다른 궤적 (공 그림자·잔상, baseball3d.ts), 홈에 닿으면 구속 표시
+ * - 구종·투구 폼마다 다른 궤적 (공 그림자·잔상, scene/flight), 홈에 닿으면 구속 표시
  * - 상대·컴퓨터가 친 승부는 다시 보여 줌 (투구 → 스윙 → 결과), 결과는 큰 글 (당겨친 안타·땅볼 아웃·희생번트 등)
  * 위에 점수판 (회·초말, 원정 : 홈, 볼·스트라이크·아웃, 주자), 피치 클락·직전 공·투구 수
  */
@@ -65,7 +65,7 @@ import {
   type Batted,
   type Side,
 } from '../../games/baseball';
-import { useBanner } from '../Banner';
+import { useBanner } from '../boards/Banner';
 import {
   distText,
   speedLabel,
@@ -99,11 +99,11 @@ import {
   warm,
   warmBat,
   zoneAt,
-} from '../baseball3d';
+} from './scene';
 import { loadBaseballPlayer, saveBaseballPlayer } from '../store';
-import { BoardWrap, useFitScale } from '../boardKit';
+import { BoardWrap, useFitScale } from '../boards/boardKit';
 import { L } from '../i18n';
-import { buzz } from '../pixel';
+import { buzz } from '../boards/pixel';
 import { hitSound } from '../sfx';
 import { setHold } from '../match/hold';
 import { PlayerSetup } from './PlayerSetup';
