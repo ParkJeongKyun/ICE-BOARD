@@ -20,9 +20,11 @@
  * 위에 점수판 (회·초말, 원정 : 홈, 볼·스트라이크·아웃, 주자), 피치 클락·직전 공·투구 수
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useReplay } from './replay';
+import { useDrawLoop, type View } from './drawLoop';
+import ScoreBoard from './ScoreBoard';
 import {
   CLOCK,
-  comebacker,
   CLOCK_MS,
   GRID,
   MIDDLE,
@@ -31,19 +33,14 @@ import {
   TAKE,
   TIMES,
   STEP_MS,
-  aimOf,
   batHandOf,
   batter,
   BUNT,
   PULL,
   PUSH,
-  fenceAt,
-  kindOf,
   isPitch,
   isSwing,
-  offsetMs,
   play,
-  pitchKmh,
   pitchMove,
   scatter,
   speedFor,
@@ -57,12 +54,9 @@ import {
   startOf,
   swingMove,
   throwHandOf,
-  timeOf,
   toMove,
   typeOf,
-  zoneOf,
   type Baseball,
-  type Batted,
   type Side,
 } from '../../games/baseball';
 import { useBanner } from '../boards/Banner';
@@ -73,78 +67,32 @@ import {
   speedText,
   useSpeedUnit,
 } from '../units';
-import {
-  BATTER_MODE,
-  batterAt,
-  drawCrowd,
-  VIDEO_BATTER_ALPHA,
-  batterIdleFrame,
-  batterSwingFrame,
-  followMs,
-  windupMs,
-  H,
-  RELEASE_PHASE,
-  W,
-  PATH_DT,
-  batAt,
-  batShift,
-  battedPath,
-  cellPosAt,
-  mirrorAim,
-  pitcherAxisX,
-  plateAxisX,
-  pitcherAt,
-  stadium,
-  targetOf,
-  warm,
-  warmBat,
-  zoneAt,
-} from './scene';
+import { windupMs, H, W, cellPosAt, warmBat, zoneAt } from './scene';
 import { loadBaseballPlayer, saveBaseballPlayer } from '../store';
 import { BoardWrap, useFitScale } from '../boards/boardKit';
 import { L } from '../i18n';
-import { buzz } from '../boards/pixel';
-import { hitSound } from '../sfx';
+
 import { setHold } from '../match/hold';
 import { PlayerSetup } from './PlayerSetup';
 import {
   AUTO,
   Anim,
-  BODY_FOLLOW_X,
-  BODY_FOLLOW_Y,
   BUNT_HOLD_MS,
   BpPick,
-  CAUGHT,
-  HIT,
   Mark,
-  NO_OFF,
   Player,
   SWING_LEN,
-  SWING_PRE,
   SwingShot,
-  TURN_REST,
   flightMs,
-  foulSide,
   gridOf,
   isTouch,
   meterAt,
   nudge,
-  windupPhase,
   zoneOfGrid,
 } from './common';
-import { drawPlay, drawPlayMap, drawZone } from './draw';
-import { Dots, LastPitch, PitchMeter, TouchPad } from './parts';
-import {
-  BatPad,
-  BatterTag,
-  Board,
-  Clock,
-  PitchPad,
-  SpeedTag,
-  Types,
-  Wrap,
-} from './styles';
-import { TYPE_EN, kindName, kindToward, pitchName, resultText } from './text';
+import { LastPitch, PitchMeter, TouchPad } from './parts';
+import { BatPad, BatterTag, PitchPad, SpeedTag, Types, Wrap } from './styles';
+import { TYPE_EN, kindName, kindToward, pitchName, hintText } from './text';
 
 /** 지난번 고른 선수 (이 브라우저에 저장: 새 판 고르기의 처음 값, 처음엔 오른손 스리쿼터·포심·커브·슬라이더) */
 export let lastPlayer: Player = loadBaseballPlayer() ?? {
@@ -241,17 +189,6 @@ export default function BaseballBoard({
     setSeenLen(len);
     if (fresh) setSetup(true);
   }
-  /**
-   * 홈런더비: 친 공이 아직 날아가는 중 (경기장·작은 지도에서 공이 다 날아갈 때까지 다음 배팅볼을 멈춰 둠,
-   * 배팅볼은 바로 이어 던져서 다음 투구가 날아가던 공을 지워 버리지 않게)
-   */
-  const [flying, setFlying] = useState(false);
-  const flyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(flyTimer.current), []);
-  useEffect(() => {
-    setHold(setup || flying);
-    return () => setHold(false);
-  }, [setup, flying]);
   // 선수를 고르면 (이어 하는 판이면 바로) 내 타격 손을 상대에게 알림: 상대 투수가 타석 쪽을 미리 앎
   useEffect(() => {
     if (!setup) onTell?.(playerInfo(prefs.bats, prefs.throws, prefs.slot));
@@ -287,13 +224,33 @@ export default function BaseballBoard({
     !peerChoosing &&
     game.result === null &&
     toMove(game) === me;
+  /** 지금 보이는 승부 (그리기 고리가 읽음) */
+  const anim = useRef<Anim | null>(null);
+  /** 홈런더비: 이 라운드에 친 공이 떨어진 자리 (작은 구장 지도에 계속 남김, 공이 떨어진 때부터) */
+  const marks = useRef<Mark[]>([]);
   /**
-   * 승부 사이 쉼: 앞 승부 (공·타구·결과 글)가 끝나기 전엔 다음 공을 못 던짐 ('play'),
-   * 공수 교대 때는 더 길게 쉬고 그동안 배트도 숨김 ('turn': 투수·타자 그림이 겹치지 않게)
+   * 지금 타자가 좌타면 (포수 쪽에서 보면 화면 오른쪽에 섬) 방금 공 칸·타구 지도를 왼쪽 아래로 (타자를 가리지 않게),
+   * 우타는 오른쪽 아래 (상대 손을 아직 모르면 우타로)
    */
-  const [rest, setRest] = useState<'play' | 'turn' | null>(null);
-  /** 쉼이 끝나는 때 (performance.now): 다음 투구·와인드업은 이 뒤에 */
-  const restUntil = useRef(0);
+  const leftOf = (side: Side) =>
+    (side === me ? prefs.bats : (oppBats ?? 0)) === 1;
+  const boxLeft = leftOf(batter(game));
+  /** 방금 공을 친 타자 쪽으로 (공수 교대 뒤에도 그 공의 구속·타구 정보가 새 타자 쪽으로 옮겨 가 내 선수를 가리지 않게) */
+  const leftRef = useRef(leftOf);
+  leftRef.current = leftOf;
+  /** 마지막 승부 (결과가 난 공) */
+  const last = game.last;
+  const { shown, speedTag, rest, restUntil, shake, flying } = useReplay(game, {
+    anim,
+    marks,
+    leftRef,
+    say,
+    hush,
+  });
+  useEffect(() => {
+    setHold(setup || flying);
+    return () => setHold(false);
+  }, [setup, flying]);
   const pitching = myTurn && game.pending === null && !rest;
   const batting = myTurn && game.pending !== null;
   /** 내가 타자 쪽: 투수가 아직 안 던져도 배트 높이를 미리 맞춰 둘 수 있음 (스윙은 공이 왔을 때만) */
@@ -327,15 +284,13 @@ export default function BaseballBoard({
     [aim, bunt, readyBat]
   );
   const [touch] = useState(isTouch);
-  /** 지금 보이는 승부 (그리기 고리가 읽음) */
-  const anim = useRef<Anim | null>(null);
-  const view = useRef({
+  const view = useRef<View>({
     pickZone: -1,
     aim: MIDDLE,
     bat: false,
     bunt: false,
     batHand: 0,
-    oppBat: null as number | null,
+    oppBat: null,
     pitcherHand: 0,
     pitcherSlot: 0,
     derby: false,
@@ -343,16 +298,6 @@ export default function BaseballBoard({
   });
   // 기다리는 투수 그림의 손·폼: 지금 던지는 쪽 (나면 내 선수, 상대면 상대가 알린 것·상대가 던진 공), 공수가 바뀌어도 쪽마다 따로
   const myMound = pitcher(game) === me;
-  /**
-   * 지금 타자가 좌타면 (포수 쪽에서 보면 화면 오른쪽에 섬) 방금 공 칸·타구 지도를 왼쪽 아래로 (타자를 가리지 않게),
-   * 우타는 오른쪽 아래 (상대 손을 아직 모르면 우타로)
-   */
-  const leftOf = (side: Side) =>
-    (side === me ? prefs.bats : (oppBats ?? 0)) === 1;
-  const boxLeft = leftOf(batter(game));
-  /** 방금 공을 친 타자 쪽으로 (공수 교대 뒤에도 그 공의 구속·타구 정보가 새 타자 쪽으로 옮겨 가 내 선수를 가리지 않게) */
-  const leftRef = useRef(leftOf);
-  leftRef.current = leftOf;
   view.current = {
     pickZone: pitching ? zone : -1,
     aim,
@@ -371,270 +316,6 @@ export default function BaseballBoard({
   };
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
-  /** 홈런더비: 이 라운드에 친 공이 떨어진 자리 (작은 구장 지도에 계속 남김, 공이 떨어진 때부터) */
-  const marks = useRef<Mark[]>([]);
-
-  // 승부가 끝남: last가 새것일 때만 (공을 던진 것만으로는 기록이 늘어도 승부가 끝난 게 아님)
-  //  내가 친 것이면 그 자리에서 결과만, 상대·컴퓨터 것이면 처음부터 다시 보여 줌, 무르기·다시 맞춤이면 지움
-  //  (이 효과가 아래 '칠 차례' 효과보다 먼저: 같은 때 둘 다 바뀌면 칠 차례가 마지막에 공을 다시 준비함)
-  const last = game.last;
-  const seen = useRef({ last, len });
-  /** 지난번 본 회·초말 (공수 교대를 알아봄) */
-  const halfSeen = useRef({ half: game.half, inning: game.inning });
-  const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
-  );
-  /** 이때 (performance.now)까지 쉼 */
-  const restFor = (until: number, turn: boolean) => {
-    restUntil.current = until;
-    clearTimeout(restTimer.current);
-    const wait = until - performance.now();
-    if (wait <= 0) return setRest(null);
-    setRest(turn ? 'turn' : 'play');
-    restTimer.current = setTimeout(() => setRest(null), wait);
-  };
-  /** '공수 교대' 글 예약 (무르기·나갈 때 지움) */
-  const turnTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
-  );
-  useEffect(
-    () => () => {
-      clearTimeout(restTimer.current);
-      clearTimeout(turnTimer.current);
-    },
-    []
-  );
-  /** 결과 큰 글 예약 (다음 공을 던져도 지우지 않음: 무르기·나갈 때만) */
-  const sayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  /** 방금 공의 구속과 맞았으면 타구 속도·발사각·비거리 (판 오른쪽 위에 잠깐, 중계 화면처럼) */
-  const [speedTag, setSpeedTag] = useState<{
-    kmh: number;
-    pitch: number;
-    at: number;
-    hit: Batted | null;
-    /** 이 공의 타자가 좌타 (구속·방금 공 칸을 왼쪽에) */
-    left: boolean;
-  } | null>(null);
-  /** 배트에 맞는 순간의 손맛 (진동·타격음·화면 흔들림): 결과 글보다 먼저, 맞는 그때 */
-  const feelTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
-  );
-  useEffect(() => () => clearTimeout(feelTimer.current), []);
-  /** 화면 흔들림: 끝나는 때·세기 (px), 그리기 고리가 캔버스를 살짝 흔듦 */
-  const shake = useRef({ until: 0, amp: 0 });
-  useEffect(() => {
-    if (!speedTag) return;
-    const t = setTimeout(() => setSpeedTag(null), 3200);
-    return () => clearTimeout(t);
-  }, [speedTag]);
-  useEffect(() => () => clearTimeout(sayTimer.current), []);
-  /**
-   * 점수판에 보이는 판: 결과가 난 승부는 공이 홈에 닿아 결과 글이 뜰 때 함께 바뀜
-   * (컴퓨터·상대가 일찍 답해도 다시 보기 전에 볼카운트·아웃·점수로 결과가 새지 않게)
-   */
-  const [shown, setShown] = useState(game);
-  const latest = useRef(game);
-  latest.current = game;
-  const holding = useRef(false);
-  useEffect(() => {
-    const was = seen.current;
-    seen.current = { last, len };
-    if (len < was.len) {
-      // 무르기: 쉼 없이 바로 (지금 회·초말부터 다시 셈)
-      halfSeen.current = {
-        half: latest.current.half,
-        inning: latest.current.inning,
-      };
-      restFor(0, false);
-      clearTimeout(turnTimer.current);
-      anim.current = null;
-      clearTimeout(sayTimer.current);
-      hush();
-      setSpeedTag(null);
-      holding.current = false;
-      setShown(latest.current);
-      return;
-    }
-    // 같은 수 수인데 기록만 새로 맞춘 것 (판 맞추기로 다시 만든 판)은 다시 보여 주지 않음
-    if (!last || last === was.last || len === was.len) return;
-    // 피치 클락 위반: 던진 공이 없으니 글만
-    if (last.pitch === CLOCK) {
-      restFor(performance.now() + 1000, false);
-      anim.current = null;
-      clearTimeout(sayTimer.current);
-      setSpeedTag(null);
-      holding.current = false;
-      setShown(latest.current);
-      say(
-        last.outcome === 'walk'
-          ? L('시간 초과 · 볼넷', 'Pitch clock · Walk')
-          : L('시간 초과 · 볼', 'Pitch clock · Ball'),
-        false
-      );
-      return;
-    }
-    const a = anim.current;
-    const now = performance.now();
-    const release =
-      a && a.live && a.pitch === last.pitch ? a.release : now + 700;
-    const flight = flightMs(last.pitch);
-    // 이 공을 친 쪽: 공수가 바뀌었으면 지금 타자의 반대쪽
-    const g = latest.current;
-    const turn =
-      g.half !== halfSeen.current.half || g.inning !== halfSeen.current.inning;
-    halfSeen.current = { half: g.half, inning: g.inning };
-    const left = leftRef.current(turn ? ((1 - batter(g)) as Side) : batter(g));
-    anim.current = {
-      pitch: last.pitch,
-      release,
-      live: false,
-      outcome: last.outcome,
-      wild: !!last.wild,
-      left,
-      // 맞은 공이 날아갈 길 (엔진이 정한 타구 그대로)
-      // 아웃이면 잡힌 곳에서 멈춤 (뜬공·직선타는 떨어지기 직전, 땅볼은 내야 끝), 굴러가는 공은 펜스에서
-      path: last.ball
-        ? battedPath(
-            foulSide(last.ball, last.outcome),
-            batHandOf(last.swing),
-            targetOf(zoneOf(last.pitch)),
-            CAUGHT.includes(last.outcome)
-              ? last.outcome === 'out' && comebacker(last.ball)
-                ? 'pitcher'
-                : last.ball.la >= 10
-                  ? 'air'
-                  : 'ground'
-              : null,
-            fenceAt
-          )
-        : undefined,
-      swing:
-        last.swing === TAKE
-          ? undefined
-          : {
-              at: release + flight + offsetMs(timeOf(last.swing)),
-              aim: aimOf(last.swing),
-              hand: batHandOf(last.swing),
-              kind: kindOf(last.swing),
-              // 내가 친 것이면 휘두른 그 자리 그대로 (칸 가운데로 튀지 않게)
-              off: a?.swing && a.pitch === last.pitch ? a.swing.off : NO_OFF,
-            },
-    };
-    // 홈런더비: 날아간 길과 떨어진 자리를 지도에 남김 (공이 다 날아간 뒤부터 보임)
-    const path = anim.current.path;
-    if (latest.current.derby && path && last.swing !== TAKE) {
-      // 공이 떨어지고 잠깐 뒤까지 다음 공을 기다림
-      const landed = release + flight + path.length * PATH_DT * 1000;
-      setFlying(true);
-      clearTimeout(flyTimer.current);
-      flyTimer.current = setTimeout(
-        () => setFlying(false),
-        Math.max(0, landed + 500 - now)
-      );
-      marks.current.push({
-        path: path
-          .filter((_, k) => k % 4 === 0 || k === path.length - 1)
-          .map(([x, , z]) => [x, z] as [number, number]),
-        homer: last.outcome === 'homer',
-        at: landed,
-      });
-    }
-    // 다음 공까지 쉼: 공이 홈에 닿고 결과 글을 볼 만큼 (타구는 날아가는 동안 더), 공수 교대면 더 길게
-    const settled =
-      release + flight + (HIT.includes(last.outcome) ? 1900 : 1100);
-    restFor(settled + (turn ? TURN_REST : 0), turn);
-    clearTimeout(turnTimer.current);
-    if (turn && g.result === null)
-      turnTimer.current = setTimeout(
-        () => {
-          if (seen.current.len === len)
-            say(L('공수 교대', 'Switch sides'), true);
-        },
-        Math.max(0, settled - now)
-      );
-    // 결과 글: 아웃은 타구 모양, 안타는 방향 (당겨친·밀어친)
-    const r = resultText(
-      last.outcome,
-      last.ball,
-      last.swing === TAKE ? PULL : kindOf(last.swing)
-    );
-    // 포수가 놓침: 낫아웃이면 타자가 1루로, 아니면 폭투·포일로 주자가 한 베이스씩
-    const { text, big } = last.wild
-      ? {
-          text: last.dropped
-            ? L('낫아웃! 타자 1루로', 'Dropped third strike! Batter to first')
-            : `${r.text} · ${last.wild === 'pb' ? L('포일!', 'Passed ball!') : L('폭투!', 'Wild pitch!')} ${L('주자 진루', 'Runners advance')}`,
-          big: true,
-        }
-      : r;
-    clearTimeout(sayTimer.current);
-    clearTimeout(feelTimer.current);
-    // 배트에 맞은 순간: 타구 속도만큼 진동·타격음, 세게 맞으면 화면이 살짝 흔들림 (헛스윙·지켜봄은 조용히)
-    const ball = last.ball;
-    const contactAt = anim.current.swing?.at ?? release + flight;
-    if (ball)
-      feelTimer.current = setTimeout(
-        () => {
-          const homer = last.outcome === 'homer';
-          if (last.swing !== TAKE && kindOf(last.swing) === BUNT) {
-            buzz(8);
-            hitSound(0.1, true);
-            return;
-          }
-          buzz(
-            homer
-              ? [35, 40, 70]
-              : ball.ev >= 145
-                ? 30
-                : ball.ev >= 110
-                  ? 18
-                  : 10
-          );
-          hitSound(homer ? 1 : Math.max(0, Math.min(1, (ball.ev - 90) / 80)));
-          if (homer || ball.ev >= 145)
-            shake.current = {
-              until: performance.now() + (homer ? 220 : 150),
-              amp: homer ? 3 : 2,
-            };
-        },
-        Math.max(0, contactAt - now)
-      );
-    holding.current = true;
-    sayTimer.current = setTimeout(
-      () => {
-        holding.current = false;
-        setShown(latest.current);
-        const d = latest.current.derby;
-        // 홈런더비는 홈런일 때만 글 (아웃·안타 모양은 상관없음, 타구 속도·방향은 구속 표시와 지도에)
-        if (!d || last.outcome === 'homer')
-          say(
-            last.scored > 0
-              ? `${text} ${L(`+${last.scored}점`, `+${last.scored}`)}`
-              : d && last.outcome === 'homer'
-                ? `${text} ${L(`${d.homers}개`, `#${d.homers}`)}`
-                : text,
-            big || last.scored > 0
-          );
-        // 중계 화면처럼 구속 (공이 홈에 닿은 뒤)
-        setSpeedTag({
-          kmh: pitchKmh(last.pitch),
-          pitch: last.pitch,
-          at: performance.now(),
-          // 번트·파울은 타구 정보 없이
-          hit:
-            ball && last.outcome !== 'foul' && kindOf(last.swing) !== BUNT
-              ? ball
-              : null,
-          left,
-        });
-      },
-      Math.max(0, release + flight + 120 - now)
-    );
-  }, [last, len, say, hush]);
-  // 결과를 기다리는 중이 아니면 점수판은 지금 판 그대로 (투구·다시 맞춤 등)
-  useEffect(() => {
-    if (!holding.current) setShown(game);
-  }, [game]);
 
   // 피치 클락: 투수 차례가 될 때마다 2분, 다 되면 던질 차례인 쪽 화면이 위반 (볼 하나)을 둠
   //  (차례가 바뀐 것은 그리는 중에 바로: 효과에서 하면 한 장면 동안 옛 시작 시각으로 0초가 될 수 있음)
@@ -716,202 +397,9 @@ export default function BaseballBoard({
     return () => clearTimeout(t);
   }, [batting, game.pending, len, last]);
 
-  // 그리기 (투수·배트 입체 그림은 처음에 조금씩 나눠 미리 만들어 둠)
-  const bg = useMemo(() => stadium(), []);
-  useEffect(() => warm(), []);
-  useEffect(() => {
-    const cv = canvas.current;
-    if (!cv) return;
-    const g = cv.getContext('2d')!;
-    g.imageSmoothingEnabled = false;
-    let raf = 0;
-    const draw = (now: number) => {
-      raf = requestAnimationFrame(draw);
-      // 세게 맞은 순간 캔버스를 살짝 흔듦 (끝나면 제자리)
-      const sh = shake.current;
-      if (now < sh.until) {
-        const d = () => Math.round((Math.random() * 2 - 1) * sh.amp);
-        cv.style.transform = `translate(${d()}px, ${d()}px)`;
-      } else if (cv.style.transform) cv.style.transform = '';
-      // 타이밍 게임이라 프레임을 거르지 않음 (화면 주사율 그대로)
-      g.drawImage(bg, 0, 0);
-      drawCrowd(g, now);
-      const a = anim.current;
-      const { pickZone, aim, bat } = view.current;
-      // 투수: 와인드업 (놓기 전 windupMs 동안 0 → 던지는 순간) → 마무리 (놓은 뒤 followMs)
-      let phase = 0;
-      if (a) {
-        const before = a.release - now;
-        const wu = windupMs(slotOf(a.pitch));
-        if (before > 0 && before < wu)
-          phase = windupPhase(1 - before / wu, slotOf(a.pitch));
-        else if (before <= 0)
-          phase = Math.min(
-            1,
-            RELEASE_PHASE +
-              (-before / followMs(slotOf(a.pitch))) * (1 - RELEASE_PHASE)
-          );
-        if (before < -1600) phase = 0;
-      }
-      // 던지는 동작은 그 공의 투구 폼으로, 마무리가 끝나면 (세트로 돌아온 뒤) 지금 투수로:
-      // 공수가 바뀌어도 다음 공을 던질 때까지 앞 투수가 남아 있지 않게
-      const throwing = !!a && a.release - now >= -1600;
-      const p = pitcherAt(
-        phase,
-        throwing ? slotOf(a.pitch) : view.current.pitcherSlot
-      );
-      // 왼손 투수는 거울처럼 뒤집어 그림
-      const ph = throwing ? throwHandOf(a.pitch) : view.current.pitcherHand;
-      if (ph) {
-        const ax = pitcherAxisX();
-        g.save();
-        g.translate(Math.round(ax * 2), 0);
-        g.scale(-1, 1);
-        g.drawImage(p.c, p.x, p.y);
-        g.restore();
-      } else g.drawImage(p.c, p.x, p.y);
-      drawZone(g, pickZone, bat ? aim : -1);
-      if (a) drawPlay(g, a, now);
-      // 배트: 칠 차례이거나 스윙을 보여 주는 중
-      // 진짜 스윙 (공에 대고)이 보이는 중이 아니면 연습 스윙
-      const real = a?.swing;
-      const kr = real ? (now - real.at + SWING_PRE) / SWING_LEN : -1;
-      const sw = real && kr >= 0 && kr <= 1.8 ? real : practice.current;
-      const k = sw ? (now - sw.at + SWING_PRE) / SWING_LEN : -1;
-      const [bAim, bk, bh, bi, off]: [
-        number,
-        number,
-        number,
-        number,
-        [number, number],
-      ] =
-        sw && k >= 0 && k <= 1.8
-          ? [sw.aim, Math.min(1, k), sw.hand, sw.kind, sw.off]
-          : bat
-            ? [
-                aim,
-                -1,
-                view.current.batHand,
-                // 기다리는 자세: 번트 자세면 배트를 눕혀 댐
-                view.current.bunt ? BUNT : PULL,
-                [
-                  pos.current[0] - (aim % GRID),
-                  pos.current[1] - Math.floor(aim / GRID),
-                ],
-              ]
-            : view.current.oppBat !== null
-              ? [MIDDLE, -1, view.current.oppBat, 0, NO_OFF]
-              : [-1, -1, 0, 0, NO_OFF];
-      // 시험 타자 (영상 그림): 시간으로만 장을 고름 — 기다림(릴리스 기준 내딛기) → 스윙은 그 순간 장에서 이어서 → 마무리에 잠깐 멈춤
-      if (BATTER_MODE !== 'none' && (bAim >= 0 || a)) {
-        // 스윙은 끝나고 0.3초쯤 마무리 장에 멈춘 뒤 기다리는 장으로
-        const HOLD_K = 1.8 + 300 / SWING_LEN;
-        const cand = real && kr >= 0 && kr <= HOLD_K ? real : practice.current;
-        const kk = cand ? (now - cand.at + SWING_PRE) / SWING_LEN : -1;
-        const waitBunt = bAim >= 0 && view.current.bunt;
-        let frame: number;
-        let bunting: boolean;
-        if (cand && kk >= 0 && kk <= HOLD_K) {
-          // 스윙 시작 순간의 장·번트 여부를 잠가 두고 끝까지 같은 그림으로
-          const vb = videoSwing.current;
-          const lock =
-            vb && vb.at === cand.at
-              ? vb
-              : {
-                  at: cand.at,
-                  bunt: cand.kind === BUNT,
-                  start: batterIdleFrame(now, cand.kind === BUNT),
-                };
-          videoSwing.current = lock;
-          bunting = lock.bunt;
-          frame = batterSwingFrame(Math.min(kk, 1.8), lock.start, bunting);
-        } else {
-          bunting = waitBunt;
-          frame = batterIdleFrame(now, bunting);
-        }
-        const body = batterAt(frame, bunting);
-        if (body) {
-          // 손을 모를 때 (공수 교대 쉼·상대가 아직 안 친 판): 오른손으로 바꾸지 말고 마지막으로 보인 손 그대로
-          const hand =
-            bAim >= 0
-              ? bh
-              : (view.current.oppBat ?? a?.swing?.hand ?? lastBatHand.current);
-          lastBatHand.current = hand;
-          g.save();
-          if (hand) {
-            g.translate(Math.round(plateAxisX() * 2), 0);
-            g.scale(-1, 1);
-          }
-          // 노리는 칸을 따라 몸을 조금 옮김 (배트가 갈 자리의 절반쯤, 위아래는 더 조금): 좌타는 거울 자리 기준
-          let tx = 0;
-          let ty = 0;
-          if (bAim >= 0) {
-            const col = (bAim % GRID) + off[0];
-            const row = Math.floor(bAim / GRID) + off[1];
-            const s = batShift(
-              MIDDLE,
-              (hand ? GRID - 1 - col : col) - 4,
-              row - 4
-            );
-            tx = s.x * BODY_FOLLOW_X;
-            ty = s.y * BODY_FOLLOW_Y;
-          }
-          // 스윙이 끝나 마우스 자리로 돌아갈 때 튀지 않게 부드럽게 따라감 (한동안 안 보였으면 바로 그 자리에: 공수 교대 뒤 앞 자리에서 미끄러져 오지 않게)
-          const nb = bodyNudge.current;
-          const ease = now - nb.at > 250 ? 1 : 0.25;
-          nb.x += (tx - nb.x) * ease;
-          nb.y += (ty - nb.y) * ease;
-          nb.at = now;
-          g.globalAlpha = VIDEO_BATTER_ALPHA;
-          g.drawImage(
-            body.c,
-            body.x + Math.round(nb.x),
-            body.y + Math.round(nb.y)
-          );
-          g.restore();
-        }
-      }
-      if (bAim >= 0 && BATTER_MODE !== 'video') {
-        // 칸 그림을 칸 안의 실제 자리만큼 밀어 그림 (손가락·마우스를 그대로 따라오게)
-        const s = batShift(bAim, off[0], off[1]);
-        // 좌타: 거울 자리의 오른손 배트를 뒤집어 그림
-        const b = batAt(bh ? mirrorAim(bAim) : bAim, bk, bi);
-        g.save();
-        g.translate(Math.round(s.x), Math.round(s.y));
-        if (bh) {
-          g.translate(Math.round(plateAxisX() * 2), 0);
-          g.scale(-1, 1);
-        }
-        g.drawImage(b.c, b.x, b.y);
-        g.restore();
-      }
-      // 타구 길 작은 구장은 타자 위에
-      // 홈런더비는 지도를 늘 (이 라운드에 떨어진 자리와 함께)
-      if (a || view.current.derby)
-        drawPlayMap(
-          g,
-          a,
-          now,
-          view.current.derby ? marks.current : null,
-          a?.left ?? view.current.mapLeft
-        );
-    };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
-  }, [bg]);
-
   /** 연습 스윙 (공이 없을 때·던지기 전·지나간 뒤): 배트만 휘두르고 수는 안 둠 */
   const practice = useRef<SwingShot | null>(null);
-  /** 마지막으로 그린 타자 손 (모를 때 이어 씀, 처음엔 내 손) */
-  const lastBatHand = useRef(prefs.bats);
-  /** 영상 타자: 노리는 칸을 따라 옮긴 양 (화면 점, 부드럽게 따라감) */
-  const bodyNudge = useRef({ x: 0, y: 0, at: 0 });
-  /** 영상 타자: 진행 중인 스윙이 시작된 순간의 장과 번트 여부 (끝까지 고정) */
-  const videoSwing = useRef<{
-    at: number;
-    bunt: boolean;
-    start: number;
-  } | null>(null);
+  useDrawLoop({ canvas, shake, anim, view, pos, practice, marks }, prefs.bats);
   /** 날아오는 공에 댈 수 있는 때 (이때 휘두르면 수로 셈) */
   const ballLive = (now = performance.now()) => {
     const a = anim.current;
@@ -1207,7 +695,6 @@ export default function BaseballBoard({
   /** 터치패드: 끈 만큼 (칸 단위) 배트를 옮김 */
   const slide = (dx: number, dy: number) =>
     placeBat(pos.current[0] + dx, pos.current[1] + dy);
-  const side = (s: Side) => (s === 1 ? L('원정', 'Away') : L('홈', 'Home'));
   /** 투구 수·삼진을 보여 줄 투수: 지금 던지는 쪽, 공수 교대 쉼 동안은 방금 던진 쪽 (마지막 삼진도 보이게) */
   const mound: Side =
     rest === 'turn' && shown.half === game.half
@@ -1216,207 +703,32 @@ export default function BaseballBoard({
   /** 손가락: 판 아래 투구 단추 (상대가 칠 차례) */
   const pitchPad =
     touch && !setup && game.result === null && batter(game) !== me;
-  const hint =
-    !setup && peerChoosing
-      ? L('상대가 선수를 고르는 중…', 'Opponent is choosing a player…')
-      : rest === 'turn'
-        ? L('공수 교대 중…', 'Switching sides…')
-        : readyBat && bunt && !batting
-          ? touch
-            ? L(
-                '번트: 누르고 있으면 공이 올 때 대요 · 끌어서 높이 맞추기',
-                'Bunt: hold and it squares as the ball arrives · drag to match height'
-              )
-            : L(
-                '번트: B를 누르고 있으면 공이 올 때 저절로 대요. 마우스·방향키로 배트 높이를 공에 맞춰요 (떼면 거둬들임)',
-                'Bunt: hold B and the bat squares as the ball arrives. Move it to the ball with the mouse/arrows (let go to pull back)'
-              )
-          : rest && myTurn && game.pending === null
-            ? L('다음 공 준비 중…', 'Getting ready…')
-            : pitching
-              ? touch
-                ? meter !== null
-                  ? L(
-                      '막대가 가운데일 때 [멈춰 던지기]·경기장을 눌러요 (어긋날수록 빗나감)',
-                      'Tap Release (or the field) when the bar is centered (off-center = wild)'
-                    )
-                  : L(
-                      '경기장을 눌러 코스 · 아래에서 구종 · [던지기]로 타이밍 막대',
-                      'Tap the field for a spot · pick a pitch below · Pitch for the timing bar'
-                    )
-                : meter !== null
-                  ? L(
-                      '막대가 가운데일 때 Space·클릭 (어긋날수록 빗나감)',
-                      'Space/click when the bar is centered (off-center = wild)'
-                    )
-                  : L(
-                      '코스: 클릭·방향키 · 구종: 1·2·3 · 던지기: 한 번 더 클릭·Space → 타이밍 막대',
-                      'Spot: click/arrows · Pitch: 1·2·3 · Throw: click again/Space → timing bar'
-                    )
-              : batting
-                ? touch
-                  ? L(
-                      bunt
-                        ? '번트: 누르고 있으면 공이 올 때 대요 · 끌어서 높이 맞추기'
-                        : '공이 올 때 경기장을 톡 (일찍 당겨치기 · 늦게 밀어치기) · 방향은 아래 단추',
-                      bunt
-                        ? 'Bunt: hold and it squares as the ball arrives · drag to match height'
-                        : 'Tap the field as the ball arrives (early pulls, late goes oppo) · or use the buttons'
-                    )
-                  : bunt
-                    ? L(
-                        '번트: B를 누르고 있으면 공이 올 때 저절로 대요. 마우스·방향키로 배트 높이를 공에 맞춰요 (떼면 거둬들임)',
-                        'Bunt: hold B and the bat squares as the ball arrives. Move it to the ball with the mouse/arrows (let go to pull back)'
-                      )
-                    : derby
-                      ? L(
-                          '배트: 마우스·방향키 · 왼쪽 클릭 (Z)은 왼쪽, 오른쪽 클릭 (X)은 오른쪽으로 침 · Space 당겨치기',
-                          'Bat: mouse/arrows · Left click (Z) hits to the left, right click (X) to the right · Space pulls'
-                        )
-                      : L(
-                          '배트: 마우스·방향키 · 왼쪽 클릭 (Z)은 왼쪽, 오른쪽 클릭 (X)은 오른쪽으로 침 · Space 당겨치기 · B 누르는 동안 번트',
-                          'Bat: mouse/arrows · Left click (Z) hits to the left, right click (X) to the right · Space pulls · hold B to bunt'
-                        )
-                : game.result === null
-                  ? game.pending === null
-                    ? readyBat
-                      ? derby
-                        ? L(
-                            '배팅볼 투수가 준비 중… 배트 자리를 미리 맞춰 두세요',
-                            'BP pitcher is getting ready… set your bat'
-                          )
-                        : L(
-                            touch
-                              ? '투수가 고르는 중… 배트를 미리 맞춰요 · 경기장을 꾹 누르면 번트'
-                              : '투수가 공을 고르는 중… 배트 자리를 미리 맞춰 두세요',
-                            touch
-                              ? 'Pitcher is choosing… set your bat · hold the field to bunt'
-                              : 'Pitcher is choosing… set your bat position'
-                          )
-                      : derby
-                        ? L(
-                            '배팅볼 투수가 준비 중…',
-                            'BP pitcher is getting ready…'
-                          )
-                        : L('투수가 공을 고르는 중…', 'Pitcher is choosing…')
-                    : L('타자가 치는 중…', 'Batter is up…')
-                  : '';
+  const hint = hintText({
+    setup,
+    peerChoosing,
+    rest,
+    readyBat,
+    bunt,
+    batting,
+    touch,
+    myTurn,
+    pending: game.pending,
+    pitching,
+    meter,
+    derby: !!derby,
+    result: game.result,
+  });
   return (
     <Wrap>
-      {derby && shown.derby ? (
-        <Board
-          className="score"
-          aria-label={L('점수판', 'Scoreboard')}
-          data-derby
-        >
-          <div className="inn">{derby.round}</div>
-          <div className="score">
-            <span data-me>
-              {L('홈런', 'HR')} <b>{shown.derby.homers}</b>
-            </span>
-            {derby.mark && <span>{derby.mark}</span>}
-          </div>
-          <div className="swings">
-            {shown.derby.used < shown.derby.swings
-              ? L(
-                  `남은 스윙 ${shown.derby.swings - shown.derby.used}`,
-                  `${shown.derby.swings - shown.derby.used} swings left`
-                )
-              : shown.derby.extend && shown.result === null
-                ? L('홈런이면 계속', 'Keep going while it flies')
-                : L('스윙 끝', 'Out of swings')}
-          </div>
-        </Board>
-      ) : (
-        <Board className="score" aria-label={L('점수판', 'Scoreboard')}>
-          <div className="inn">
-            {L(
-              `${shown.inning + 1}회 ${shown.half === 0 ? '초' : '말'}`,
-              `${shown.half === 0 ? 'Top' : 'Bot'} ${shown.inning + 1}`
-            )}
-            <small>
-              {game.result !== null
-                ? ''
-                : batter(game) === me
-                  ? L(' · 내 공격', ' · You bat')
-                  : L(' · 내 수비', ' · You pitch')}
-            </small>
-          </div>
-          <div className="score">
-            <span data-me={me === 1}>
-              {side(1)} <b>{shown.runs[1]}</b>
-            </span>
-            <span data-me={me === 0}>
-              {side(0)} <b>{shown.runs[0]}</b>
-            </span>
-          </div>
-          <div className="count">
-            <Dots label="B" n={shown.balls} of={3} tone="ball" />
-            <Dots label="S" n={shown.strikes} of={2} tone="strike" />
-            <Dots label="O" n={shown.outs} of={2} tone="out" />
-          </div>
-          <div className="bases" aria-label={L('주자', 'Runners')}>
-            <i data-on={shown.bases[1]} className="b2" />
-            <i data-on={shown.bases[2]} className="b3" />
-            <i data-on={shown.bases[0]} className="b1" />
-          </div>
-        </Board>
-      )}
-      <Clock className="clock" aria-live="off">
-        {pitchTurn ? (
-          <span
-            className="left"
-            data-hurry={clockLeft <= 10_000}
-            aria-label={L(
-              `피치 클락 ${Math.ceil(clockLeft / 1000)}초`,
-              `Pitch clock ${Math.ceil(clockLeft / 1000)}s`
-            )}
-          >
-            ⏱ {Math.floor(Math.ceil(clockLeft / 1000) / 60)}:
-            {String(Math.ceil(clockLeft / 1000) % 60).padStart(2, '0')}
-          </span>
-        ) : (
-          // 시계가 없을 때도 같은 자리를 차지 (가로 화면은 한 줄 높이도 그대로)
-          <span className="left" aria-hidden>
-            {'\u00a0'}
-          </span>
-        )}
-        {/* 직전 공의 구종·구속 (중계 화면처럼, 던진 뒤에만) */}
-        <span className="last">
-          {shown.last && shown.last.pitch !== CLOCK
-            ? `${pitchName(shown.last.pitch)} ${speedText(pitchKmh(shown.last.pitch))}`
-            : ''}
-        </span>
-        {derby ? (
-          <span className="pc">
-            {shown.derby && shown.derby.longest > 0
-              ? L(
-                  `가장 멀리 ${distText(shown.derby.longest)}`,
-                  `Longest ${distText(shown.derby.longest)}`
-                )
-              : ''}
-          </span>
-        ) : (
-          <span
-            className="pc"
-            aria-label={L(
-              `${side(mound)} 투수 투구 수 ${shown.pitches[mound]} · 삼진 ${shown.ks[mound]}`,
-              `${side(mound)} pitcher: ${shown.pitches[mound]} pitches · ${shown.ks[mound]} K`
-            )}
-          >
-            {/* 지금 던지는 투수만: 투구 수와 삼진 (KKK처럼 쌓임, 많으면 K×n) */}
-            {side(mound)} · {L('투구 수', 'Pitches')}{' '}
-            <b>{shown.pitches[mound]}</b>
-            {shown.ks[mound] > 0 && (
-              <span className="ks">
-                {shown.ks[mound] <= 9
-                  ? 'K'.repeat(shown.ks[mound])
-                  : `K×${shown.ks[mound]}`}
-              </span>
-            )}
-          </span>
-        )}
-      </Clock>
+      <ScoreBoard
+        shown={shown}
+        game={game}
+        me={me}
+        derby={derby}
+        mound={mound}
+        pitchTurn={pitchTurn}
+        clockLeft={clockLeft}
+      />
       <BoardWrap ref={wrap} className="field">
         {/* 캔버스 크기 그대로의 틀: 구종 칩·안내 글을 경기장 안에 겹쳐 놓음 */}
         <div className="frame" style={{ width: W * scale, height: H * scale }}>
