@@ -10,9 +10,18 @@ import * as othello from './othello';
 import * as battle from './battleship';
 import * as omok from './omok';
 import * as baseball from './baseball';
+import * as duel from './duel';
 
 export type GameId =
-  'omok' | 'chess' | 'janggi' | 'onecard' | 'othello' | 'battle' | 'baseball';
+  | 'omok'
+  | 'chess'
+  | 'janggi'
+  | 'onecard'
+  | 'othello'
+  | 'battle'
+  | 'baseball'
+  /** 홈런더비 1대1 (온라인): 첫 화면에는 홈런더비 카드의 온라인 단추로만 */
+  | 'duel';
 export type Side = 0 | 1;
 export type AnyGame =
   | omok.Omok
@@ -21,7 +30,8 @@ export type AnyGame =
   | onecard.OneCard
   | othello.Othello
   | battle.Battle
-  | baseball.Baseball;
+  | baseball.Baseball
+  | duel.Duel;
 
 export type Rules<G extends { moves: number[] } = AnyGame> = {
   id: GameId;
@@ -183,6 +193,20 @@ const BASEBALL: Rules<baseball.Baseball> = {
   fixed: 0,
 };
 
+const DUEL: Rules<duel.Duel> = {
+  id: 'duel',
+  name: '홈런더비 1대1',
+  sides: ['선공', '후공'],
+  init: duel.newDuel,
+  play: duel.play,
+  toMove: duel.toMove,
+  winner: (g) => g.result,
+  replay: duel.replay,
+  legal: duel.legal,
+  // 씨앗 (배팅볼 투수·공 순서)은 무르지 않음
+  fixed: 1,
+};
+
 export const RULES: Record<GameId, Rules> = {
   omok: OMOK as Rules,
   chess: CHESS as Rules,
@@ -191,6 +215,7 @@ export const RULES: Record<GameId, Rules> = {
   othello: OTHELLO as Rules,
   battle: BATTLE as Rules,
   baseball: BASEBALL as Rules,
+  duel: DUEL as Rules,
 };
 export const isGameId = (x: unknown): x is GameId =>
   typeof x === 'string' && Object.hasOwn(RULES, x);

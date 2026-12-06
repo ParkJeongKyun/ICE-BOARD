@@ -260,6 +260,32 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
           ),
         ],
       };
+    case 'duel':
+      return {
+        title,
+        items: [
+          L(
+            '친구와 온라인으로 하는 홈런더비 1대1이에요. 첫 화면 홈런더비에서 [온라인 방 만들기]로 방을 만들고, 친구는 [방 들어가기]로 들어와요.',
+            'Home Run Derby head-to-head with a friend online. Pick Home Run Derby on the home screen and Create online room; your friend uses Join room.'
+          ),
+          L(
+            '두 사람이 같은 배팅볼 투수의 같은 공 (순서까지 같음)을 각자 화면에서 동시에 쳐요. 배팅볼 투수는 먼저 하는 쪽이 홈런더비에서 고른 것이에요. 치는 동안 상대 홈런 수가 실시간으로 보여요.',
+            'You both hit the same pitches from the same BP pitcher (in the same order) at the same time, each on your own screen. The BP pitcher is the one the first player picked in Home Run Derby. You can see the other player’s homer count live.'
+          ),
+          L(
+            '스윙 15번, 마지막 스윙이 홈런이면 홈런이 아닐 때까지 이어 쳐요. 휘두른 공만 세요.',
+            '15 swings; if your last swing is a homer you keep going until you miss. Only swings count.'
+          ),
+          L(
+            '홈런이 많으면 이겨요. 같으면 3스윙 승부를 승자가 나올 때까지 해요 (20번 넘게 같으면 무승부).',
+            'Most homers wins. Ties go to 3-swing swing-offs until someone wins (a draw after 20 tied swing-offs).'
+          ),
+          L(
+            '먼저 끝난 쪽은 상대가 끝날 때까지 기다려요. 새로 고침하면 치던 라운드는 처음부터예요.',
+            'Whoever finishes first waits for the other. Refreshing restarts the round you were hitting.'
+          ),
+        ],
+      };
     case 'battle':
       return {
         title,

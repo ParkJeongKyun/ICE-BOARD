@@ -125,6 +125,7 @@ const KINDS: GameId[] = [
   'onecard',
   'othello',
   'battle',
+  'duel',
 ];
 
 /** 두 쪽 상태가 같은지 */
@@ -198,7 +199,8 @@ describe.each(KINDS)('무작위 시뮬레이션 (%s)', (kind) => {
       rounds += host.round;
     }
     // 시험이 제대로 도는지: 마지막 판만 세어도 평균 여러 수 진행되고 (무르기·새 판으로 줄어든 것 빼고), 새 판·끝나는 판도 충분히 나옴
-    expect(totalMoves / SEEDS).toBeGreaterThan(8);
+    // (홈런더비 1대1은 씨앗 + 결과 둘 (+ 3스윙 승부)이라 판이 짧음)
+    expect(totalMoves / SEEDS).toBeGreaterThan(kind === 'duel' ? 2 : 8);
     expect(rounds / SEEDS).toBeGreaterThan(1.3);
     expect(finished).toBeGreaterThan(SEEDS / 10);
   }, 120000);

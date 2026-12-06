@@ -205,7 +205,7 @@ export function gameIcon(
       [34, 25],
     ])
       g.fillRect(x, y, 1, 1);
-  } else if (kind === 'derby') {
+  } else if (kind === 'derby' || kind === 'duel') {
     // 홈런: 외야 펜스 (노란 띠)·노란 폴 위로 넘어가는 공과 날아온 길 (점선)
     g.fillStyle = '#0b2440';
     g.fillRect(0, 20, 40, 10);

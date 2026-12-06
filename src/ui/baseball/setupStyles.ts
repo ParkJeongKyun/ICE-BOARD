@@ -102,6 +102,13 @@ export const Setup = styled.div`
     color: ${C.ice};
     ${pixelBox(C.accent)}
   }
+  /* 바꿀 수 없음 (홈런더비 1대1의 배팅볼 투수): 고른 것만 그대로, 나머지는 흐리게 */
+  .body button:disabled {
+    cursor: default;
+  }
+  .body button:disabled:not([data-on='true']) {
+    opacity: 0.4;
+  }
 
   /* 투수 미리 보기 | 투구 폼 (위에서 아래로 공을 놓는 높이 차례), 미리 보기는 투구 폼 칸 높이를 꽉 채움 */
   .top {

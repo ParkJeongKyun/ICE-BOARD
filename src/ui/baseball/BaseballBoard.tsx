@@ -144,6 +144,8 @@ export type DerbyBoard = {
   bp: BpPick;
   /** 배팅볼 투수를 고름 */
   onBp: (p: BpPick) => void;
+  /** 배팅볼 투수를 바꿀 수 없음 (홈런더비 1대1) */
+  bpLocked?: boolean;
 };
 
 export default function BaseballBoard({
@@ -949,7 +951,14 @@ export default function BaseballBoard({
       )}
       {/* 판 아래에 (판 위에 띄우면 맨 아래 볼 칸을 가림) */}
       <p className="hint">{hint || '\u00a0'}</p>
-      {setup && <PlayerSetup first={prefs} bp={derby?.bp} onDone={startWith} />}
+      {setup && (
+        <PlayerSetup
+          first={prefs}
+          bp={derby?.bp}
+          bpLocked={derby?.bpLocked}
+          onDone={startWith}
+        />
+      )}
     </Wrap>
   );
 }

@@ -326,6 +326,21 @@ export default function Home({
               </p>
             )}
           </section>
+          {/* 친구와 1대1: 같은 공을 동시에 쳐서 홈런 수로 (온라인만) */}
+          <h2 className="label">{L('친구와 1대1', '1v1 with a friend')}</h2>
+          <section
+            className="modes"
+            aria-label={L('홈런더비 1대1', 'Home Run Derby 1v1')}
+          >
+            <div className="online">
+              <Button onClick={() => start('host')}>
+                {L('온라인 방 만들기', 'Create online room')}
+              </Button>
+              <Button onClick={() => start('guest')}>
+                {L('방 들어가기', 'Join room')}
+              </Button>
+            </div>
+          </section>
         </>
       ) : (
         <>

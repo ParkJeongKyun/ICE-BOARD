@@ -31,6 +31,7 @@ const ChessBoard = lazyLoad(() => import('./boards/ChessBoard'));
 const JanggiBoard = lazyLoad(() => import('./boards/JanggiBoard'));
 const OthelloBoard = lazyLoad(() => import('./boards/OthelloBoard'));
 const BaseballBoard = lazyLoad(() => import('./baseball/BaseballBoard'));
+const DuelBoard = lazyLoad(() => import('./baseball/DuelBoard'));
 /** 판 화면 미리 받기 (첫 화면이 뜬 뒤 쉬는 틈에) */
 export const preloadBoards = () =>
   [
@@ -40,8 +41,10 @@ export const preloadBoards = () =>
     JanggiBoard,
     OthelloBoard,
     BaseballBoard,
+    DuelBoard,
   ].forEach((b) => b.preload());
 import type { Baseball } from '../games/baseball';
+import { hrOf, stageOf, type Duel } from '../games/duel';
 import { cpuInfo } from '../games/baseballAi';
 import { kingIcon, pieceIcon } from './boards/chessPixel';
 import { janggiIcon } from './boards/janggiPixel';
@@ -56,6 +59,7 @@ const NAME_EN: Record<GameId, string> = {
   onecard: 'One Card',
   battle: 'Battleship',
   baseball: 'Baseball',
+  duel: 'Home Run Derby 1v1',
 };
 export const gameName = (kind: PickId) =>
   kind === 'tetris'
@@ -169,6 +173,10 @@ export type GameUi = {
   fill?: boolean;
   /** 무르기 단추를 없앰 (야구: 공 하나하나가 승부라 되돌리지 않음) */
   noUndo?: boolean;
+  /** 두 사람이 동시에 함 (홈런더비 1대1): 이름표 둘 다 밝게, 차례 대신 status 글 */
+  together?: boolean;
+  /** 진행 중 상태 글 (없으면 '내 차례'·'상대 차례') */
+  status?: (g: AnyGame, me: Side) => string;
   /** 판 밖 단추로 두는 수 (장기 한수쉼): 둘 수 있을 때만 눌림 */
   extra?: { label: string; move: number };
 };
@@ -375,5 +383,54 @@ export const GAMES: Record<GameId, GameUi> = {
           b.last.outcome === 'strikeout');
       return 2200 + Math.random() * 2800 + (turn ? 2500 : 0);
     },
+  },
+  duel: {
+    icon: cardBackIcon,
+    Board: ({ game, playable, me, onMove, peer, onTell }) => (
+      <DuelBoard
+        game={game as Duel}
+        playable={playable}
+        me={me}
+        onMove={onMove}
+        peer={peer ?? null}
+        onTell={onTell}
+      />
+    ),
+    views3d: false,
+    // 같은 화면에서 둘이 동시에 칠 수 없음 (온라인만)
+    hotSeat: false,
+    noUndo: true,
+    fill: true,
+    quietMoves: true,
+    together: true,
+    note: () => '',
+    status: (g) => {
+      const d = g as Duel;
+      const stage = stageOf(d);
+      return d.seed === null
+        ? L('배팅볼 투수를 정하는 중…', 'Setting up the BP pitcher…')
+        : stage === 0
+          ? L(
+              '둘이 같은 공을 동시에 쳐요 · 홈런이 많으면 이겨요',
+              'You both hit the same pitches · most homers wins'
+            )
+          : L(`같아서 3스윙 승부 ${stage}`, `Tied · swing-off ${stage}`);
+    },
+    resultDelay: 2600,
+    // 본 라운드 홈런 수, 3스윙 승부까지 갔으면 몇 번째·그 결과 (선공 : 후공)
+    reason: (g) => {
+      const d = g as Duel;
+      const a = hrOf(d, 0);
+      const b = hrOf(d, 1);
+      const main = L(
+        `홈런 ${a[0] ?? 0} : ${b[0] ?? 0}`,
+        `HR ${a[0] ?? 0} : ${b[0] ?? 0}`
+      );
+      const n = Math.min(a.length, b.length) - 1;
+      return n > 0
+        ? `${main} · ${L(`3스윙 승부 ${n}번째 ${a[n]} : ${b[n]}`, `swing-off ${n}: ${a[n]} : ${b[n]}`)}`
+        : main;
+    },
+    cpuDelay: () => 0,
   },
 };

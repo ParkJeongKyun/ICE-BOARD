@@ -41,6 +41,7 @@ const GAMES_PER_ID: Record<GameId, number> = {
   onecard: 30,
   battle: 20,
   baseball: 30,
+  duel: 30,
 };
 
 describe.each(IDS)('규칙 약속 (%s)', (id) => {

@@ -236,9 +236,11 @@ export default function OnlineMatch({
           ? L('상대를 기다리는 중…', 'Waiting for opponent…')
           : done
             ? L('게임이 끝났어요', 'Game over')
-            : mine
-              ? `${myTurnText(k, R, me)}${UI.note(g)}`
-              : L(`${peer} 차례`, `${peer}'s turn`);
+            : UI.status
+              ? UI.status(g, me)
+              : mine
+                ? `${myTurnText(k, R, me)}${UI.note(g)}`
+                : L(`${peer} 차례`, `${peer}'s turn`);
 
   const asking = s.ask?.by === 'me';
   /** 내가 게임 바꾸기를 청해 답을 기다리는 중 */
@@ -286,7 +288,7 @@ export default function OnlineMatch({
         {
           icon: UI.icon(me),
           name: L(`나 (${sideOf(me)})`, `You (${sideOf(me)})`),
-          active: s.started && !done && turn === me,
+          active: s.started && !done && (!!UI.together || turn === me),
           bubble: said('me'),
           emote: emotePop(myEmote),
           ...(g ? UI.took?.(g, me) : {}),
@@ -294,7 +296,7 @@ export default function OnlineMatch({
         {
           icon: UI.icon(peerSide),
           name: `${peer} (${sideOf(peerSide)})`,
-          active: s.started && !done && turn !== me,
+          active: s.started && !done && (!!UI.together || turn !== me),
           bubble: said('peer'),
           emote: emotePop(peerEmote),
           ...(g ? UI.took?.(g, peerSide) : {}),

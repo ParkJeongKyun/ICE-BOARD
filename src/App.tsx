@@ -206,7 +206,17 @@ export default function App() {
                 // 테트리스 (혼자 하기)는 따로, 나머지는 1대1 게임
                 if (p === 'solo') return setScreen({ t: 'solo' });
                 if (p === 'derby') return setScreen({ t: 'derby', level });
-                if (kind === 'tetris' || kind === 'derby') return;
+                if (kind === 'tetris') return;
+                // 홈런더비 카드의 온라인 단추: 친구와 1대1 (duel)
+                if (kind === 'derby') {
+                  if (p !== 'host' && p !== 'guest') return;
+                  saveOnline(null);
+                  return setScreen({
+                    t: 'room',
+                    role: p,
+                    kind: p === 'host' ? 'duel' : null,
+                  });
+                }
                 if (p === 'ai') {
                   // 새로 시작 (이어하기는 onResume)
                   saveAi(null);

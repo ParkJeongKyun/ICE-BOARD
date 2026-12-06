@@ -12,7 +12,10 @@ const GAMES = {
   onecard: '원카드',
   battle: '배틀십',
   baseball: '야구',
+  duel: '홈런더비 1대1',
 };
+/** 미리 보기 그림이 따로 없는 게임은 비슷한 게임 그림으로 */
+const IMAGE = { duel: 'baseball' };
 
 const esc = (s) =>
   s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -53,7 +56,7 @@ function invitePage(id, name) {
     ${meta({
       title,
       desc: `친구가 ${name} 대결에 초대했어요. 링크를 누르면 바로 들어가요 (설치 없음)`,
-      image: `${SITE}og/${id}.png`,
+      image: `${SITE}og/${IMAGE[id] ?? id}.png`,
     })}
     <script>location.replace('../' + location.hash);</script>
     <style>html{background:#081022;color:#c4ebff;font:16px sans-serif}body{margin:0;display:grid;place-items:center;min-height:100vh}a{color:#c4ebff}</style>

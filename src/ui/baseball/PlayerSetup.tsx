@@ -29,15 +29,20 @@ import { PitcherPreview } from './PitcherPreview';
 export function PlayerSetup({
   first,
   bp: firstBp,
+  bpLocked = false,
   onDone,
 }: {
   first: Player;
   bp?: BpPick;
+  /** 배팅볼 투수를 바꿀 수 없음 (홈런더비 1대1: 두 사람이 같은 투수, 보여 주기만) */
+  bpLocked?: boolean;
   onDone: (p: Player, bp?: BpPick) => void;
 }) {
   const [p, setP] = useState(first);
   const batOnly = !!firstBp;
-  const [bp, setBp] = useState<BpPick>(firstBp ?? { kind: 0, slot: 0 });
+  const [bpPick, setBp] = useState<BpPick>(firstBp ?? { kind: 0, slot: 0 });
+  // 바꿀 수 없으면 늘 받은 값 (창을 연 뒤에 정해져도 바로 따라감)
+  const bp = bpLocked && firstBp ? firstBp : bpPick;
   /** 배팅볼 구속 범위 (km/h, 가장 느린·빠른 단계) */
   const bpKmh = [0, SPEEDS - 1].map((v) =>
     pitchKmh(derbyPitch(bp.kind, MIDDLE, v, bp.slot))
@@ -58,7 +63,8 @@ export function PlayerSetup({
     label: string,
     value: number,
     names: [string, string],
-    pick: (v: number) => void
+    pick: (v: number) => void,
+    locked = false
   ) => (
     <div className="pair" role="radiogroup" aria-label={label}>
       <span>{label}</span>
@@ -69,6 +75,7 @@ export function PlayerSetup({
             role="radio"
             aria-checked={value === v}
             data-on={value === v}
+            disabled={locked}
             onClick={() => pick(v)}
           >
             {name}
@@ -163,15 +170,20 @@ export function PlayerSetup({
           <small>PLAYER</small>
           <h2>{L('내 선수', 'Your player')}</h2>
           <p>
-            {batOnly
+            {batOnly && bpLocked
               ? L(
-                  '홈런더비에서 칠 타석과 배팅볼 투수를 골라요',
-                  'Pick your side of the plate and your BP pitcher'
+                  '칠 타석을 골라요. 배팅볼 투수는 두 사람이 같아요',
+                  'Pick your side of the plate. You both face the same BP pitcher'
                 )
-              : L(
-                  '이 게임에서 던지고 칠 선수를 골라요',
-                  'Set up who pitches and bats for you this game'
-                )}
+              : batOnly
+                ? L(
+                    '홈런더비에서 칠 타석과 배팅볼 투수를 골라요',
+                    'Pick your side of the plate and your BP pitcher'
+                  )
+                : L(
+                    '이 게임에서 던지고 칠 선수를 골라요',
+                    'Set up who pitches and bats for you this game'
+                  )}
           </p>
         </header>
         {/* 가운데만 스크롤 (시작 단추는 늘 아래에 보임)
@@ -215,6 +227,7 @@ export function PlayerSetup({
                     role="radio"
                     aria-checked={on}
                     data-on={on}
+                    disabled={batOnly && bpLocked}
                     onClick={() =>
                       batOnly
                         ? setBp({ ...bp, slot: k })
@@ -240,7 +253,8 @@ export function PlayerSetup({
                   L('배팅볼', 'Pitch'),
                   bp.kind,
                   [L('포심', 'Four-seam'), L('이퓨스볼', 'Eephus')],
-                  (v) => setBp({ ...bp, kind: v })
+                  (v) => setBp({ ...bp, kind: v }),
+                  bpLocked
                 )}
                 <p className="top-speed">
                   {L('구속', 'Speed')}{' '}
