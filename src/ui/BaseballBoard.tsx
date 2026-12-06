@@ -1926,8 +1926,10 @@ function PlayerSetup({
   // 처음엔 시작 단추에 초점 (Enter로 바로), 창이 아래로 밀리지 않게 스크롤 없이
   const go = useRef<HTMLButtonElement>(null);
   useEffect(() => go.current?.focus({ preventScroll: true }), []);
-  /** 구종 줄: PC 마우스 휠 (위아래)로도 좌우로 넘김 */
+  /** 구종 줄: PC 마우스 휠 (위아래)로도 좌우로 넘김, 아래 막대 (bar·thumb)는 늘 보이는 스크롤 막대 */
   const strip = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = strip.current;
     if (!el) return;
@@ -1939,6 +1941,13 @@ function PlayerSetup({
     };
     // 넘길 카드가 남은 쪽 끝을 흐리게 (끝에서 잘린 카드가 '더 있음'으로 보이게)
     const edges = () => {
+      // 막대: 보이는 만큼의 길이와 자리 (넘길 게 없으면 막대 전체)
+      const th = thumb.current;
+      if (th) {
+        const all = Math.max(1, el.scrollWidth);
+        th.style.width = `${(el.clientWidth / all) * 100}%`;
+        th.style.left = `${(el.scrollLeft / all) * 100}%`;
+      }
       el.dataset.left = String(el.scrollLeft > 2);
       el.dataset.right = String(
         el.scrollLeft + el.clientWidth < el.scrollWidth - 2
@@ -1947,12 +1956,43 @@ function PlayerSetup({
     edges();
     const ro = new ResizeObserver(edges);
     ro.observe(el);
+    // 막대 끌기 (막대 위) · 누르기 (빈 곳: 그쪽으로 한 화면)
+    const track = bar.current;
+    let drag: { x: number; left: number } | null = null;
+    const down = (e: PointerEvent) => {
+      if (!track) return;
+      e.preventDefault();
+      if (e.target === thumb.current) {
+        drag = { x: e.clientX, left: el.scrollLeft };
+        track.setPointerCapture(e.pointerId);
+        return;
+      }
+      const r = thumb.current!.getBoundingClientRect();
+      el.scrollBy({
+        left: (e.clientX < r.left ? -1 : 1) * el.clientWidth * 0.8,
+        behavior: 'smooth',
+      });
+    };
+    const move = (e: PointerEvent) => {
+      if (!drag || !track) return;
+      el.scrollLeft =
+        drag.left + ((e.clientX - drag.x) * el.scrollWidth) / track.clientWidth;
+    };
+    const up = () => (drag = null);
+    track?.addEventListener('pointerdown', down);
+    track?.addEventListener('pointermove', move);
+    track?.addEventListener('pointerup', up);
+    track?.addEventListener('pointercancel', up);
     el.addEventListener('wheel', wheel, { passive: false });
     el.addEventListener('scroll', edges, { passive: true });
     return () => {
       ro.disconnect();
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('scroll', edges);
+      track?.removeEventListener('pointerdown', down);
+      track?.removeEventListener('pointermove', move);
+      track?.removeEventListener('pointerup', up);
+      track?.removeEventListener('pointercancel', up);
     };
     // 카드가 내 구종 ↔ 고를 구종으로 옮겨 가면 넘길 끝도 다시 셈
   }, [batOnly, p.pitches]);
@@ -1986,6 +2026,17 @@ function PlayerSetup({
             <PitcherPreview
               slot={batOnly ? bp.slot : p.slot}
               hand={batOnly ? 0 : p.throws}
+              pitch={
+                batOnly
+                  ? derbyPitch(bp.kind, MIDDLE, 2, bp.slot)
+                  : pitchMove(
+                      others[others.length - 1] ?? BASE_PITCH,
+                      MIDDLE,
+                      2,
+                      p.throws,
+                      p.slot
+                    )
+              }
             />
             <div
               className="slots"
@@ -2133,48 +2184,54 @@ function PlayerSetup({
                     );
                   })}
                 </div>
-                <div
-                  ref={strip}
-                  className="pitches"
-                  role="group"
-                  aria-label={L('고를 구종', 'Pitches to pick')}
-                >
-                  {/* 무리마다 이름표와 세로 줄로 나눔, 다 고른 무리는 빠짐 */}
-                  {PITCH_GROUPS.map(([ko, en, types]) => {
-                    const left = types.filter(
-                      (t) => t !== BASE_PITCH && !p.pitches.includes(t)
-                    );
-                    if (!left.length) return null;
-                    return (
-                      <div
-                        key={ko}
-                        className="fam"
-                        role="group"
-                        aria-label={L(ko, en)}
-                      >
-                        <span>{L(ko, en)}</span>
-                        <div>
-                          {left.map((t) => (
-                            <button
-                              key={t}
-                              className="card-pitch"
-                              aria-label={L(
-                                `${PITCH_NAMES[t]} 고르기`,
-                                `Pick ${TYPE_EN[t]}`
-                              )}
-                              onClick={() => toggle(t)}
-                            >
-                              <b>{L(PITCH_NAMES[t], TYPE_EN[t])}</b>
-                              <small>{L(...PITCH_NOTE[t])}</small>
-                              <i>
-                                {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
-                              </i>
-                            </button>
-                          ))}
+                <div className="strip">
+                  <div
+                    ref={strip}
+                    className="pitches"
+                    role="group"
+                    aria-label={L('고를 구종', 'Pitches to pick')}
+                  >
+                    {/* 무리마다 이름표와 세로 줄로 나눔, 다 고른 무리는 빠짐 */}
+                    {PITCH_GROUPS.map(([ko, en, types]) => {
+                      const left = types.filter(
+                        (t) => t !== BASE_PITCH && !p.pitches.includes(t)
+                      );
+                      if (!left.length) return null;
+                      return (
+                        <div
+                          key={ko}
+                          className="fam"
+                          role="group"
+                          aria-label={L(ko, en)}
+                        >
+                          <span>{L(ko, en)}</span>
+                          <div>
+                            {left.map((t) => (
+                              <button
+                                key={t}
+                                className="card-pitch"
+                                aria-label={L(
+                                  `${PITCH_NAMES[t]} 고르기`,
+                                  `Pick ${TYPE_EN[t]}`
+                                )}
+                                onClick={() => toggle(t)}
+                              >
+                                <b>{L(PITCH_NAMES[t], TYPE_EN[t])}</b>
+                                <small>{L(...PITCH_NOTE[t])}</small>
+                                <i>
+                                  {speedOf(kmhOf(t, 2, p.slot))} {speedLabel()}
+                                </i>
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
+                  {/* 늘 보이는 스크롤 막대 (휠·밀기가 없어도 끌거나 눌러서 넘김) */}
+                  <div className="sbar" ref={bar} aria-hidden>
+                    <i ref={thumb} />
+                  </div>
                 </div>
               </div>
             </section>
@@ -2218,6 +2275,9 @@ function previewBox() {
       x2 = Math.max(x2, a.x + a.c.width);
       y2 = Math.max(y2, a.y + a.c.height);
     }
+  // 아래로는 스트라이크 존까지 (고른 구종이 존 가운데로 날아오는 길이 다 보이게)
+  const ch = cellY(0) - cellY(1);
+  y2 = Math.max(y2, project([0, OUTER.y1 - 7 * ch, ZONE.z]).y + 6);
   // 옆으로 넉넉하게 (경기장이 더 보이고 투수가 너무 크지 않게, 팔을 뻗어도 잘리지 않게)
   const half = Math.ceil(Math.max(ax - x1, x2 - ax) * 1.45) + 6;
   const box = {
@@ -2230,14 +2290,23 @@ function previewBox() {
   if (ready) previewFrame = box;
   return box;
 }
-/** 미리 보기 한 바퀴: 판과 똑같이 와인드업 (windupMs) → 마무리 (followMs), 그다음 끝 자세 0.5초, 처음 자세 0.4초 */
+/** 미리 보기 한 바퀴: 판과 똑같이 와인드업 (windupMs) → 마무리 (followMs, 공이 존에 닿고 잠깐까지), 그다음 끝 자세 0.5초, 처음 자세 0.4초 */
 const PREVIEW_MS = [500, 400];
 
 /**
  * 고른 폼의 투구 동작을 되풀이해 보여 줌 (판과 같은 도트 그림, 왼손은 뒤집음)
+ * pitch: 그 공 (마지막으로 고른 구종을 존 가운데로)을 판과 똑같이 날려 보여 줌 (잔상·회전 실밥)
  * 움직임 줄이기를 켠 기기에서는 공을 놓는 순간 한 장만
  */
-function PitcherPreview({ slot, hand }: { slot: number; hand: number }) {
+function PitcherPreview({
+  slot,
+  hand,
+  pitch,
+}: {
+  slot: number;
+  hand: number;
+  pitch: number;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
@@ -2285,12 +2354,27 @@ function PitcherPreview({ slot, hand }: { slot: number; hand: number }) {
       const sp = pitcherAt(phase, slot);
       g.clearRect(0, 0, cv.width, cv.height);
       back();
+      zone();
       g.save();
       if (hand) {
         g.translate(cv.width, 0);
         g.scale(-1, 1);
       }
       g.drawImage(sp.c, sp.x - box.x0, sp.y - box.y0);
+      g.restore();
+    };
+    /** 존 (투수 뒤 배경 위, 투수보다 먼저) */
+    const zone = () => {
+      g.save();
+      g.translate(-box.x0, -box.y0);
+      drawZone(g, -1, -1);
+      g.restore();
+    };
+    /** 날아오는 공: 판의 그리기 그대로 (release: 공을 놓는 때, performance.now) */
+    const ball = (release: number, now: number) => {
+      g.save();
+      g.translate(-box.x0, -box.y0);
+      drawPlay(g, { pitch, release, live: true }, now);
       g.restore();
     };
     const still =
@@ -2309,30 +2393,35 @@ function PitcherPreview({ slot, hand }: { slot: number; hand: number }) {
       };
     }
     const [hold, rest] = PREVIEW_MS;
-    // 판에서 던질 때와 같은 시간표 (와인드업 단계 · 마무리 길이)
+    // 판에서 던질 때와 같은 시간표 (와인드업 단계 · 마무리 길이), 끝 자세는 공이 존에 닿고 잠깐 뒤까지
     const wu = windupMs(slot);
     const fm = followMs(slot);
+    const end = Math.max(fm + hold, flightOf(pitch) * 1000 + 450);
     const t0 = performance.now();
     let raf = 0;
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      const t = (performance.now() - t0) % (wu + fm + hold + rest);
+      const now = performance.now();
+      const cycle = wu + end + rest;
+      const t = (now - t0) % cycle;
       draw(
         t < wu
           ? windupPhase(t / wu, slot)
           : t < wu + fm
             ? RELEASE_PHASE + ((t - wu) / fm) * (1 - RELEASE_PHASE)
-            : t < wu + fm + hold
+            : t < wu + end
               ? 1
               : 0
       );
+      // 공을 놓는 순간 (와인드업 끝)부터 판처럼 날아옴
+      if (t >= wu && t < wu + end) ball(now - t + wu, now);
     };
     tick();
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [slot, hand]);
+  }, [slot, hand, pitch]);
   return (
     <div className="preview" aria-hidden>
       <canvas ref={ref} />
@@ -3264,9 +3353,9 @@ const Setup = styled.div`
     }
     .mine {
       flex: none;
-      /* 고를 구종 카드 (이름표 아래)와 아래 끝을 맞춤 */
+      /* 고를 구종 카드 (이름표 아래, 스크롤 막대 위: 6 + 10 + 4px)와 아래 끝을 맞춤 */
       align-self: flex-end;
-      padding: 4px 6px 8px 4px;
+      padding: 4px 6px 20px 4px;
       .card-pitch {
         flex: 0 0 6.6em;
       }
@@ -3283,10 +3372,13 @@ const Setup = styled.div`
     scroll-snap-type: x proximity;
     /* 첫 카드가 둘레 여유 (4px)만큼 들어간 자리에 맞물리게 (처음에 저절로 4px 밀리지 않게) */
     scroll-padding-inline: 4px;
-    /* 카드의 바깥 테두리가 잘리지 않게 둘레 여유, 아래는 스크롤 막대 자리 */
-    padding: 4px 4px 8px;
-    scrollbar-width: thin;
-    scrollbar-color: ${C.line} transparent;
+    /* 카드의 바깥 테두리가 잘리지 않게 둘레 여유 */
+    padding: 4px 4px 6px;
+    /* 브라우저 스크롤 막대는 숨기고 아래 늘 보이는 막대 (.sbar)로 (휴대폰·일부 PC는 막대를 저절로 숨김) */
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
     &[data-right='true'] {
       mask-image: linear-gradient(
         to right,
@@ -3312,6 +3404,35 @@ const Setup = styled.div`
     }
     .card-pitch {
       scroll-snap-align: start;
+    }
+  }
+  /* 고를 구종 줄 + 그 아래 늘 보이는 스크롤 막대 */
+  .strip {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .sbar {
+    position: relative;
+    flex: none;
+    height: 10px;
+    margin: 0 4px 4px;
+    cursor: pointer;
+    touch-action: none;
+    background: ${C.panelDeep};
+    box-shadow: inset 0 0 0 1px ${C.line};
+    i {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      min-width: 24px;
+      cursor: grab;
+      background: ${C.lineStrong};
+    }
+    i:active {
+      cursor: grabbing;
+      background: ${C.accent};
     }
   }
   /* 고를 구종 무리: 위에 이름표, 무리 사이는 세로 줄로 확실히 나눔 */
@@ -3375,9 +3496,9 @@ const Setup = styled.div`
     }
     .mine {
       flex: none;
-      /* 고를 구종 카드 (이름표 아래)와 아래 끝을 맞춤 */
+      /* 고를 구종 카드 (이름표 아래, 스크롤 막대 위: 6 + 10 + 4px)와 아래 끝을 맞춤 */
       align-self: flex-end;
-      padding: 4px 6px 8px 4px;
+      padding: 4px 6px 15px 4px;
       .card-pitch {
         flex: 0 0 5.4em;
       }
@@ -3390,8 +3511,13 @@ const Setup = styled.div`
       min-height: 34px;
     }
     .slots button {
-      min-height: 25px;
+      min-height: 23px;
       font-size: 0.78em;
+    }
+    /* 스크롤 막대는 조금 얇게 (내 구종 칸 아래 여유도 같이: 6 + 7 + 2px) */
+    .sbar {
+      height: 7px;
+      margin-bottom: 2px;
     }
     h3 {
       margin-bottom: 0.2em;
