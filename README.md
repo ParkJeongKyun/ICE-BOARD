@@ -53,6 +53,7 @@ Docker 이미지가 없으면 `docker build -t ice-board-nat-host nat-lab/client
   - `games.tsx` 게임 등록표 (화면 쪽): 판·쪽 그림·상태 글·결과 글·잡은 기물·시점·한 화면 둘이 여부
   - `match/` 대전 화면 (컴퓨터와·한 화면 둘이·온라인이 같은 `MatchView`)
   - 판: `Board` (오목)·`OthelloBoard`·`ChessBoard`·`JanggiBoard`·`CardBoard`·`BattleBoard`·`BaseballBoard` (3D 장면 `baseball3d`), 같이 쓰는 것 `boardKit` (끌어 놓기 포함)·`view3d`·`iceFx`·`Banner`
+  - 야구 판은 `baseball/` 폴더: `BaseballBoard` (경기 화면: 상태·입력·다시 보기), `PlayerSetup` (선수 고르기 창·미리 보기), `draw` (캔버스 그리기), `parts` (터치패드·타이밍 막대·방금 공 칸), `styles`, `text` (이름·설명 글), `common` (같이 쓰는 값·타입). 3D 장면과 도트 그림 (스프라이트 시트·구장 배경)은 그대로 `src/ui/` (BASEBALL 저장소 스크립트가 거기에 씀)
   - 배경 음악 `music` (Web Audio 합성)
   - 첫 화면 `Home`, 연결 `Room`·`Connect`·`Qr`·`QrScan`, `Chat`·`Rules`·`Settings`·`Confirm`, 저장 `store`
   - 다국어 `i18n` (글 쓰는 자리에서 `L('한국어', 'English')`, 규칙·통신이 준 한국어는 `tr`), 도트 아이콘 `icons`, Esc 겹창 처리 `escape`

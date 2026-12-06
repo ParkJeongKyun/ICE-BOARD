@@ -26,7 +26,7 @@ import {
   type Tour,
 } from '../../games/derby';
 import type { Level } from '../../games/omokAi';
-import BaseballBoard from '../BaseballBoard';
+import BaseballBoard from '../baseball/BaseballBoard';
 import { GAMES, levelName } from '../games';
 import { L } from '../i18n';
 import {

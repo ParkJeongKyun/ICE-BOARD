@@ -30,7 +30,7 @@ import CardBoard, { cardBackIcon } from './CardBoard';
 const ChessBoard = lazyLoad(() => import('./ChessBoard'));
 const JanggiBoard = lazyLoad(() => import('./JanggiBoard'));
 const OthelloBoard = lazyLoad(() => import('./OthelloBoard'));
-const BaseballBoard = lazyLoad(() => import('./BaseballBoard'));
+const BaseballBoard = lazyLoad(() => import('./baseball/BaseballBoard'));
 /** 판 화면 미리 받기 (첫 화면이 뜬 뒤 쉬는 틈에) */
 export const preloadBoards = () =>
   [
