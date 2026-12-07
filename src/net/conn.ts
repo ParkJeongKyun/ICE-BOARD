@@ -2,7 +2,7 @@
  * 대전 화면이 쓰는 연결 (어떻게 이어졌는지는 모름): P2P 연결 (room.ts)·서버로 연결 (relay.ts)이 같은 모양
  */
 import type { Msg } from './protocol';
-import { lanSwitchedOff } from '../ui/online/lanAssist';
+import { lanSwitchedOff } from './lan';
 
 /** 브라우저 연결 설정: 내 공인 주소 알아내기 (STUN, 둘 중 하나만 닿아도 됨) */
 export const RTC_CONFIG: RTCConfiguration = {

@@ -14,7 +14,7 @@ import { RTC_CONFIG } from './conn';
 import { BaseLink } from './linkBase';
 import { parse, type Msg } from './protocol';
 import { L } from '../ui/i18n';
-import { routeOf } from '../ui/match/route';
+import { routeOf } from './route';
 import { env, newSid, pcDiag, stopwatch, track } from './telemetry';
 
 /** 방 번호 글자 (헷갈리는 0·O·1·I·L 뺌) */

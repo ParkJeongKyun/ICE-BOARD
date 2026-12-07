@@ -29,7 +29,7 @@ import {
   probeLocalIps,
   restoreLan,
   unlockLan,
-} from './lanAssist';
+} from '../../net/lan';
 import Qr from './Qr';
 import { gameName } from '../games';
 import { L } from '../i18n';
