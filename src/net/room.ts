@@ -58,17 +58,17 @@ export function roomOf(text: string, loose = false) {
 function why(type: string) {
   if (type === 'peer-unavailable')
     return L(
-      '방을 찾지 못했어요. 방 번호를 확인하거나 방장에게 새 방을 만들어 달라고 해 주세요',
-      'Room not found. Check the room code or ask the host to create a new room.'
+      '방이 없어요. 방 번호를 확인하거나 새 방을 만들어 달라고 해 주세요',
+      'Room not found. Check the code or ask the host to make a new room.'
     );
   if (type === 'browser-incompatible')
     return L(
-      '이 브라우저에서는 직접 연결을 쓸 수 없어요. 다른 브라우저로 열어 주세요',
-      "This browser doesn't support direct connections. Please open it in another browser."
+      '이 브라우저는 P2P 연결을 지원하지 않아요. [서버로 연결]을 써 주세요',
+      "This browser doesn't support P2P. Use [Via server]."
     );
   return L(
-    '연결 서버에 닿지 못했어요. 잠시 뒤 다시 하거나 [서버로 연결]을 써 주세요',
-    "Couldn't reach the connection server. Try again later or use [Via server]."
+    '연결 서버에 접속하지 못했어요. [서버로 연결]을 써 보세요',
+    "Couldn't reach the connection server. Try [Via server]."
   );
 }
 

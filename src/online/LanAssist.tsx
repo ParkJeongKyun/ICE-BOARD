@@ -60,8 +60,8 @@ export default function LanAssist({
           {myIps && myIps.length === 0 ? (
             <p className="warn">
               {L(
-                '⚠ 켰지만 이 브라우저가 내부 주소를 계속 숨겨요. 카카오톡 등 앱 안에서 열었다면 크롬·사파리로 다시 열거나, 상대가 켜 주세요',
-                '⚠ On, but this browser still hides its local address. If opened inside an app (KakaoTalk etc.), reopen in Chrome/Safari, or ask your opponent to turn it on'
+                '⚠ 켰지만 이 브라우저에서는 안 돼요. 크롬이나 사파리로 열어 보세요',
+                "⚠ On, but it doesn't work in this browser. Try Chrome or Safari."
               )}
             </p>
           ) : (
@@ -90,11 +90,11 @@ export default function LanAssist({
           <p>
             {role === 'host'
               ? L(
-                  '상대가 같은 와이파이인가요? 방 번호·QR을 보내기 전에 켜 두면 바로 이어져요',
-                  'Same Wi-Fi as your opponent? Turn this on before sending the code or QR'
+                  '같은 와이파이에서 할 건가요? 방 번호를 보내기 전에 켜 두세요',
+                  'Playing on the same Wi-Fi? Turn this on before sending the code.'
                 )
               : L(
-                  '같은 와이파이에서 연결이 안 되나요?',
+                  '같은 와이파이인데 연결이 안 되나요?',
                   "Same Wi-Fi and can't connect?"
                 )}
           </p>
@@ -105,22 +105,22 @@ export default function LanAssist({
           <small>
             {lanAsk === 'off'
               ? L(
-                  '꺼졌어요. 이제부터 만드는 연결엔 내부 주소를 넣지 않아요 (마이크 권한까지 지우려면 주소창 옆 자물쇠 → 권한)',
-                  'Off. New connections no longer include your local address (to remove microphone access too: lock icon by the address bar → permissions)'
+                  '껐어요. 마이크 권한은 주소창의 자물쇠 아이콘에서 지울 수 있어요',
+                  'Turned off. You can remove microphone access from the lock icon in the address bar.'
                 )
               : lanAsk === 'none'
                 ? L(
-                    '이 기기에서는 마이크를 쓸 수 없어 켤 수 없어요. 상대가 켜거나, 한 사람만 데이터 (LTE)로 들어와 주세요',
-                    'No microphone available here. Ask your opponent to turn it on, or have one player join on mobile data'
+                    '이 기기는 마이크가 없어서 켤 수 없어요. 상대가 켜거나 [서버로 연결]을 써 주세요',
+                    'This device has no microphone. Ask your opponent to turn it on, or use [Via server].'
                   )
                 : lanAsk === 'denied'
                   ? L(
-                      '권한을 받지 못했어요. 주소창 옆 자물쇠에서 마이크를 허용하거나, 한 사람만 데이터 (LTE)로 들어와 주세요',
-                      'Permission was not granted. Allow the microphone from the lock icon by the address bar, or have one player join on mobile data'
+                      '마이크 권한을 받지 못했어요. 자물쇠 아이콘에서 허용하거나 [서버로 연결]을 써 주세요',
+                      'Microphone access was denied. Allow it from the lock icon, or use [Via server].'
                     )
                   : L(
-                      "브라우저는 마이크 권한이 있어야 내부 주소를 알려 줘요. 소리는 듣지도 녹음하지도 않고 권한만 받아요. 둘 중 한 사람만 켜도 돼요. 이번 한 번만 쓰려면 권한 창에서 '이번만 허용'을 고르세요",
-                      'Browsers only reveal your local address once microphone access is allowed. Nothing is heard or recorded. Only one of you needs to do this. To use it just once, choose "Allow this time"'
+                      '같은 와이파이끼리 연결하려면 마이크 권한이 필요해요. 소리는 듣거나 녹음하지 않아요. 한 사람만 켜면 돼요',
+                      'Connecting on the same Wi-Fi needs microphone access. Nothing is heard or recorded. Only one of you needs to do this.'
                     )}
           </small>
         </>

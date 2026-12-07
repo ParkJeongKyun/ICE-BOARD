@@ -84,26 +84,26 @@ export function Why({
       {samePlace
         ? lan === 'button'
           ? L(
-              '같은 와이파이라 내부 주소로 이어야 해요. 아래 [같은 와이파이 연결 켜기]를 눌러 주세요 (한 사람만). 그래도 안 되면 공유기가 기기끼리 연결을 막는 것 (손님 와이파이·AP 격리)이라 한 사람만 데이터 (LTE)로 들어와 주세요.',
-              "You're on the same Wi-Fi, so you need to connect by local address. Tap [Turn on same Wi-Fi mode] below (one of you). If it still fails, the router blocks devices from talking to each other (guest Wi-Fi / AP isolation): have one player join on mobile data."
+              '같은 와이파이에서는 아래 [같은 와이파이 연결 켜기]를 눌러 주세요(한 사람만). 그래도 안 되면 [서버로 연결]을 써 주세요.',
+              "On the same Wi-Fi, tap [Turn on same Wi-Fi mode] below (just one of you). If that doesn't work, use [Via server]."
             )
           : lan === 'on'
             ? L(
-                '같은 와이파이 연결이 켜져 있는데도 안 이어져요. 공유기가 기기끼리 연결을 막는 것 (손님 와이파이·AP 격리)일 수 있어요. 한 사람만 데이터 (LTE)로 들어와 주세요.',
-                'Same Wi-Fi mode is on but it still failed. The router may block devices from talking to each other (guest Wi-Fi / AP isolation). Have one player join on mobile data.'
+                '같은 와이파이 연결을 켰는데도 안 돼요. 공유기가 기기끼리 연결을 막고 있을 수 있어요. [서버로 연결]을 써 주세요.',
+                'Same Wi-Fi mode is on but it still failed. The router may be blocking devices from connecting. Use [Via server].'
               )
             : L(
-                '같은 와이파이라 내부 주소로 이어야 해요. 한 사람만 데이터 (LTE)로 들어와 주세요.',
-                "You're on the same Wi-Fi, so you need to connect by local address. Have one player join on mobile data."
+                '같은 와이파이에서 연결이 안 돼요. [서버로 연결]을 써 주세요.',
+                "Couldn't connect on the same Wi-Fi. Use [Via server]."
               )
         : noPublic
           ? L(
-              '바깥 주소를 알아내지 못했어요. 와이파이·데이터가 켜져 있는지 확인하고 다시 해 주세요.',
-              "Couldn't find your public address. Check that Wi-Fi or mobile data is on and try again."
+              '인터넷 연결을 확인하고 다시 해 주세요.',
+              'Check your internet connection and try again.'
             )
           : L(
-              '두 네트워크가 서로 직접 닿지 않아요. 휴대폰 데이터·회사·학교 망에서 자주 생겨요. 한쪽을 와이파이로 바꿔 다시 해 보세요.',
-              "The two networks can't reach each other directly. This often happens on mobile data or work/school networks. Switch one side to Wi-Fi and try again."
+              '네트워크가 P2P 연결을 막고 있어요. [서버로 연결]을 써 주세요.',
+              'The network is blocking P2P. Use [Via server].'
             )}
       <small>
         {L(

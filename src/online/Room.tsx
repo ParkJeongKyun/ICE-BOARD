@@ -282,14 +282,8 @@ export default function Room({
             </b>
             <small>
               {v === 'p2p'
-                ? L(
-                    '브라우저끼리 바로 · 가장 빠름',
-                    'Browser to browser · fastest'
-                  )
-                : L(
-                    '어느 망에서나 · 조금 느림',
-                    'Works on any network · a bit slower'
-                  )}
+                ? L('브라우저끼리 직접 연결', 'Direct, browser to browser')
+                : L('막힌 네트워크에서도 연결', 'Works on restricted networks')}
             </small>
           </button>
         ))}
@@ -297,8 +291,8 @@ export default function Room({
       {via === 'server' && (
         <p className="via-note">
           {L(
-            '게임 메시지가 중계 서버를 거쳐 가요 (저장하지 않음). 상대도 [서버로 연결]을 골라야 해요 (링크·QR로 열면 저절로)',
-            'Game messages pass through the relay server (never stored). Your opponent must pick [Via server] too (automatic with the link or QR)'
+            '상대도 [서버로 연결]을 골라야 해요. 링크나 QR로 들어오면 자동으로 맞춰져요',
+            'Your opponent needs to pick [Via server] too. Opening the link or QR does it automatically.'
           )}
         </p>
       )}
