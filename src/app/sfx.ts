@@ -1,5 +1,5 @@
 /*
- * 효과음 (타격음): 녹음 파일 없이 브라우저 소리 합성 (Web Audio)으로 그 자리에서 만듦 (파일·저작권 없음)
+ * 효과음 (타격음·포구음): 녹음 파일 없이 브라우저 소리 합성 (Web Audio)으로 그 자리에서 만듦 (파일·저작권 없음)
  * - 나무 배트 소리: 짧은 잡음 (때리는 순간) + 높은 울림 (배트가 떨림), 세게 맞을수록 맑고 크게, 약하면 둔하게 '툭'
  * - 번트는 작게 '톡'
  * - [설정]에서 켜고 끔 (이 브라우저에 기억, 처음엔 켜짐), 배경 음악과 따로
@@ -106,28 +106,6 @@ export function hitSound(power: number, bunt = false) {
   ring.stop(t + len + 0.02);
 }
 
-/** 짧은 음 하나 (판정 소리용) */
-function tone(
-  c: AudioContext,
-  out: AudioNode,
-  freq: number,
-  at: number,
-  len: number,
-  vol: number,
-  type: OscillatorType = 'square'
-) {
-  const o = c.createOscillator();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, at);
-  const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(vol, at + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-  o.connect(g).connect(out);
-  o.start(at);
-  o.stop(at + len + 0.02);
-}
-
 /**
  * 포구음: 공이 포수 미트에 꽂히는 '팡' (낮은 쿵 + 가죽 소리), 빠른 공일수록 크게
  * 놓쳤으면 (폭투·포일) 둔하게 '툭'
@@ -163,25 +141,4 @@ export function catchSound(power: number, missed = false) {
   o.connect(g).connect(out);
   o.start(t);
   o.stop(t + 0.16);
-}
-
-/** 판정 소리: 스트라이크 · 볼 · 삼진 · 볼넷 (짧은 음, 목소리 없이) */
-export function callSound(kind: 'strike' | 'ball' | 'strikeout' | 'walk') {
-  if (!loadSfx()) return;
-  const c = audio();
-  if (!c || c.state !== 'running') return;
-  const t = c.currentTime + 0.005;
-  const out = c.createGain();
-  out.gain.value = 0.12;
-  out.connect(c.destination);
-  if (kind === 'strike') {
-    tone(c, out, 880, t, 0.09, 1);
-    tone(c, out, 1175, t + 0.08, 0.12, 1);
-  } else if (kind === 'ball') tone(c, out, 392, t, 0.14, 0.7, 'triangle');
-  else if (kind === 'strikeout')
-    [784, 988, 1319].forEach((f, i) => tone(c, out, f, t + i * 0.09, 0.14, 1));
-  else
-    [523, 659].forEach((f, i) =>
-      tone(c, out, f, t + i * 0.1, 0.16, 0.8, 'triangle')
-    );
 }

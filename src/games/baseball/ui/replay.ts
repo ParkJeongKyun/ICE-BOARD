@@ -24,7 +24,7 @@ import {
 import { PATH_DT, battedPath, targetOf } from '../scene';
 import { L } from '../../../app/i18n';
 import { buzz } from '../../../engine/pixel';
-import { callSound, catchSound, hitSound } from '../../../app/sfx';
+import { catchSound, hitSound } from '../../../app/sfx';
 import {
   Anim,
   CAUGHT,
@@ -305,27 +305,13 @@ export function useReplay(
         Math.max(0, contactAt - now)
       );
     else if (last.pitch !== CLOCK)
-      // 공이 미트에 꽂힘: 포구음, 이어서 판정 소리 (홈런더비는 판정 없이)
+      // 공이 미트에 꽂힘: 포구음 (빠른 공일수록 크게, 놓치면 둔하게)
       feelTimer.current = setTimeout(
-        () => {
+        () =>
           catchSound(
             Math.max(0, Math.min(1, (pitchKmh(last.pitch) - 110) / 45)),
             !!last.wild
-          );
-          if (latest.current.derby) return;
-          const o = last.outcome;
-          const call =
-            o === 'strikeout'
-              ? 'strikeout'
-              : o === 'walk'
-                ? 'walk'
-                : o === 'ball'
-                  ? 'ball'
-                  : o === 'strike' || o === 'whiff'
-                    ? 'strike'
-                    : null;
-          if (call) setTimeout(() => callSound(call), 160);
-        },
+          ),
         Math.max(0, release + flight - now)
       );
     holding.current = true;
