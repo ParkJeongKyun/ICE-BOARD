@@ -142,9 +142,9 @@ export const SLOT_NOTE: [string, string][] = [
   ['느림 · 아래에서 떠오름', 'Slow · rises from below'],
 ];
 
-/** 비슷한 구종끼리 (고르기 창의 고를 구종 줄을 이 무리로 나눠 보여 줌): 빠른 공 · 슬라이더 · 커브 · 체인지업·포크 · 특수 */
+/** 비슷한 구종끼리 (고르기 창의 고를 구종 줄을 이 무리로 나눠 보여 줌): 속구 · 슬라이더 · 커브 · 체인지업·포크 · 특수 */
 export const PITCH_GROUPS: [string, string, number[]][] = [
-  ['빠른 공', 'Fastballs', [0, 8, 18, 19, 4]],
+  ['속구', 'Fastballs', [0, 8, 18, 19, 4]],
   ['슬라이더', 'Sliders', [2, 20, 5, 11]],
   ['커브', 'Curveballs', [1, 12, 13, 14, 15, 16]],
   ['체인지업·포크', 'Changeups & splitters', [3, 17, 23, 10, 7, 22]],
