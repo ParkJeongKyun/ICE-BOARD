@@ -8,6 +8,16 @@ import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 
+/** 야구 수 읽기 (21비트: 종류 19~20 · 투구: 코스 0~6·구종 7~12·구속 13~15·손 16·폼 17~18 · 타격: 타이밍 0~4·배트 5~11·방식 12~13·손 14) */
+const mv = {
+  kind: (m) => m >>> 19,
+  slot: (m) => (m >>> 17) & 3,
+  hand: (m) => (m >>> 16) & 1,
+  type: (m) => (m >>> 7) & 63,
+  aim: (m) => (m >>> 5) & 127,
+  batHand: (m) => (m >>> 14) & 1,
+};
+
 const DIST = '/work/dist';
 const TYPES = {
   '.html': 'text/html',
@@ -825,17 +835,11 @@ try {
     await bb.waitForTimeout(3000);
   }
   // 투구 수 = 100 + (((폼 × 2 + 손) × 5 + 구속) × 13 + 구종) × 96 + 코스
-  const mine = await bb.evaluate(() =>
-    (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? [])
-      .filter((m, i) => i % 2 === 0 && m >= 100 && m < 50100)
-      .map((m) => { const q = Math.floor((m - 100) / 96); return [Math.floor(q / 130), Math.floor(q / 65) % 2, q % 13]; })
-  );
+  // 기록은 페이지에서 꺼내고, 읽기는 여기서 (mv는 페이지 안에 없음)
+  const saved = await bb.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
+  const mine = saved.filter((m, i) => i % 2 === 0 && mv.kind(m) === 1).map((m) => [mv.slot(m), mv.hand(m), mv.type(m)]);
   // 컴퓨터가 친 손 = 처음에 보인 타석
-  const cpuSwings = await bb.evaluate(() =>
-    (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? [])
-      .filter((m, i) => i % 2 === 1 && m >= 50100)
-      .map((m) => Math.floor(Math.floor((m - 50100) / 20) / 243))
-  );
+  const cpuSwings = saved.filter((m, i) => i % 2 === 1 && mv.kind(m) === 2).map((m) => mv.batHand(m));
   const tagHand = /좌타/.test(cpuTag ?? '') ? 1 : 0;
   check(/타자 (우타|좌타)/.test(cpuTag ?? '') && cpuSwings.every((h) => h === tagHand),
     `야구: 컴퓨터 타자의 타석이 던지기 전부터 보임 ('${cpuTag}'), 실제로 친 손도 같음 ${JSON.stringify(cpuSwings)}`);
@@ -913,7 +917,7 @@ try {
     }
     const ball = await pc.locator('.dots[data-tone="ball"] i[data-on="true"]').count();
     const saved = await pc.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
-    check(hurry === 'true' && ball === 1 && saved[0] === 99, `야구 피치 클락: 10초 남으면 빨갛게, 2분이 지나면 볼 하나 (볼 ${ball}, 기록 ${JSON.stringify(saved)})`);
+    check(hurry === 'true' && ball === 1 && saved[0] === 1, `야구 피치 클락: 10초 남으면 빨갛게, 2분이 지나면 볼 하나 (볼 ${ball}, 기록 ${JSON.stringify(saved)})`);
     await pc.close();
   }
 
@@ -955,9 +959,9 @@ try {
     await mp.waitForTimeout(400);
     const n = await mp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
     await shot(mp, 'baseball-phone-bat');
-    // 스윙 수 = 50100 + ((타격 손 × 3 + 방식) × 81 + 배트 칸) × 20 + 타이밍: 배트 줄 = 칸 ÷ 9 (한가운데 4에서 두 칸 아래 → 6)
-    const row = n.length === 2 ? Math.floor((Math.floor((n[1] - 50100) / 20) % 81) / 9) : -1;
-    check(lowOn === 'true' && before === 0 && n.length === 2 && n[1] >= 50100 && row === 6, `야구 휴대폰 타자: 던지기 전 터치패드로 배트 두 칸 아래 (줄 ${row}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
+    // 배트 줄 = 배트 칸 ÷ 9 (한가운데 4에서 두 칸 아래 → 6)
+    const row = n.length === 2 ? Math.floor(mv.aim(n[1]) / 9) : -1;
+    check(lowOn === 'true' && before === 0 && n.length === 2 && mv.kind(n[1]) === 2 && row === 6, `야구 휴대폰 타자: 던지기 전 터치패드로 배트 두 칸 아래 (줄 ${row}), 공 전 연습 스윙은 기록 ${before}수, 공에 댄 스윙 기록 ${JSON.stringify(n)}`);
     await mc.close();
   }
 
@@ -984,7 +988,7 @@ try {
     await pp.getByRole('button', { name: '멈춰 던지기', exact: true }).dispatchEvent('pointerdown');
     await pp.waitForTimeout(300);
     const m = await pp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
-    const t = m.length ? Math.floor((m[0] - 100) / 96) % 13 : -1;
+    const t = m.length ? mv.type(m[0]) : -1;
     await shot(pp, 'baseball-phone-pitch');
     check(t === 5 && tb && board && tb.y > board.y + board.height,
       `야구 휴대폰 투수: 판 아래 단추 (던지기 y ${Math.round(tb?.y)} > 판 아래 ${Math.round((board?.y ?? 0) + (board?.height ?? 0))}), 스위퍼로 던짐 (구종 ${t})`);
@@ -1047,12 +1051,12 @@ try {
       pm = await movesOf(pp);
       bm = await movesOf(bp);
     }
-    const q = pm.length ? Math.floor((pm[0] - 100) / 96) : -1;
+    const q = pm.length ? pm[0] : -1;
     const sw = pm[1];
-    const batHand = sw >= 50100 ? Math.floor(Math.floor((sw - 50100) / 20) / 243) : sw === 0 ? 'take' : -1;
+    const batHand = mv.kind(sw) === 2 ? mv.batHand(sw) : sw === 0 ? 'take' : -1;
     check(
-      ok && waiting.length === 0 && Math.floor(q / 130) === 3 && Math.floor(q / 65) % 2 === 1 && (batHand === 1 || batHand === 'take') && JSON.stringify(pm.slice(0, 2)) === JSON.stringify(bm.slice(0, 2)),
-      `야구 온라인: 둘 다 선수 고르기 창 (${ok}), 타자가 고르는 동안 기록 ${waiting.length}수, 좌투 언더핸드 투구 (폼 ${Math.floor(q / 130)}·손 ${Math.floor(q / 65) % 2}), 타격 손 ${batHand}, 두 화면 기록 ${JSON.stringify(pm)} · ${JSON.stringify(bm)}`
+      ok && waiting.length === 0 && mv.slot(q) === 3 && mv.hand(q) === 1 && (batHand === 1 || batHand === 'take') && JSON.stringify(pm.slice(0, 2)) === JSON.stringify(bm.slice(0, 2)),
+      `야구 온라인: 둘 다 선수 고르기 창 (${ok}), 타자가 고르는 동안 기록 ${waiting.length}수, 좌투 언더핸드 투구 (폼 ${mv.slot(q)}·손 ${mv.hand(q)}), 타격 손 ${batHand}, 두 화면 기록 ${JSON.stringify(pm)} · ${JSON.stringify(bm)}`
     );
     // 감정 표현: 상대가 둥근 단추를 눌러 펼친 뒤 '좋아'를 고르면 내 화면 상대 이름표 위에 뜸
     let emoteSeen = false;

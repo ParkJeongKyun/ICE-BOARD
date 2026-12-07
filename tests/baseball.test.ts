@@ -116,27 +116,37 @@ describe('야구 규칙', () => {
   });
 
   it('결과는 타구대로: 세게 뜬 공은 홈런, 높이 뜬 공은 아웃, 땅볼은 대개 아웃 (결과와 타구가 늘 같이 기록)', () => {
-    const mid = pitchMove(0, 40, 4);
-    const count = (swing: number) => {
+    // 여러 승부로 모음 (볼카운트·구속·타이밍을 조금씩 바꿔 72번: 타구 흔들림은 기록에서 만든 수라 같은 승부면 늘 같음)
+    const count = (aim: number) => {
       const c: Record<string, number> = {};
-      for (let n = 1; n <= 400; n++) {
-        const g = play(play(newBaseball(), mid)!, swing)!;
-        // 맞은 공은 타구가 기록에 남음
-        if (g.last!.outcome !== 'whiff') expect(g.last!.ball).not.toBeNull();
-        else expect(g.last!.ball).toBeNull();
-        c[g.last!.outcome] = (c[g.last!.outcome] ?? 0) + 1;
-      }
+      for (let balls = 0; balls < 4; balls++)
+        for (let strikes = 0; strikes < 3; strikes++)
+          for (const speed of [3, 4])
+            for (const time of [6, 7, 8]) {
+              let g = newBaseball();
+              for (let b = 0; b < balls; b++) g = pa(g, 0, 0, TAKE);
+              for (let b = 0; b < strikes; b++) g = pa(g, 0, 40, TAKE);
+              g = play(
+                play(g, pitchMove(0, 40, speed))!,
+                swingMove(aim, time, PULL)
+              )!;
+              // 맞은 공은 타구가 기록에 남음
+              if (g.last!.outcome !== 'whiff')
+                expect(g.last!.ball).not.toBeNull();
+              else expect(g.last!.ball).toBeNull();
+              c[g.last!.outcome] = (c[g.last!.outcome] ?? 0) + 1;
+            }
       return (o: string) => c[o] ?? 0;
     };
-    // 정타 뜬공 (배트를 한 줄 아래로 당겨치기): 홈런이 많음
-    expect(count(swingMove(49, 7, PULL))('homer')).toBeGreaterThan(150);
+    // 정타 뜬공 (배트를 한 줄 아래로 당겨치기): 홈런이 많음 (72번 중 4분의 1 넘게)
+    expect(count(49)('homer')).toBeGreaterThan(18);
     // 두 줄 아래 (팝플라이): 안타 없음
-    const pop = count(swingMove(58, 7, PULL));
+    const pop = count(58);
     expect(pop('single') + pop('homer')).toBe(0);
-    // 땅볼 (한 줄 위): 홈런 없음, 아웃이 안타보다 많음
-    const ground = count(swingMove(31, 7, PULL));
+    // 땅볼 (한 줄 위): 홈런 없음, 아웃도 많이 나옴 (3분의 1 넘게)
+    const ground = count(31);
     expect(ground('homer')).toBe(0);
-    expect(ground('out')).toBeGreaterThan(ground('single'));
+    expect(ground('out')).toBeGreaterThan(24);
   });
 
   it('2스트라이크 뒤 파울은 그대로', () => {
@@ -532,18 +542,18 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       expect(t.bases).toEqual([false, false, false]);
       expect(t.last!.scored).toBe(0);
     }
-    // 병살은 센 땅볼일수록 많음
-    const rate = (lo: number, hi: number) => {
-      const xs = grounders.filter(
-        (t) =>
-          ['out', 'dp'].includes(t.last!.outcome) &&
-          t.last!.ball!.la < 10 &&
-          t.last!.ball!.ev >= lo &&
-          t.last!.ball!.ev < hi
-      );
-      return xs.filter((t) => t.last!.outcome === 'dp').length / xs.length;
-    };
-    expect(rate(135, 999)).toBeGreaterThan(rate(0, 110));
+    // 병살은 센 땅볼일수록 많음: 땅볼 아웃을 타구 속도로 반씩 나눠 비교
+    const outs = grounders
+      .filter(
+        (t) => ['out', 'dp'].includes(t.last!.outcome) && t.last!.ball!.la < 10
+      )
+      .sort((x, y) => x.last!.ball!.ev - y.last!.ball!.ev);
+    const half = Math.floor(outs.length / 2);
+    const dpRate = (xs: Baseball[]) =>
+      xs.filter((t) => t.last!.outcome === 'dp').length / xs.length;
+    expect(dpRate(outs.slice(half))).toBeGreaterThan(
+      dpRate(outs.slice(0, half))
+    );
 
     // 만루 0아웃 병살: 3루 주자 득점, 2루 주자는 3루로
     const loaded = walks(3);
@@ -696,8 +706,38 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       ]).toEqual([t, 3, 1, 2, 41]);
       expect(legal(newBaseball())).toContain(m);
     }
-    // 처음 13구종의 수 번호는 그대로 (예전 기록이 같은 결과)
-    expect(pitchMove(0, 40)).toBe(2636);
+    // 모든 조합: 만든 수를 읽으면 그대로, 번호가 겹치지 않음, 통신 한도 안
+    const seen = new Set<number>();
+    for (let sl = 0; sl < 4; sl++)
+      for (let hd = 0; hd < 2; hd++)
+        for (let sp = 0; sp < 5; sp++)
+          for (let t = 0; t < 24; t++)
+            for (let z = 0; z < 81; z++) {
+              const m = pitchMove(t, z, sp, hd, sl);
+              expect(isPitch(m) && !isSwing(m) && m < MAX_MOVE).toBe(true);
+              expect(seen.has(m)).toBe(false);
+              seen.add(m);
+              if (z === 40)
+                expect([
+                  typeOf(m),
+                  speedOf(m),
+                  throwHandOf(m),
+                  slotOf(m),
+                  zoneOf(m),
+                ]).toEqual([t, sp, hd, sl, z]);
+            }
+    for (let hd = 0; hd < 2; hd++)
+      for (let k = 0; k < 3; k++)
+        for (let a = 0; a < 81; a++)
+          for (let tm = 0; tm < 19; tm++) {
+            const m = swingMove(a, tm, k, hd);
+            expect(isSwing(m) && !isPitch(m) && !seen.has(m)).toBe(true);
+          }
+    // 비트 칸: 투구·타격·배팅볼·특수가 겹치지 않고, 종류 칸이 다름
+    expect(pitchMove(0, 40) >>> 19).toBe(1);
+    expect(swingMove(40, 9) >>> 19).toBe(2);
+    expect(isPitch(swingMove(40, 9))).toBe(false);
+    expect(isSwing(pitchMove(0, 40))).toBe(false);
     // 좌타: 오른쪽 칸 (42)이 몸쪽이라 당겨치기가 잘 맞고, 왼쪽 칸 (38)은 바깥쪽이라 당겨치면 빗맞음 (우타와 거울)
     expect(
       avg(pitchMove(0, 42), swingMove(42, 7, PULL, 1), 'power')

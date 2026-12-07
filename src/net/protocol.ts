@@ -6,7 +6,7 @@
 import { isGameId, type GameId } from '../games/rules';
 
 /** 9: 야구 타격 규칙이 바뀜 (당겨치기·밀어치기·번트, 타구 속도·발사각), 10: 야구 병살·희생플라이, 11: 야구 번트 좌우 범위, 12: 야구 스친 파울, 13: 야구 실책, 14: 야구 비거리·펜스를 실제에 맞춤, 펜스를 넘는 공은 늘 홈런, 15: 야구 폭투·포일·낫아웃, 16: 홈런더비 1대1 (새 게임 duel) */
-export const PROTOCOL = 17;
+export const PROTOCOL = 18;
 /** 감정 표현 가짓수 (그림은 화면 쪽 match/Emotes.tsx) */
 export const EMOTE_COUNT = 8;
 
@@ -71,7 +71,7 @@ const isInt = (x: unknown, lo: number, hi: number): x is number =>
 const okGame = (x: unknown) => x === undefined || isGameId(x);
 const gameOf = (x: unknown) => (isGameId(x) ? { game: x } : {});
 /** 수 하나의 최대 값 (모든 게임의 수 번호가 이 안이어야 함: 규칙 적합성 시험에서 확인) */
-export const MAX_MOVE = 1 << 18;
+export const MAX_MOVE = 1 << 21;
 /** 판 하나의 최대 수 */
 export const MAX_MOVES = 2000;
 

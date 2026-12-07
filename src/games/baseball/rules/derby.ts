@@ -10,9 +10,8 @@
  * 내 라운드는 화면에서 직접 (baseball.ts의 홈런더비 라운드), 그 밖은 여기서 바로 계산
  */
 import {
-  DERBY,
+  zoneOf,
   GRID,
-  ZONES,
   derbyPitch,
   PULL,
   PUSH,
@@ -169,7 +168,7 @@ export function cpuSwing(
   rnd: Rnd = Math.random
 ) {
   const pitch = bpPitch(bp, rnd);
-  const zone = (pitch - DERBY) % ZONES;
+  const zone = zoneOf(pitch);
   const miss = 0.5 - 0.38 * skill;
   const off = () => (rnd() < miss ? (rnd() < 0.5 ? -1 : 1) : 0);
   const clamp = (v: number) => Math.max(0, Math.min(GRID - 1, v));
