@@ -1,6 +1,7 @@
 /*
  * 상대의 요청 (무르기·새 게임·게임 바꾸기)에 답하는 창: 화면 가운데 떠서 답할 때까지 판을 막음
- * Esc면 거절, 바깥을 눌러도 닫히지 않음 (실수로 거절하지 않게), 열리면 받기 단추에 초점
+ * Esc면 거절, 바깥을 눌러도 닫히지 않음 (실수로 거절하지 않게)
+ * 열리면 창 자체에 초점 (단추가 아니라서, 치던 Space·Enter가 그대로 받기를 누르지 않게)
  */
 import { useEffect, useRef } from 'react';
 import styled from 'styled-components';
@@ -15,12 +16,14 @@ export default function RequestDialog({
   text: string;
   onReply: (ok: boolean) => void;
 }) {
-  const okRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => okRef.current?.focus(), []);
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => cardRef.current?.focus(), []);
   useEscape(() => onReply(false));
   return (
     <Back>
       <div
+        ref={cardRef}
+        tabIndex={-1}
         className="card"
         role="alertdialog"
         aria-modal="true"
@@ -29,7 +32,7 @@ export default function RequestDialog({
         <p>{text}</p>
         <div className="row">
           <Button onClick={() => onReply(false)}>{L('거절', 'Decline')}</Button>
-          <Button ref={okRef} $tone="ice" onClick={() => onReply(true)}>
+          <Button $tone="ice" onClick={() => onReply(true)}>
             {L('받기', 'Accept')}
           </Button>
         </div>
@@ -49,6 +52,7 @@ const Back = styled.div`
     padding: 1.3em 1.2em 1em;
     text-align: center;
     ${dialogCard}
+    outline: none;
   }
   p {
     margin: 0;

@@ -154,6 +154,8 @@ export function useReplay(
       clearTimeout(turnTimer.current);
       anim.current = null;
       clearTimeout(sayTimer.current);
+      // 물린 공의 타격음·포구음이 뒤늦게 나지 않게
+      clearTimeout(feelTimer.current);
       hush();
       setSpeedTag(null);
       holding.current = false;

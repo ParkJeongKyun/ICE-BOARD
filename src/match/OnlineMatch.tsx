@@ -252,7 +252,8 @@ export default function OnlineMatch({
   const switchLabel = L('바꾸기 요청 중…', 'Switch requested…');
   /** 상대의 요청: 가운데 창으로 (답할 때까지 판을 막음) */
   const request =
-    s.ask?.by === 'peer' ? (
+    // 연결이 끊긴 동안은 안 띄움 (답이 가지 않고, 다시 연결 단추를 가리지 않게)
+    s.ask?.by === 'peer' && live ? (
       <RequestDialog
         text={
           s.ask.game && s.ask.game !== s.kind
