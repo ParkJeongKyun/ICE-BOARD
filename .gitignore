@@ -1,6 +1,23 @@
+# 패키지·빌드 결과
 node_modules
 dist
+*.tsbuildinfo
+
+# 로컬 설정 (배포용 .env.production만 올림)
+.env.local
+.env.*.local
+
+# 중계 서버 로컬 실행 상태 (wrangler dev)
+.wrangler
+
+# NAT 실험실 결과물
 nat-lab/shots
 nat-lab/tour
 nat-lab/music-sample.wav
 nat-lab/dist-dev
+
+# 편집기·OS
+.DS_Store
+.vscode
+.idea
+*.log
