@@ -1,5 +1,6 @@
-// 공유기 뒤 브라우저 하나: ROLE=host면 방 만들기 → 응답을 DELAY초 뒤에 넣기, ROLE=guest면 초대로 들어가 응답 만들기
-// 두 쪽은 /shared/<RUN>-invite·answer 파일로 코드를 주고받음 (사람이 메신저로 보내는 대신)
+// 공유기 뒤 브라우저 하나 (P2P 연결): ROLE=host면 방 만들기, ROLE=guest면 DELAY초 뒤에 방 링크로 들어감
+// 두 쪽은 /shared/<RUN>-room 파일로 방 번호를 주고받음 (사람이 메신저로 보내는 대신)
+// LAN=1이면 상대가 [같은 와이파이 연결 켜기] (가짜 마이크로 권한을 받음)
 import { chromium } from 'playwright-core';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -7,7 +8,7 @@ const {
   ROLE,
   RUN,
   DELAY = '0',
-  LANIP = '',
+  LAN = '0',
   URL = 'http://100.64.0.10/0x1ce/',
 } = process.env;
 const t0 = Date.now();
@@ -36,9 +37,13 @@ const browser = await chromium.launch({
     // 앱의 STUN (구글) 대신 가상 인터넷의 STUN으로
     '--host-resolver-rules=MAP stun.l.google.com 100.64.0.10',
     '--unsafely-treat-insecure-origin-as-secure=http://100.64.0.10',
+    // 같은 와이파이 연결 켜기: 마이크 권한 창 없이 가짜 마이크로
+    '--use-fake-ui-for-media-stream',
+    '--use-fake-device-for-media-stream',
   ],
 });
 const page = await browser.newPage({ locale: 'ko-KR' });
+await page.context().grantPermissions(['microphone'], { origin: 'http://100.64.0.10' });
 page.on('pageerror', (e) => log('pageerror', e.message));
 const status = () =>
   page.locator('.status').first().textContent({ timeout: 300 });
@@ -66,7 +71,6 @@ if (process.env.DEBUG_ICE) {
 try {
   if (ROLE === 'host') {
     await page.goto(URL);
-    // 가상 인터넷에는 방 번호 서버가 없으니 서버 없는 코드 연결로
     await page
       .getByRole('button', { name: '온라인 방 만들기', exact: true })
       .click({ timeout: 15000 })
@@ -77,35 +81,23 @@ try {
         );
         throw e;
       });
-    await page.getByRole('button', { name: /코드로 연결/ }).click();
-    const invite = await poll(async () => {
-      const v = await page.locator('textarea').first().inputValue();
-      return v.startsWith('ICE2I') ? v : null;
+    const room = await poll(async () => {
+      const v = await page.getByLabel('방 번호').first().textContent();
+      return /^[2-9A-Z]{6}$/.test(v ?? '') ? v : null;
     }, 20000);
-    log('invite', invite?.length);
-    writeFileSync(file('invite'), invite);
-    const answer = await waitFile('answer');
-    log(`answer received, waiting ${DELAY}s like a person`);
-    await sleep(+DELAY * 1000);
-    await page.locator('textarea').nth(1).fill(answer);
-    await page.getByRole('button', { name: '연결', exact: true }).click();
-    log('pasted answer');
+    log('room', room);
+    writeFileSync(file('room'), room ?? '');
   } else {
-    const invite = await waitFile('invite');
-    await page.goto(URL + '#join=' + invite);
-    let answer = await poll(async () => {
-      const v = await page.locator('textarea').nth(1).inputValue();
-      return v.startsWith('ICE2A') ? v : null;
-    }, 20000);
-    if (LANIP) {
-      await page.locator('details.lan summary').click();
-      await page.locator('details.lan input').fill(LANIP);
-      await sleep(800);
-      answer = await page.locator('textarea').nth(1).inputValue();
-      log('lan ip added', LANIP);
+    const room = await waitFile('room');
+    log(`room received, waiting ${DELAY}s like a person`);
+    await sleep(+DELAY * 1000);
+    await page.goto(URL + '#room=' + room);
+    if (LAN === '1') {
+      await page
+        .getByRole('button', { name: '같은 와이파이 연결 켜기' })
+        .click({ timeout: 10000 });
+      log('same wi-fi mode on');
     }
-    log('answer', answer?.length);
-    writeFileSync(file('answer'), answer);
   }
   const s = await poll(status, (+DELAY + 60) * 1000);
   ok = !!s;

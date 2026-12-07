@@ -20,7 +20,8 @@ x-client: &client
 services:
   net:
     build: ./net
-    volumes: [../dist:/site:ro]
+    # run.sh가 시그널링 서버를 이 가상 인터넷으로 바꿔 빌드한 것
+    volumes: [./dist-dev:/site:ro]
     networks: { wan: { ipv4_address: 100.64.0.10 } }
   router-a:
     build: ./router
@@ -54,6 +55,6 @@ services:
   guest-a:
     <<: *client
     profiles: [same]
-    environment: { ROLE: guest, RUN: '${RUN}', DELAY: '${DELAY:-0}', GW: 10.10.1.2, BLOCK_MDNS: '${BLOCK_MDNS:-0}', LANIP: '${LANIP:-}' }
+    environment: { ROLE: guest, RUN: '${RUN}', DELAY: '${DELAY:-0}', GW: 10.10.1.2, BLOCK_MDNS: '${BLOCK_MDNS:-0}', LAN: '${LAN:-0}' }
     networks: { lana: { ipv4_address: 10.10.1.11 } }
     depends_on: [net, router-a, router-b]

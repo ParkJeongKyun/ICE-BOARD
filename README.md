@@ -41,7 +41,7 @@ npm run release -- 1.0.0   # 그 버전으로
 npm run release -- last     # 버전 그대로, 가장 최근 태그 (v0.9.1)를 새 커밋으로 옮겨 덮어씀
 ```
 
-Docker 이미지가 없으면 `docker build -t ice-board-nat-host nat-lab/client` (Playwright). `nat-lab/`에는 NAT 종류별 연결 시험 (`run.sh`)도 있음.
+Docker 이미지가 없으면 `docker build -t ice-board-nat-host nat-lab/client` (Playwright). `nat-lab/`에는 NAT 종류별 P2P 연결 시험 (`run.sh`, 가상 인터넷에 STUN·시그널링 서버를 둠)도 있음.
 
 ## 구조
 

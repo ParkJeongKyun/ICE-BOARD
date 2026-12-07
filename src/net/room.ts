@@ -92,11 +92,24 @@ const BLIP = new Set([
   'disconnected',
 ]);
 
+/** 시그널링 서버를 바꿀 때만 (NAT 실험실: 빌드 때 VITE_PEER_SERVER=http://…), 없으면 PeerJS 공개 서버 */
+function peerServer() {
+  const s = import.meta.env.VITE_PEER_SERVER as string | undefined;
+  if (!s) return {};
+  const u = new URL(s);
+  const secure = u.protocol === 'https:';
+  return {
+    host: u.hostname,
+    port: +u.port || (secure ? 443 : 80),
+    path: u.pathname,
+    secure,
+  };
+}
+
 async function makePeer(id?: string): Promise<Peer> {
   const { Peer } = await import('peerjs');
-  const peer = id
-    ? new Peer(id, { config: RTC_CONFIG, debug: 0 })
-    : new Peer({ config: RTC_CONFIG, debug: 0 });
+  const opts = { config: RTC_CONFIG, debug: 0 as const, ...peerServer() };
+  const peer = id ? new Peer(id, opts) : new Peer(opts);
   try {
     await new Promise<void>((done, fail) => {
       const t = setTimeout(() => fail({ type: 'timeout' }), SERVER_MS);

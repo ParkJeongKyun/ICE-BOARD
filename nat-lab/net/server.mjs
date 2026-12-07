@@ -1,5 +1,7 @@
 // 가상 인터넷 쪽: STUN 서버 (udp 19302, 보낸 쪽 바깥 주소를 알려 줌) + 게임 파일 (http 80, /0x1ce/)
+// + PeerJS 시그널링 서버 (9000, 방 번호로 연결: 앱은 VITE_PEER_SERVER로 빌드한 것, run.sh)
 import dgram from 'node:dgram';
+import { PeerServer } from 'peer';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -40,3 +42,5 @@ http
     }
   })
   .listen(80, () => console.log('http on 80'));
+
+PeerServer({ port: 9000, path: '/' }, () => console.log('peerjs on 9000'));
