@@ -1,5 +1,5 @@
 /*
- * 연결 화면 (Room)의 작은 조각: 복사, 카카오톡 안 브라우저, P2P 연결이 안 된 이유, 화면 틀·상자
+ * 연결 화면 (Room)의 작은 조각: 복사, 카카오톡 안 브라우저, P2P 연결이 안 된 이유, 화면 틀·상자·방식 고르기·방 번호 칸
  */
 import styled from 'styled-components';
 import { L } from '../i18n';
@@ -243,5 +243,93 @@ export const Status = styled.p`
   &[data-tone='bad'] {
     color: ${C.red};
     ${pixelBox('rgba(239, 111, 108, 0.35)')}
+  }
+`;
+
+/** 연결 방식 고르기 (P2P · 서버) */
+export const ViaPick = styled.div`
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25em;
+    min-height: 56px;
+    padding: 0.55em 0.5em;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    color: ${C.sub};
+    background: ${C.panelDeep};
+    ${pixelBox(C.line)}
+  }
+  button[aria-checked='true'] {
+    color: ${C.ice};
+    background: ${C.panel};
+    ${pixelBox(C.ice)}
+  }
+  button:disabled {
+    cursor: default;
+  }
+  b {
+    font-size: 0.95em;
+    font-weight: normal;
+  }
+  small {
+    font-size: 0.72em;
+    color: ${C.faint};
+    text-align: center;
+  }
+`;
+
+/** 서버로 연결로 가는 작은 글 단추 */
+export const Fallback = styled.button`
+  align-self: center;
+  padding: 0.6em 0.4em;
+  border: 0;
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+  color: ${C.sub};
+  background: none;
+  u {
+    color: ${C.ice};
+    text-underline-offset: 3px;
+  }
+  &:hover u {
+    color: ${C.text};
+  }
+`;
+
+export const Big = styled.div`
+  padding: 0.35em 0.5em;
+  font-size: 2.2em;
+  letter-spacing: 0.25em;
+  text-align: center;
+  color: ${C.ice};
+  background: ${C.panelDeep};
+  ${pixelBox(C.line)}
+`;
+
+export const BigInput = styled.input`
+  width: 100%;
+  padding: 0.35em 0.5em;
+  border: 0;
+  font: inherit;
+  font-size: 2em;
+  letter-spacing: 0.25em;
+  text-align: center;
+  text-transform: uppercase;
+  color: ${C.ice};
+  background: ${C.panelDeep};
+  ${pixelBox(C.lineStrong)}
+  &::placeholder {
+    color: ${C.faint};
+    opacity: 0.5;
+  }
+  &:disabled {
+    color: ${C.sub};
   }
 `;
