@@ -140,11 +140,14 @@ export default function App() {
         setScreen({ t: 'online', role, kind, link, resume }),
     []
   );
-  /** 끊긴 대국을 새 방으로 다시 연결 (방장: 새 방 번호, 상대: 방장의 새 방 번호를 넣음) */
+  /** 끊긴 대국을 새 방으로 다시 연결 (방장: 새 방 번호, 상대: 방장의 새 방 번호를 넣음), 연결 방식은 하던 대로 */
   const reconnect = useCallback((s: Session) => {
     setScreen((cur) => {
-      if (cur.t === 'online') cur.link.close();
-      return { t: 'room', role: s.role, kind: s.kind, resume: s };
+      if (cur.t !== 'online')
+        return { t: 'room', role: s.role, kind: s.kind, resume: s };
+      cur.link.close();
+      const via: Via = cur.link.via === 'server' ? 'server' : 'p2p';
+      return { t: 'room', role: s.role, kind: s.kind, via, resume: s };
     });
   }, []);
 
