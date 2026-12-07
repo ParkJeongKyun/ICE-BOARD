@@ -7,20 +7,26 @@ export type Side = 0 | 1;
 
 export const PITCH = 100;
 export const TAKE = 0;
-/** 타격 수의 시작 (투구 수 100~50019 뒤, 가장 큰 타격 수 59819: 통신 한도 65536 안) */
+/** 타격 수의 시작 (투구 수 100~50019 뒤, 가장 큰 타격 수 59819), 새 구종 투구는 EXTRA부터 (통신 한도 131072 안) */
 export const SWING = 50100;
 /** 구속 단계 (0 느림 ~ 4 빠름) */
 export const SPEEDS = 5;
-/** 구종마다 가운데 구속 (km/h): 포심 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 이퓨스볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브 */
+/**
+ * 구종마다 가운데 구속 (km/h): 포심 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 이퓨스볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브 ·
+ * 파워 커브 · 슬로 커브 · 12-6 커브 · 요요 커브 · 서클 체인지업
+ */
 const BASE_KMH = [
-  148, 118, 134, 130, 142, 130, 82, 132, 145, 110, 140, 124, 124,
+  148, 118, 134, 130, 142, 130, 82, 132, 145, 110, 140, 124, 124, 130, 104, 120,
+  122, 131,
 ];
 /** 투구 폼마다 구속 차이 (km/h): 팔을 낮출수록 느림 */
 const SLOT_KMH = [0, -1, -4, -14];
 /** 구속 (km/h): 한 단계 3km/h */
 export const kmhOf = (type: number, speed: number, slot = 0) =>
   BASE_KMH[type] + (speed - 2) * 3 + SLOT_KMH[slot];
-export const TYPES = 13;
+export const TYPES = 18;
+/** 처음부터 있던 구종 수 (이 구종들의 수 번호는 그대로: 예전 기록도 같은 결과) */
+const OLD_TYPES = 13;
 /** 너클볼 구종 번호 (제구가 안 되는 공) */
 export const KNUCKLE = 9;
 /** 코스·배트 자리 칸: 9×9, 가운데 5×5 (줄·칸 2~6)가 스트라이크존 */
@@ -40,7 +46,8 @@ export const CLOCK = 99;
 /** 피치 클락 (ms) */
 export const CLOCK_MS = 120_000;
 
-export type PitchType = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+export type PitchType =
+  0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
 export const PITCH_NAMES = [
   '포심',
   '커브',
@@ -55,6 +62,11 @@ export const PITCH_NAMES = [
   '스플리터',
   '슬러브',
   '너클 커브',
+  '파워 커브',
+  '슬로 커브',
+  '12-6 커브',
+  '요요 커브',
+  '서클 체인지업',
 ] as const;
 /** 포심: 모든 투수가 기본으로 가짐 (고르는 건 나머지 2가지) */
 export const BASE_PITCH = 0;
@@ -74,15 +86,50 @@ export const SLOT_NAMES = [
 ] as const;
 export const SLOTS = 4;
 
+/**
+ * 새 구종 (파워 커브부터)의 투구 수: EXTRA + (((폼 × 2 + 손) × 구속 단계 + 구속) × 새 구종 수 + (구종 − 13)) × 96 + 코스
+ * (90000~109184, 홈런더비 투구 뒤): 처음 13구종의 수 번호를 바꾸지 않으려고 따로 둠
+ */
+export const EXTRA = 90000;
+const NEW_TYPES = TYPES - OLD_TYPES;
+
 export const pitchMove = (
   type: number,
   zone: number,
   speed = 2,
   hand = 0,
   slot = 0
-) => PITCH + (((slot * 2 + hand) * SPEEDS + speed) * TYPES + type) * 96 + zone;
-/** 가장 큰 보통 투구 수 (언더핸드·좌투·가장 빠름·마지막 구종·마지막 칸) */
-const LAST_PITCH = pitchMove(TYPES - 1, ZONES - 1, SPEEDS - 1, 1, SLOTS - 1);
+) =>
+  type < OLD_TYPES
+    ? PITCH +
+      (((slot * 2 + hand) * SPEEDS + speed) * OLD_TYPES + type) * 96 +
+      zone
+    : EXTRA +
+      (((slot * 2 + hand) * SPEEDS + speed) * NEW_TYPES + type - OLD_TYPES) *
+        96 +
+      zone;
+/** 가장 큰 보통 투구 수 (언더핸드·좌투·가장 빠름·마지막 구종·마지막 칸): 처음 13구종 · 새 구종 */
+const LAST_PITCH = pitchMove(
+  OLD_TYPES - 1,
+  ZONES - 1,
+  SPEEDS - 1,
+  1,
+  SLOTS - 1
+);
+const LAST_EXTRA = pitchMove(TYPES - 1, ZONES - 1, SPEEDS - 1, 1, SLOTS - 1);
+/** 보통 투구 수 → [구종, 구속, 손, 폼] */
+function unpack(m: number): [number, number, number, number] {
+  const extra = m >= EXTRA;
+  const n = extra ? NEW_TYPES : OLD_TYPES;
+  const q = Math.floor((m - (extra ? EXTRA : PITCH)) / 96);
+  const rest = Math.floor(q / n);
+  return [
+    (q % n) + (extra ? OLD_TYPES : 0),
+    rest % SPEEDS,
+    Math.floor(rest / SPEEDS) % 2,
+    Math.floor(rest / SPEEDS / 2),
+  ];
+}
 /**
  * 홈런더비 투구 (배팅볼 투수, 오른손): 구종 (0 포심 배팅볼 · 1 이퓨스볼)·투구 폼·구속 단계·코스
  * DERBY + ((폼 × 2 + 구종) × 구속 단계 + 구속) × 81 + 코스 (60000~63239: 가장 큰 타격 수 59818 뒤),
@@ -112,23 +159,17 @@ export const DERBY_EV = 14;
  */
 export const DERBY_LAUNCH = 26;
 export const typeOf = (m: number) =>
-  (isDerbyPitch(m)
-    ? DERBY_TYPES[derbyKind(m)]
-    : Math.floor((m - PITCH) / 96) % TYPES) as PitchType;
+  (isDerbyPitch(m) ? DERBY_TYPES[derbyKind(m)] : unpack(m)[0]) as PitchType;
 export const speedOf = (m: number) =>
-  isDerbyPitch(m)
-    ? derbyIdx(m) % SPEEDS
-    : Math.floor(Math.floor((m - PITCH) / 96) / TYPES) % SPEEDS;
+  isDerbyPitch(m) ? derbyIdx(m) % SPEEDS : unpack(m)[1];
 /** 던진 손 (0 우투 · 1 좌투) */
 export const throwHandOf = (m: number) =>
-  (isDerbyPitch(m)
-    ? 0
-    : Math.floor(Math.floor((m - PITCH) / 96) / (TYPES * SPEEDS)) % 2) as Hand;
+  (isDerbyPitch(m) ? 0 : unpack(m)[2]) as Hand;
 /** 투구 폼 (0 오버핸드 · 1 스리쿼터 · 2 사이드암 · 3 언더핸드) */
 export const slotOf = (m: number) =>
   (isDerbyPitch(m)
     ? Math.floor(derbyIdx(m) / SPEEDS / 2)
-    : Math.floor(Math.floor((m - PITCH) / 96) / (TYPES * SPEEDS * 2))) as Slot;
+    : unpack(m)[3]) as Slot;
 /** 홈런더비 구속: 배팅볼 포심은 BP_KMH 둘레, 이퓨스볼은 경기의 이퓨스볼과 같음 */
 const derbyKmh = (m: number) =>
   derbyKind(m) === 0
@@ -138,7 +179,9 @@ const derbyKmh = (m: number) =>
 export const pitchKmh = (m: number) =>
   isDerbyPitch(m) ? derbyKmh(m) : kmhOf(typeOf(m), speedOf(m), slotOf(m));
 export const zoneOf = (m: number) =>
-  isDerbyPitch(m) ? (m - DERBY) % ZONES : (m - PITCH) % 96;
+  isDerbyPitch(m)
+    ? (m - DERBY) % ZONES
+    : (m - (m >= EXTRA ? EXTRA : PITCH)) % 96;
 /** 칸 ↔ 9×9 자리 (줄 0 위 · 8 아래, 칸 0 왼쪽 · 8 오른쪽) */
 export const gridZone = (row: number, col: number) => row * GRID + col;
 export const gridRow = (zone: number) => Math.floor(zone / GRID);
@@ -147,7 +190,8 @@ export const gridCol = (zone: number) => zone % GRID;
 export const MIDDLE = gridZone(4, 4);
 /** 보통 투구 (배팅볼은 아님) */
 export const isPitch = (m: number) =>
-  m >= PITCH && m <= LAST_PITCH && zoneOf(m) < ZONES;
+  ((m >= PITCH && m <= LAST_PITCH) || (m >= EXTRA && m <= LAST_EXTRA)) &&
+  zoneOf(m) < ZONES;
 
 /** 투구 타이밍 어긋남 (0 딱 맞음 ~ 1) → 구속 단계: 잘 맞을수록 빠르게 (조금씩 들쭉날쭉) */
 export function speedFor(miss: number, rnd: () => number = Math.random) {

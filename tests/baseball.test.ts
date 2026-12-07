@@ -628,7 +628,8 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       zoneOf,
       legal,
     } = await import('../src/games/baseball/rules/baseball');
-    expect(PITCH_NAMES).toHaveLength(13);
+    const { MAX_MOVE } = await import('../src/net/protocol');
+    expect(PITCH_NAMES).toHaveLength(18);
     expect(pitchKmh(pitchMove(3, 40, 2))).toBe(130); // 체인지업
     expect(pitchKmh(pitchMove(4, 40, 2))).toBe(142); // 커터
     expect(pitchKmh(pitchMove(5, 40, 2))).toBe(130); // 스위퍼
@@ -678,10 +679,25 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     expect(pitchKmh(pitchMove(0, 40, 2, 0, 2))).toBe(144); // 사이드암
     expect(pitchKmh(pitchMove(0, 40, 2, 0, 3))).toBe(134); // 언더핸드
     expect(isPitch(SWING)).toBe(false);
-    // 통신 한도 안 (가장 큰 수 < 65536), 둘 수 있는 수엔 두 손·네 폼 모두
-    expect(Math.max(...legal(newBaseball()))).toBeLessThan(65536);
+    // 통신 한도 안 (가장 큰 수 < MAX_MOVE), 둘 수 있는 수엔 두 손·네 폼 모두
+    expect(Math.max(...legal(newBaseball()))).toBeLessThan(MAX_MOVE);
     expect(legal(newBaseball())).toContain(under);
-    expect(swingMove(80, 18, 2, 1)).toBeLessThan(65536);
+    expect(swingMove(80, 18, 2, 1)).toBeLessThan(MAX_MOVE);
+    // 새 구종 (파워 커브부터): 따로 둔 번호, 구종·구속·손·폼·코스가 그대로 읽힘
+    for (let t = 13; t < 18; t++) {
+      const m = pitchMove(t, 41, 3, 1, 2);
+      expect(isPitch(m)).toBe(true);
+      expect([
+        typeOf(m),
+        speedOf(m),
+        throwHandOf(m),
+        slotOf(m),
+        zoneOf(m),
+      ]).toEqual([t, 3, 1, 2, 41]);
+      expect(legal(newBaseball())).toContain(m);
+    }
+    // 처음 13구종의 수 번호는 그대로 (예전 기록이 같은 결과)
+    expect(pitchMove(0, 40)).toBe(2636);
     // 좌타: 오른쪽 칸 (42)이 몸쪽이라 당겨치기가 잘 맞고, 왼쪽 칸 (38)은 바깥쪽이라 당겨치면 빗맞음 (우타와 거울)
     expect(
       avg(pitchMove(0, 42), swingMove(42, 7, PULL, 1), 'power')

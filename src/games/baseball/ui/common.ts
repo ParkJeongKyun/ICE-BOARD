@@ -54,9 +54,11 @@ export const SWING_PRE = 90;
 export const SWING_LEN = 260;
 
 /** 구종마다 실밥 회전 (0 역회전 · 1 앞회전 · 2 옆회전)과 한 바퀴 빠르기 (이퓨스볼은 느릿, 포크볼·스플리터는 거의 안 돎, 너클볼은 멈춘 듯) */
-export const SPIN = [0, 1, 2, 0, 2, 2, 1, 0, 0, 0, 0, 2, 1];
+export const SPIN = [0, 1, 2, 0, 2, 2, 1, 0, 0, 0, 0, 2, 1, 1, 1, 1, 1, 0];
 
-export const SPIN_MS = [22, 30, 26, 30, 23, 24, 70, 140, 24, 900, 90, 28, 26];
+export const SPIN_MS = [
+  22, 30, 26, 30, 23, 24, 70, 140, 24, 900, 90, 28, 26, 26, 34, 28, 28, 30,
+];
 
 /** 홈런더비 배팅볼 투수 고르기: 구종 (0 포심 배팅볼 · 1 이퓨스볼)과 투구 폼 */
 export type BpPick = { kind: number; slot: number };

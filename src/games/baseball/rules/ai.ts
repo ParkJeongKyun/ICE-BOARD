@@ -192,7 +192,10 @@ function pitchFor(g: Baseball, level: Level) {
         ? pick(NEAR)
         : pick([...CORNERS, ...EDGES, ...(level === 'hard' ? [] : HEART)]);
   // 커브·체인지업은 낮게 떨어지는 공이 어울림: 위쪽 칸 대신 아래쪽으로
-  if ([1, 3, 7, 8, 10, 12].includes(type) && gridRow(zone) <= 3)
+  if (
+    [1, 3, 7, 8, 10, 12, 13, 14, 15, 16, 17].includes(type) &&
+    gridRow(zone) <= 3
+  )
     zone = gridZone(8 - gridRow(zone), gridCol(zone));
   // 슬라이더·스위퍼는 휘어 나가는 쪽 (우투는 오른쪽 칸, 좌투는 왼쪽 칸)으로 흘러 나가는 자리를 좋아함
   const glove = me.throws === 1 ? 8 - gridCol(zone) : gridCol(zone);
@@ -291,7 +294,10 @@ function swingFor(g: Baseball, level: Level) {
   // 타이밍: 방식마다 정타 때 (당겨치기 −20ms·밀어치기 +20ms)를 노리되, 느린 커브·체인지업엔 일찍 (앞으로 쏠림),
   // 늦게 꺾이는 커터엔 조금 늦음, 슬라이더엔 흔들림이 큼
   const ideal = kind === PULL ? -20 : kind === PUSH ? 20 : 0;
-  const bias = [0, -18, 0, -16, 8, 4, -26, -10, 0, -16, -6, -12, -10][type];
+  const bias = [
+    0, -18, 0, -16, 8, 4, -26, -10, 0, -16, -6, -12, -10, -12, -24, -16, -16,
+    -17,
+  ][type];
   // 빠른 공일수록 타이밍이 더 흔들림
   const sd = eye.sd * (breaking ? 1.3 : 1) * (1 + (speedOf(pitch) - 2) * 0.12);
   const time = Math.round(9 + (ideal + bias + wobble(sd)) / STEP_MS);

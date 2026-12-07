@@ -158,7 +158,7 @@ describe('저장', () => {
       '{"throws":0,"slot":4,"bats":0,"pitches":[0,1,2]}', // 폼은 0~3
       '{"throws":0,"slot":1,"bats":0,"pitches":[1,2,3]}', // 포심이 없음
       '{"throws":0,"slot":1,"bats":0,"pitches":[0,0,2]}', // 같은 구종
-      '{"throws":0,"slot":1,"bats":0,"pitches":[0,1,13]}', // 없는 구종
+      '{"throws":0,"slot":1,"bats":0,"pitches":[0,1,18]}', // 없는 구종
       '{"throws":0,"slot":1,"bats":0}',
       'not json',
     ]) {
