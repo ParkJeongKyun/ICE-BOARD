@@ -133,7 +133,7 @@ const unfold = keyframes`
 const Wrap = styled.div`
   position: relative;
   align-self: center;
-  /* 도트 그림은 16칸을 정수 배로 (2배): 칸이 또렷하게 */
+  /* 도트 그림은 32칸을 정수 배로 (1배): 칸이 또렷하게 */
   img {
     display: block;
     width: 32px;
@@ -230,6 +230,7 @@ const Pop = styled.img`
   z-index: 5;
   left: 50%;
   bottom: calc(100% - 0.3em);
+  /* 32칸 그림: 고해상도 화면 (2배)에서는 정확히 3배 */
   width: 48px;
   height: 48px;
   image-rendering: pixelated;
