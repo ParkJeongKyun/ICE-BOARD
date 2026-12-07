@@ -940,7 +940,7 @@ export default function BaseballBoard({
               >
                 {bunt
                   ? L(
-                      '번트 자세 · 공이 오면 알아서 대요',
+                      '번트 자세 · 공이 오면 대요',
                       'Bunting · squares on contact'
                     )
                   : L('꾹 눌러 번트', 'Hold to bunt')}
