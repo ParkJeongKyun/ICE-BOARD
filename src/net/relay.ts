@@ -23,8 +23,8 @@ const RESUME_MS = 180_000;
 /** 서버에 이 안에 들어가지 못하면 실패 */
 const SERVER_MS = 15_000;
 /** 살아 있는지 보기 간격 · 답이 이만큼 없으면 끊긴 것으로 보고 다시 이음 */
-const PING_MS = 5_000;
-const DEAD_MS = 12_000;
+const PING_MS = 15_000;
+const DEAD_MS = 35_000;
 
 /** 서버·상대 신호 (게임 메시지와 섞이지 않게 \u0000으로 시작) */
 const HI = '\u0000hi';

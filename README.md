@@ -78,6 +78,7 @@ npm run deploy       # → https://ice-board-relay.<계정>.workers.dev
 ```
 
 배포한 주소를 화면 빌드에 알려 줌: 저장소 `.env.production`의 `VITE_RELAY_URL=wss://…` (비어 있으면 [서버로 연결]이 '중계 서버에 닿지 못했어요'). 받는 페이지 주소는 `relay/wrangler.jsonc`의 `ORIGINS`.
+막 쓰기 막기 (무료 한도를 남이 다 써 버리지 않게): IP마다 접속 1분 20번 (`ratelimits`), 연결마다 메시지 10초 60개 (넘으면 끊음). 한도를 넘어도 무료 플랜은 그날 요청이 실패할 뿐 요금은 없음 (P2P 연결은 그대로).
 
 ## 온라인 동기화 규칙
 

@@ -8,6 +8,10 @@
     "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // IP마다 접속 횟수 제한: 1분에 20번 (다시 잇기·학교처럼 IP를 나눠 쓰는 곳도 넉넉히, Cloudflare 지역마다 따로 셈)
+  "ratelimits": [
+    { "name": "CONNECTS", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+  ],
   "vars": {
     // 이 주소에서 연 페이지만 받음 (쉼표로 여럿), localhost·127.0.0.1·내부 IP (http)는 개발용으로 늘 받음
     "ORIGINS": "https://board.ice-forensic.com"
