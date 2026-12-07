@@ -149,7 +149,7 @@ try {
       () =>
         document
           .querySelector('.status')
-          ?.textContent?.includes('다시 잇는 중'),
+          ?.textContent?.includes('다시 연결하는 중'),
       null,
       { timeout: 8000 }
     )
@@ -166,7 +166,7 @@ try {
     .catch(() => {});
   const back = await statusOf(b);
   check(
-    mid.includes('다시 잇는 중') && back.startsWith('내 차례'),
+    mid.includes('다시 연결하는 중') && back.startsWith('내 차례'),
     `끊김 → 저절로 다시 이음 ${((Date.now() - t1) / 1000).toFixed(1)}초 (방장: '${mid}' → 상대: '${back}')`
   );
   await b.locator('canvas[role=grid]').focus();
@@ -208,7 +208,7 @@ try {
     p.reconnect();
   });
   const t3 = Date.now();
-  const back2 = await b.waitForFunction(() => !document.querySelector('.status')?.textContent?.includes('다시 잇는 중'), null, { timeout: 30000 }).then(() => true, () => false);
+  const back2 = await b.waitForFunction(() => !document.querySelector('.status')?.textContent?.includes('다시 연결하는 중'), null, { timeout: 30000 }).then(() => true, () => false);
   check(dials <= 5 && back2, `방장이 서버에서 잠깐 떨어진 동안 다시 두드림 ${dials}번 (6초), 돌아오자 ${((Date.now() - t3) / 1000).toFixed(1)}초 만에 이어짐`);
   // 1-2) 일부러 나가면 작별: 상대는 3분 기다리지 않고 바로 끊김
   await b.getByRole('button', { name: '나가기', exact: true }).click();
@@ -495,7 +495,7 @@ try {
   // 3) 규칙 창
   await c.getByRole('button', { name: '규칙', exact: true }).click();
   const rules = await c.locator('[role=dialog]').textContent();
-  check(rules.includes('꼭 하나를 넘어서'), '규칙 창 (장기)');
+  check(rules.includes('기물 하나를 넘어서'), '규칙 창 (장기)');
   await shot(c, 'rules');
 
   // 4) 원카드: 컴퓨터와 몇 수 (낼 수 있는 카드를 내거나 받기)
@@ -525,7 +525,7 @@ try {
       if (await d.locator('[aria-label="바꿀 무늬"]').count())
         await d.locator('[aria-label="바꿀 무늬"] button').first().click();
       plays++;
-    } else await d.getByRole('button', { name: /카드 받기|공격 받기/ }).click();
+    } else await d.getByRole('button', { name: /카드 받기|장 받기/ }).click();
     await d.waitForTimeout(500);
   }
   check(plays > 0, `원카드: 컴퓨터와 ${plays}장 냄`);
@@ -593,8 +593,8 @@ try {
   // 같은 방에서 게임 바꾸기: 상대가 [게임 바꾸기] → 오목 → (진행 중이라 한 번 더 묻고) 청함 → 방장이 받으면 둘 다 오목 새 판
   await gpage.getByRole('button', { name: '다른 게임', exact: true }).click();
   await gpage.getByRole('dialog', { name: '게임 바꾸기' }).getByRole('button', { name: '오목' }).click();
-  await gpage.getByRole('button', { name: '바꾸자고 청하기', exact: true }).click();
-  const req = h.getByRole('alertdialog', { name: '상대의 요청' });
+  await gpage.getByRole('button', { name: '바꾸자고 하기', exact: true }).click();
+  const req = h.getByRole('alertdialog', { name: /바꾸자고 해요/ });
   await req.waitFor({ timeout: 10000 });
   const reqText = await req.textContent();
   await req.getByRole('button', { name: '받기', exact: true }).click();
@@ -664,7 +664,7 @@ try {
   await o.getByRole('radio', { name: '백', exact: true }).click();
   await o.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
   await o.waitForTimeout(1500);
-  const sideLabel = await o.locator('text=나 (백)').count();
+  const sideLabel = await o.locator('text=나(백)').count();
   check(sideLabel === 1, '쪽 고르기: 오셀로 백으로 시작 (컴퓨터가 흑)');
   await o.waitForSelector('canvas[role=grid]');
   const oc = o.locator('canvas[role=grid]');
@@ -719,7 +719,7 @@ try {
   );
   await bs.getByRole('radio', { name: '선공', exact: true }).click();
   await bs.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
-  await bs.getByRole('button', { name: '다시 섞기', exact: true }).click();
+  await bs.getByRole('button', { name: '다시 놓기', exact: true }).click();
   await shot(bs, 'battle-place');
   await bs.getByRole('button', { name: '이대로 확정', exact: true }).click();
   let shotsB = 0;
@@ -764,18 +764,18 @@ try {
   await bb.goto(URL);
   await bb.getByRole('radio', { name: '야구' }).click();
   check(await bb.getByRole('button', { name: /한 화면에서 둘이/ }).isDisabled(), '야구엔 한 화면 둘이 없음');
-  await bb.getByRole('radio', { name: '홈 (먼저 던짐)' }).click();
+  await bb.getByRole('radio', { name: '홈(먼저 던짐)' }).click();
   await bb.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
   // 판 시작: 내 선수 고르기 (좌투·사이드암, 구종 커브 → 체인지업: 직구·슬라이더·체인지업, 3번 키가 체인지업), 고르는 동안 컴퓨터도 기다림
   const pick = bb.getByRole('dialog', { name: '내 선수 고르기' });
   await pick.waitFor({ timeout: 10000 });
   await pick.getByRole('radio', { name: '좌투', exact: true }).click();
   await pick.getByRole('radio', { name: '사이드암', exact: true }).click();
-  await pick.getByRole('checkbox', { name: '커브', exact: true }).click();
-  const halfPick = await pick.getByRole('button', { name: '구종을 3개 골라 주세요' }).isDisabled();
-  await pick.getByRole('checkbox', { name: '체인지업', exact: true }).click();
+  await pick.getByRole('button', { name: '커브 빼기', exact: true }).click();
+  const halfPick = await pick.getByRole('button', { name: '구종을 1가지 더 골라 주세요' }).isDisabled();
+  await pick.getByRole('button', { name: '체인지업 고르기', exact: true }).click();
   await pick.getByRole('button', { name: '이 선수로 시작' }).click();
-  check(halfPick && (await pick.count()) === 0, '야구 판 시작: 내 선수 고르기 (구종 3개를 다 골라야 시작)');
+  check(halfPick && (await pick.count()) === 0, '야구 시작: 내 선수 고르기 (구종을 다 골라야 시작)');
   // 투수인 나에게 컴퓨터 타자의 타석 (우타·좌타)이 던지기 전부터 보임
   const cpuTag = await bb.getByText(/^타자 (우타|좌타)$/).textContent({ timeout: 5000 }).catch(() => '');
   // 투수: 키보드로 구종 (1·2·3)·코스 (방향키)·던지기 (Space)
@@ -848,7 +848,7 @@ try {
   await bb.evaluate(() => localStorage.clear());
   await bb.goto(URL + '?' + Math.random());
   await bb.getByRole('radio', { name: '야구' }).click();
-  await bb.getByRole('radio', { name: '원정 (먼저 침)' }).click();
+  await bb.getByRole('radio', { name: '원정(먼저 침)' }).click();
   await bb.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
   await playBall(bb);
   const movesNow = () => bb.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
@@ -865,20 +865,15 @@ try {
   }
   const n = await movesNow();
   check(n >= 8, `야구: 타자로 공 ${swung}개 상대 (컴퓨터가 잇달아 던짐, 기록 ${n}수)`);
-  // 무르기 뒤에도 멈추지 않음 (예전엔 공이 다시 안 오고 지켜보기도 안 넘어감): 무르고 3초 기다리면 기록이 다시 늘어남
-  await bb.waitForFunction(() => (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0) % 2 === 1, null, { timeout: 8000 }).catch(() => {});
-  await bb.getByRole('button', { name: '무르기', exact: true }).click();
-  const afterUndo = await movesNow();
-  await bb.waitForTimeout(7000); // 컴퓨터 투수는 2~5초 생각하고 던짐
-  const later = await movesNow();
-  check(later > afterUndo, `야구: 무르기 뒤에도 승부가 이어짐 (${afterUndo} → ${later}수)`);
+  // 야구엔 무르기가 없음
+  check((await bb.getByRole('button', { name: '무르기', exact: true }).count()) === 0, '야구엔 무르기 단추가 없음');
 
   // 8-1) 컴퓨터 투수는 바로 던지지 않고 2초 넘게 생각 · 피치 클락: 2분 안에 안 던지면 볼 하나 (시계를 빨리 돌려 봄)
   {
     const cp = await browser.newPage({ viewport: { width: 1000, height: 900 } });
     await cp.goto(URL);
     await cp.getByRole('radio', { name: '야구' }).click();
-    await cp.getByRole('radio', { name: '원정 (먼저 침)' }).click();
+    await cp.getByRole('radio', { name: '원정(먼저 침)' }).click();
     await cp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
     const aiMoves = () => cp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
     // 내 선수를 고르는 동안 컴퓨터는 안 던짐
@@ -897,7 +892,7 @@ try {
     await pc.clock.install();
     await pc.goto(URL);
     await pc.getByRole('radio', { name: '야구' }).click();
-    await pc.getByRole('radio', { name: '홈 (먼저 던짐)' }).click();
+    await pc.getByRole('radio', { name: '홈(먼저 던짐)' }).click();
     await pc.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
     await playBall(pc);
     await pc.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 });
@@ -928,7 +923,7 @@ try {
     const mp = await mc.newPage();
     await mp.goto(URL);
     await mp.getByRole('radio', { name: '야구' }).click();
-    await mp.getByRole('radio', { name: '원정 (먼저 침)' }).click();
+    await mp.getByRole('radio', { name: '원정(먼저 침)' }).click();
     await mp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
     await playBall(mp);
     // 터치패드: 천천히 아래로 두 칸만큼 (한 칸 16px, 천천히라 가속 없음) 끌기 → 두 칸 아래
@@ -949,9 +944,14 @@ try {
     await mp.waitForTimeout(300);
     const before = await mp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
     await mp.waitForFunction(() => (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0) === 1, null, { timeout: 12000 });
-    // 와인드업 1.7초 + 날아옴 쯤에 스윙
-    await mp.waitForTimeout(2150);
-    await swingBtn.dispatchEvent('pointerdown');
+    // 와인드업 뒤 공이 올 때까지 계속 스윙 (공 전 스윙은 연습이라 기록 안 됨, 느린 구종도 있으니 시간을 정해 두지 않음)
+    await mp.waitForTimeout(1500);
+    for (let k = 0; k < 40; k++) {
+      await swingBtn.dispatchEvent('pointerdown');
+      await mp.waitForTimeout(100);
+      const len = await mp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
+      if (len >= 2) break;
+    }
     await mp.waitForTimeout(400);
     const n = await mp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
     await shot(mp, 'baseball-phone-bat');
@@ -967,11 +967,11 @@ try {
     const pp = await pc2.newPage();
     await pp.goto(URL);
     await pp.getByRole('radio', { name: '야구' }).click();
-    await pp.getByRole('radio', { name: '홈 (먼저 던짐)' }).click();
+    await pp.getByRole('radio', { name: '홈(먼저 던짐)' }).click();
     await pp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
     const pick = pp.getByRole('dialog', { name: '내 선수 고르기' });
-    await pick.getByRole('checkbox', { name: '커브', exact: true }).click();
-    await pick.getByRole('checkbox', { name: '스위퍼', exact: true }).click();
+    await pick.getByRole('button', { name: '커브 빼기', exact: true }).click();
+    await pick.getByRole('button', { name: '스위퍼 고르기', exact: true }).click();
     await playBall(pp);
     const pad = pp.getByRole('radiogroup', { name: '구종' });
     await pad.getByRole('radio', { name: '스위퍼' }).click();
@@ -1024,17 +1024,22 @@ try {
       const hostPitches = /내 수비/.test(await hp.locator('[aria-label="점수판"]').textContent());
       const [pp, bp] = hostPitches ? [hp, gp] : [gp, hp];
       await playBall(pp);
+      // 타자가 고르는 동안은 첫 공을 못 던짐 (Space를 눌러도 기록 0수)
+      await pp.waitForTimeout(1500);
+      await pp.keyboard.press('Space');
+      await pp.waitForTimeout(550);
+      await pp.keyboard.press('Space');
+      await pp.waitForTimeout(1500);
+      waiting = await movesOf(pp);
+      const beforeTag = await pp.getByText(/^타자 (우타|좌타)$/).count();
+      await playBall(bp);
+      // 타자가 선수를 고르면 투수 화면에 그 타석 (좌타)이 바로 보이고, 그때부터 던짐
+      tagOnline = await pp.getByText(/^타자 (우타|좌타)$/).textContent({ timeout: 5000 }).catch(() => '');
+      tagBefore = beforeTag;
       await pp.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 });
       await pp.keyboard.press('Space');
       await pp.waitForTimeout(550);
       await pp.keyboard.press('Space');
-      await pp.waitForTimeout(4500);
-      waiting = await movesOf(pp);
-      const beforeTag = await pp.getByText(/^타자 (우타|좌타)$/).count();
-      await playBall(bp);
-      // 타자가 선수를 고르면 투수 화면에 그 타석 (좌타)이 바로 보임
-      tagOnline = await pp.getByText(/^타자 (우타|좌타)$/).textContent({ timeout: 5000 }).catch(() => '');
-      tagBefore = beforeTag;
       // 와인드업 뒤 공이 올 즈음 스윙 (못 맞혀도 됨: 지나가면 지켜봄)
       await bp.waitForTimeout(1500);
       await bp.keyboard.press('Space');
@@ -1046,7 +1051,7 @@ try {
     const sw = pm[1];
     const batHand = sw >= 50100 ? Math.floor(Math.floor((sw - 50100) / 20) / 243) : sw === 0 ? 'take' : -1;
     check(
-      ok && waiting.length === 1 && Math.floor(q / 130) === 3 && Math.floor(q / 65) % 2 === 1 && (batHand === 1 || batHand === 'take') && JSON.stringify(pm.slice(0, 2)) === JSON.stringify(bm.slice(0, 2)),
+      ok && waiting.length === 0 && Math.floor(q / 130) === 3 && Math.floor(q / 65) % 2 === 1 && (batHand === 1 || batHand === 'take') && JSON.stringify(pm.slice(0, 2)) === JSON.stringify(bm.slice(0, 2)),
       `야구 온라인: 둘 다 선수 고르기 창 (${ok}), 타자가 고르는 동안 기록 ${waiting.length}수, 좌투 언더핸드 투구 (폼 ${Math.floor(q / 130)}·손 ${Math.floor(q / 65) % 2}), 타격 손 ${batHand}, 두 화면 기록 ${JSON.stringify(pm)} · ${JSON.stringify(bm)}`
     );
     // 감정 표현: 상대가 둥근 단추를 눌러 펼친 뒤 '좋아'를 고르면 내 화면 상대 이름표 위에 뜸
@@ -1129,7 +1134,7 @@ try {
     await fp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
     const alert = fp.getByRole('alert').filter({ hasText: '화면을 불러오지 못했어요' });
     await alert.waitFor({ timeout: 15000 });
-    check(loads >= 2 && (await alert.getByRole('button', { name: '새로 고침' }).count()) === 1,
+    check(loads >= 2 && (await alert.getByRole('button', { name: '새로고침' }).count()) === 1,
       `화면 파일 받기 실패: 한 번 새로 고침 뒤 안내 화면 (불러온 횟수 ${loads})`);
     await fc.close();
   }
@@ -1187,7 +1192,7 @@ try {
     const heading = await ip.locator('header').innerText().catch(() => '');
     const home = await (await ip.request.get(URL)).text();
     check(
-      /og:title" content="체스 한 판 어때요\? · ICE BOARD"/.test(html) && /og\/chess\.png/.test(html) && img.ok() && img.headers()['content-type'] === 'image/png' &&
+      /og:title" content="체스 한 게임 어때요\? · ICE BOARD"/.test(html) && /og\/chess\.png/.test(html) && img.ok() && img.headers()['content-type'] === 'image/png' &&
         !/\/i\//.test(landed) && /방 들어가기/.test(heading) && /og:image" content="[^"]+og\/home\.png"/.test(home),
       `초대 링크 미리 보기: 체스 초대 페이지 og 태그·그림, 열면 본 화면 방 들어가기로 (${landed.replace(URL, '…/')})`
     );
@@ -1235,20 +1240,20 @@ try {
     null,
     { timeout: 8000 }
   );
-  await w.getByRole('button', { name: '새 판', exact: true }).click();
+  await w.getByRole('button', { name: '새 게임', exact: true }).click();
   const confirm = w.locator('[role=alertdialog]');
   check((await confirm.count()) === 1, '새 판: 진행 중이면 한 번 더 물음');
   await shot(w, 'confirm-new');
   await w.keyboard.press('Escape');
   check(
-    !(await w.getByRole('button', { name: '새 판', exact: true }).isDisabled()),
+    !(await w.getByRole('button', { name: '새 게임', exact: true }).isDisabled()),
     '새 판: 취소하면 판 그대로'
   );
-  await w.getByRole('button', { name: '새 판', exact: true }).click();
-  await confirm.getByRole('button', { name: '새 판', exact: true }).click();
+  await w.getByRole('button', { name: '새 게임', exact: true }).click();
+  await confirm.getByRole('button', { name: '새 게임', exact: true }).click();
   await w.waitForTimeout(300);
   check(
-    await w.getByRole('button', { name: '새 판', exact: true }).isDisabled(),
+    await w.getByRole('button', { name: '새 게임', exact: true }).isDisabled(),
     '새 판: 확인하면 새로 시작'
   );
   const ph2 = await browser.newPage({
