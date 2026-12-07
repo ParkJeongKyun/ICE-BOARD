@@ -105,3 +105,83 @@ export function hitSound(power: number, bunt = false) {
   ring.start(t);
   ring.stop(t + len + 0.02);
 }
+
+/** 짧은 음 하나 (판정 소리용) */
+function tone(
+  c: AudioContext,
+  out: AudioNode,
+  freq: number,
+  at: number,
+  len: number,
+  vol: number,
+  type: OscillatorType = 'square'
+) {
+  const o = c.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, at);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  o.connect(g).connect(out);
+  o.start(at);
+  o.stop(at + len + 0.02);
+}
+
+/**
+ * 포구음: 공이 포수 미트에 꽂히는 '팡' (낮은 쿵 + 가죽 소리), 빠른 공일수록 크게
+ * 놓쳤으면 (폭투·포일) 둔하게 '툭'
+ */
+export function catchSound(power: number, missed = false) {
+  if (!loadSfx()) return;
+  const c = audio();
+  if (!c || !noise || c.state !== 'running') return;
+  const p = Math.max(0, Math.min(1, power));
+  const t = c.currentTime + 0.005;
+  const out = c.createGain();
+  out.gain.value = missed ? 0.25 : 0.4 + 0.5 * p;
+  out.connect(c.destination);
+  // 가죽: 잡음을 낮게 걸러 짧게
+  const src = c.createBufferSource();
+  src.buffer = noise;
+  const low = c.createBiquadFilter();
+  low.type = 'lowpass';
+  low.frequency.value = missed ? 700 : 1600 + 1400 * p;
+  const snap = c.createGain();
+  snap.gain.setValueAtTime(1, t);
+  snap.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+  src.connect(low).connect(snap).connect(out);
+  src.start(t);
+  // 쿵: 낮은 음이 빠르게 내려감
+  const o = c.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(missed ? 110 : 170, t);
+  o.frequency.exponentialRampToValueAtTime(60, t + 0.12);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.9, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+  o.connect(g).connect(out);
+  o.start(t);
+  o.stop(t + 0.16);
+}
+
+/** 판정 소리: 스트라이크 · 볼 · 삼진 · 볼넷 (짧은 음, 목소리 없이) */
+export function callSound(kind: 'strike' | 'ball' | 'strikeout' | 'walk') {
+  if (!loadSfx()) return;
+  const c = audio();
+  if (!c || c.state !== 'running') return;
+  const t = c.currentTime + 0.005;
+  const out = c.createGain();
+  out.gain.value = 0.12;
+  out.connect(c.destination);
+  if (kind === 'strike') {
+    tone(c, out, 880, t, 0.09, 1);
+    tone(c, out, 1175, t + 0.08, 0.12, 1);
+  } else if (kind === 'ball') tone(c, out, 392, t, 0.14, 0.7, 'triangle');
+  else if (kind === 'strikeout')
+    [784, 988, 1319].forEach((f, i) => tone(c, out, f, t + i * 0.09, 0.14, 1));
+  else
+    [523, 659].forEach((f, i) =>
+      tone(c, out, f, t + i * 0.1, 0.16, 0.8, 'triangle')
+    );
+}
