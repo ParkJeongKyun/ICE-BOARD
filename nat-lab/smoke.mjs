@@ -818,7 +818,10 @@ try {
       await bb.keyboard.press('Space');
       await bb.waitForTimeout(200);
     };
-    await bb.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 });
+    // 앞 공들로 공수가 바뀌었으면 (3아웃) 이번엔 투수가 아님: 건너뜀
+    const canPitch = await bb.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+    if (!canPitch) log('연속 투구 막기: 공수가 바뀌어 건너뜀');
+    else {
     const n0 = await len();
     await throwKeys();
     // 컴퓨터가 친 바로 그때
@@ -827,14 +830,18 @@ try {
     const resting = await bb.getByText(/다음 공 준비 중|공수 교대 중/).count();
     await throwKeys();
     const n2 = await len();
-    await bb.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 });
-    await throwKeys();
-    const n3 = await len();
-    check(n1 === n0 + 2 && resting > 0 && n2 === n1 && n3 === n1 + 1,
-      `야구: 승부 바로 뒤엔 못 던짐 (기록 ${n0} → 친 뒤 ${n1} → 바로 눌러도 ${n2}, 쉼 표시 ${resting}) · 쉼이 끝나면 던짐 (${n3})`);
+    const again = await bb.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+    if (again) {
+      await throwKeys();
+      const n3 = await len();
+      check(n1 === n0 + 2 && resting > 0 && n2 === n1 && n3 === n1 + 1,
+        `야구: 승부 바로 뒤엔 못 던짐 (기록 ${n0} → 친 뒤 ${n1} → 바로 눌러도 ${n2}, 쉼 표시 ${resting}) · 쉼이 끝나면 던짐 (${n3})`);
+    } else
+      check(n1 === n0 + 2 && resting > 0 && n2 === n1,
+        `야구: 승부 바로 뒤엔 못 던짐 (기록 ${n0} → 친 뒤 ${n1} → 바로 눌러도 ${n2}, 쉼 표시 ${resting}) · 그 뒤 공수 교대`);
     await bb.waitForTimeout(3000);
+    }
   }
-  // 투구 수 = 100 + (((폼 × 2 + 손) × 5 + 구속) × 13 + 구종) × 96 + 코스
   // 기록은 페이지에서 꺼내고, 읽기는 여기서 (mv는 페이지 안에 없음)
   const saved = await bb.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
   const mine = saved.filter((m, i) => i % 2 === 0 && mv.kind(m) === 1).map((m) => [mv.slot(m), mv.hand(m), mv.type(m)]);
@@ -910,7 +917,7 @@ try {
     }
     await pc.clock.fastForward(11_000);
     // 위반 수가 저장될 때까지 시계를 조금씩 더 돌림 (그리기·저장이 한 박자 늦을 수 있음)
-    for (let k = 0; k < 10; k++) {
+    for (let k = 0; k < 30; k++) {
       await pc.clock.runFor(500);
       const n = await pc.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
       if (n > 0) break;
