@@ -51,6 +51,16 @@ export const Setup = styled.div`
     }
   }
   header {
+    position: relative;
+    /* 화면 전체를 덮는 창이라 대전 화면의 나가기 대신 여기서 (대전 화면과 같은 왼쪽 위) */
+    &:has(.leave) {
+      padding-left: 3.6em;
+    }
+    .leave {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
     small {
       font-size: 0.7em;
       letter-spacing: 0.2em;

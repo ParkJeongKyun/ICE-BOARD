@@ -1,7 +1,7 @@
 /*
  * 야구 선수 고르기 창 (게임을 시작할 때): 투수 미리 보기 (공 날리기 포함) · 투구 폼 · 손 · 구종
  */
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import {
   MIDDLE,
   PITCH_NAMES,
@@ -21,6 +21,7 @@ import { BpPick, Player } from './common';
 import { PITCH_GROUPS, PITCH_NOTE, SLOT_EN, SLOT_NOTE, TYPE_EN } from './text';
 import { Setup } from './setupStyles';
 import { PitcherPreview } from './PitcherPreview';
+import { LeaveContext } from '../../../match/leave';
 
 /**
  * 판을 시작할 때 내 선수 고르기: 투구 손·투구 폼·타격 손, 구종 5가지 중 3가지
@@ -38,6 +39,8 @@ export function PlayerSetup({
   bpLocked?: boolean;
   onDone: (p: Player, bp?: BpPick) => void;
 }) {
+  /** 대전 화면의 나가기 (이 창이 화면을 덮으니 창 안에도 둠) */
+  const leave = useContext(LeaveContext);
   const [p, setP] = useState(first);
   const batOnly = !!firstBp;
   const [bpPick, setBp] = useState<BpPick>(firstBp ?? { kind: 0, slot: 0 });
@@ -167,6 +170,15 @@ export function PlayerSetup({
         aria-label={L('내 선수 고르기', 'Choose your player')}
       >
         <header>
+          {leave && (
+            <Button
+              className="leave"
+              onClick={leave}
+              aria-label={L('나가기', 'Leave')}
+            >
+              ←
+            </Button>
+          )}
           <small>PLAYER</small>
           <h2>{L('내 선수', 'Your player')}</h2>
           <p>

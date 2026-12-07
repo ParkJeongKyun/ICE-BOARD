@@ -8,6 +8,7 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameId } from '../games/rules';
 import { useConfirm } from '../components/Confirm';
+import { LeaveContext } from './leave';
 import { useEscape } from '../components/escape';
 import GamePicker from './GamePicker';
 import { L, tr } from '../app/i18n';
@@ -158,161 +159,163 @@ export default function MatchView({
       onExit();
   };
   return (
-    <Wrap $fill={!!UI.fill}>
-      <section className="side">
-        <Top>
-          <Button onClick={leave} aria-label={L('나가기', 'Leave')}>
-            ←
-          </Button>
-          <div className="title">
-            <b>
-              {pending
-                ? L('온라인 대전', 'Online match')
-                : gameName(rulesKind ?? kind)}
-            </b>
-            <small>
-              {online && <i className="dot" data-on={online === 'on'} />}
-              {mode}
-            </small>
-          </div>
-          {/* 시점: 지금 3D면 평면 아이콘 (누르면 평면), 평면이면 정육면체 */}
-          {UI.views3d && !pending && (
-            <IconButton
-              className="view"
-              icon={flat.on ? 'cube' : 'flat'}
-              label={
-                flat.on
-                  ? L('3D로 보기', '3D view')
-                  : L('평면으로 보기', 'Flat view')
-              }
-              onClick={flat.toggle}
-            />
-          )}
-          <Button
-            className={UI.views3d && !pending ? 'small' : 'rules'}
-            disabled={pending}
-            onClick={() => setRules(true)}
-          >
-            {L('규칙', 'Rules')}
-          </Button>
-          <Button className="small" onClick={() => setSettings(true)}>
-            {L('설정', 'Settings')}
-          </Button>
-        </Top>
-        {rules && (
-          <Rules kind={rulesKind ?? kind} onClose={() => setRules(false)} />
-        )}
-        {settings && <Settings onClose={() => setSettings(false)} />}
-
-        <Players className="players">
-          {players.map((p, k) => (
-            <div key={k} className="p" data-active={p.active}>
-              {p.icon && <img className="chip" src={p.icon} alt="" />}
-              <div className="who">
-                <span>{p.name}</span>
-                {(p.took?.length || p.lead) && (
-                  <span
-                    className="took"
-                    aria-label={L(
-                      `잡은 기물 ${p.took?.length ?? 0}개`,
-                      `${p.took?.length ?? 0} captured`
-                    )}
-                  >
-                    {p.took?.map((src, j) => (
-                      <img key={j} src={src} alt="" />
-                    ))}
-                    {!!p.lead && <b>+{p.lead}</b>}
-                  </span>
-                )}
-              </div>
-              {p.bubble && <em key={p.bubble.key}>{p.bubble.text}</em>}
-              {p.emote && <EmotePop key={p.emote.key} id={p.emote.id} />}
+    <LeaveContext.Provider value={leave}>
+      <Wrap $fill={!!UI.fill}>
+        <section className="side">
+          <Top>
+            <Button onClick={leave} aria-label={L('나가기', 'Leave')}>
+              ←
+            </Button>
+            <div className="title">
+              <b>
+                {pending
+                  ? L('온라인 대전', 'Online match')
+                  : gameName(rulesKind ?? kind)}
+              </b>
+              <small>
+                {online && <i className="dot" data-on={online === 'on'} />}
+                {mode}
+              </small>
             </div>
-          ))}
-        </Players>
-
-        <p className="status" role="status">
-          {status}
-        </p>
-        {notice && <p className="notice">{notice}</p>}
-        {!result && prompt}
-      </section>
-
-      <section className="stage">
-        <Suspense fallback={null}>{board}</Suspense>
-      </section>
-
-      <section className="bar">
-        <Actions>
-          {UI.extra && extra && (
-            <Button disabled={!extra.enabled} onClick={extra.onPress}>
-              {tr(UI.extra.label)}
-            </Button>
-          )}
-          {actions}
-          <Button
-            disabled={!newGame.enabled}
-            onClick={async () =>
-              (!newGame.ask ||
-                (await ask(newGame.ask, L('새 게임', 'New game')))) &&
-              newGame.onNew()
-            }
-          >
-            {newGame.label}
-          </Button>
-          {switchGame && (
+            {/* 시점: 지금 3D면 평면 아이콘 (누르면 평면), 평면이면 정육면체 */}
+            {UI.views3d && !pending && (
+              <IconButton
+                className="view"
+                icon={flat.on ? 'cube' : 'flat'}
+                label={
+                  flat.on
+                    ? L('3D로 보기', '3D view')
+                    : L('평면으로 보기', 'Flat view')
+                }
+                onClick={flat.toggle}
+              />
+            )}
             <Button
-              disabled={!switchGame.enabled}
-              onClick={() => setPicking(true)}
+              className={UI.views3d && !pending ? 'small' : 'rules'}
+              disabled={pending}
+              onClick={() => setRules(true)}
             >
-              {switchGame.label}
+              {L('규칙', 'Rules')}
             </Button>
+            <Button className="small" onClick={() => setSettings(true)}>
+              {L('설정', 'Settings')}
+            </Button>
+          </Top>
+          {rules && (
+            <Rules kind={rulesKind ?? kind} onClose={() => setRules(false)} />
           )}
-          {resign && (
+          {settings && <Settings onClose={() => setSettings(false)} />}
+
+          <Players className="players">
+            {players.map((p, k) => (
+              <div key={k} className="p" data-active={p.active}>
+                {p.icon && <img className="chip" src={p.icon} alt="" />}
+                <div className="who">
+                  <span>{p.name}</span>
+                  {(p.took?.length || p.lead) && (
+                    <span
+                      className="took"
+                      aria-label={L(
+                        `잡은 기물 ${p.took?.length ?? 0}개`,
+                        `${p.took?.length ?? 0} captured`
+                      )}
+                    >
+                      {p.took?.map((src, j) => (
+                        <img key={j} src={src} alt="" />
+                      ))}
+                      {!!p.lead && <b>+{p.lead}</b>}
+                    </span>
+                  )}
+                </div>
+                {p.bubble && <em key={p.bubble.key}>{p.bubble.text}</em>}
+                {p.emote && <EmotePop key={p.emote.key} id={p.emote.id} />}
+              </div>
+            ))}
+          </Players>
+
+          <p className="status" role="status">
+            {status}
+          </p>
+          {notice && <p className="notice">{notice}</p>}
+          {!result && prompt}
+        </section>
+
+        <section className="stage">
+          <Suspense fallback={null}>{board}</Suspense>
+        </section>
+
+        <section className="bar">
+          <Actions>
+            {UI.extra && extra && (
+              <Button disabled={!extra.enabled} onClick={extra.onPress}>
+                {tr(UI.extra.label)}
+              </Button>
+            )}
+            {actions}
             <Button
-              $tone="red"
-              disabled={!resign.enabled}
+              disabled={!newGame.enabled}
               onClick={async () =>
-                (await ask(
-                  L(
-                    '기권할까요? 이 게임은 지게 돼요',
-                    'Resign? You will lose this game.'
-                  ),
-                  L('기권', 'Resign'),
-                  true
-                )) && resign.onResign()
+                (!newGame.ask ||
+                  (await ask(newGame.ask, L('새 게임', 'New game')))) &&
+                newGame.onNew()
               }
             >
-              {L('기권', 'Resign')}
+              {newGame.label}
             </Button>
-          )}
-          {chat}
-          {emotes}
-        </Actions>
-      </section>
+            {switchGame && (
+              <Button
+                disabled={!switchGame.enabled}
+                onClick={() => setPicking(true)}
+              >
+                {switchGame.label}
+              </Button>
+            )}
+            {resign && (
+              <Button
+                $tone="red"
+                disabled={!resign.enabled}
+                onClick={async () =>
+                  (await ask(
+                    L(
+                      '기권할까요? 이 게임은 지게 돼요',
+                      'Resign? You will lose this game.'
+                    ),
+                    L('기권', 'Resign'),
+                    true
+                  )) && resign.onResign()
+                }
+              >
+                {L('기권', 'Resign')}
+              </Button>
+            )}
+            {chat}
+            {emotes}
+          </Actions>
+        </section>
 
-      {/* 결과 창은 다른 창 (게임 고르기·확인·규칙·설정)이 닫힌 뒤에: 위에 뜬 창의 초점·Esc를 빼앗지 않게 */}
-      {result && !picking && !dialog && !rules && !settings && (
-        <ResultCard
-          {...result}
-          other={
-            switchGame && {
-              label: L('다른 게임', 'Other game'),
-              disabled: !switchGame.enabled,
-              onClick: () => setPicking(true),
+        {/* 결과 창은 다른 창 (게임 고르기·확인·규칙·설정)이 닫힌 뒤에: 위에 뜬 창의 초점·Esc를 빼앗지 않게 */}
+        {result && !picking && !dialog && !rules && !settings && (
+          <ResultCard
+            {...result}
+            other={
+              switchGame && {
+                label: L('다른 게임', 'Other game'),
+                disabled: !switchGame.enabled,
+                onClick: () => setPicking(true),
+              }
             }
-          }
-        />
-      )}
-      {picking && switchGame && (
-        <GamePicker
-          current={kind}
-          onPick={pick}
-          onClose={() => setPicking(false)}
-        />
-      )}
-      {dialog}
-    </Wrap>
+          />
+        )}
+        {picking && switchGame && (
+          <GamePicker
+            current={kind}
+            onPick={pick}
+            onClose={() => setPicking(false)}
+          />
+        )}
+        {dialog}
+      </Wrap>
+    </LeaveContext.Provider>
   );
 }
 
