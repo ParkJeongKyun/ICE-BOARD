@@ -19,7 +19,7 @@ https://docs.ice-forensic.com/ko/board ([ICE-DOCS](https://github.com/ParkJeongK
 npm install
 npm run dev      # http://localhost:3400/
 npm run dev:lan  # 같은 와이파이의 휴대폰에서도 열기
-npm test         # 규칙·컴퓨터·규칙 약속 (모든 게임)·메시지 퍼징·온라인 동기화 시뮬레이션·저장
+npm test         # 규칙·컴퓨터·규칙 약속 (모든 게임)·서버로 연결 (가짜 중계)·메시지 퍼징·온라인 동기화 시뮬레이션·저장
 cd relay && npm install && npm run dev   # 서버로 연결 시험용 중계 서버 (ws://localhost:8787, 개발 화면이 저절로 씀)
 npm run build    # 타입 검사 → 테스트 → 빌드 (dist, 상대 경로라 어디에 올려도 열림)
 npm run smoke    # (빌드 뒤) 실제 브라우저로 게임마다 열고 두어 보기 (Docker 이미지 ice-board-nat-host 필요)
@@ -75,6 +75,7 @@ cd relay
 npm install
 npx wrangler login   # 처음 한 번 (Cloudflare 계정)
 npm run deploy       # → https://ice-board-relay.<계정>.workers.dev
+npm run check        # 규칙 점검 (wrangler dev 띄운 뒤, 실제 서버는 npm run check -- wss://…)
 ```
 
 배포한 주소를 화면 빌드에 알려 줌: 저장소 `.env.production`의 `VITE_RELAY_URL=wss://…` (비어 있으면 [서버로 연결]이 '중계 서버에 닿지 못했어요'). 받는 페이지 주소는 `relay/wrangler.jsonc`의 `ORIGINS`.

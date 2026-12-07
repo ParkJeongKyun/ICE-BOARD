@@ -57,9 +57,15 @@ const base = (role: Role, sid: string | null) => ({
   ...env(),
 });
 
-/** 서버에 들어감: 들어가면 (hi) 웹소켓, 못 들어가면 닫는 번호와 함께 실패 */
+/** 들어간 웹소켓과, 붙이기 전에 온 것 (글: 메시지, null: 닫힘) */
+type Entered = { ws: WebSocket; early: (string | null)[] };
+
+/**
+ * 서버에 들어감: 들어가면 (hi) 웹소켓, 못 들어가면 닫는 번호와 함께 실패
+ * hi 바로 뒤에 온 것 (open 등)은 붙일 때까지 모아 둠 (붙이기 전에 와도 잃지 않게)
+ */
 function enter(room: string, role: Role, token: string) {
-  return new Promise<WebSocket>((done, fail) => {
+  return new Promise<Entered>((done, fail) => {
     if (!RELAY_URL) return fail({ code: 0 });
     let ws: WebSocket;
     try {
@@ -76,8 +82,10 @@ function enter(room: string, role: Role, token: string) {
     ws.onmessage = (e) => {
       if (e.data !== HI) return;
       clearTimeout(t);
-      ws.onmessage = ws.onclose = null;
-      done(ws);
+      const early: (string | null)[] = [];
+      ws.onmessage = (e) => void early.push(String(e.data));
+      ws.onclose = () => void early.push(null);
+      done({ ws, early });
     };
     ws.onclose = (e) => {
       clearTimeout(t);
@@ -114,9 +122,9 @@ export class RelayLink extends BaseLink {
     for (let k = 0; ; k++) {
       const code = newRoomCode();
       try {
-        const ws = await enter(code, 'host', token);
+        const entered = await enter(code, 'host', token);
         const link = new RelayLink(code, code, token);
-        link.attach(ws);
+        link.attach(entered);
         return link;
       } catch (e) {
         const c = (e as { code: number }).code;
@@ -136,9 +144,9 @@ export class RelayLink extends BaseLink {
   static async join(code: string): Promise<RelayLink> {
     const token = newRoomCode() + newRoomCode();
     const time = stopwatch();
-    let ws: WebSocket;
+    let entered: Entered;
     try {
-      ws = await enter(code, 'guest', token);
+      entered = await enter(code, 'guest', token);
     } catch (e) {
       const c = (e as { code: number }).code;
       track('net_fail', {
@@ -161,18 +169,17 @@ export class RelayLink extends BaseLink {
       track('net_fail', { ...link.base(), stage: 'room', reason: 'timeout' });
       link.set('failed');
     }, OPEN_MS);
-    link.attach(ws);
+    link.attach(entered);
     return link;
   }
 
   /** 들어간 웹소켓을 붙임 (처음·다시 이을 때) */
-  private attach(ws: WebSocket) {
+  private attach({ ws, early }: Entered) {
     this.ws = ws;
     this.backoff = 1000;
     this.lastPong = Date.now();
-    ws.onmessage = (e) => {
-      if (this.ws !== ws || typeof e.data !== 'string') return;
-      const d = e.data;
+    const got = (d: string) => {
+      if (this.ws !== ws) return;
       if (d === PONG) {
         this.lastPong = Date.now();
         this.rtt = this.lastPong - this.pingAt;
@@ -188,11 +195,17 @@ export class RelayLink extends BaseLink {
         if (m) this.deliver(m);
       }
     };
-    ws.onclose = () => {
+    const closed = () => {
       if (this.ws !== ws) return;
       this.ws = null;
       this.lost();
     };
+    ws.onmessage = (e) => typeof e.data === 'string' && got(e.data);
+    ws.onclose = closed;
+    for (const d of early) {
+      if (d === null) closed();
+      else got(d);
+    }
     clearInterval(this.pinger);
     this.pinger = setInterval(() => {
       if (this.ws !== ws) return;
@@ -229,9 +242,9 @@ export class RelayLink extends BaseLink {
         if (this.done || this.ws || this.entering) return;
         this.entering = true;
         this.tries++;
-        let ws: WebSocket;
+        let entered: Entered;
         try {
-          ws = await enter(this.room, this.role, this.token);
+          entered = await enter(this.room, this.role, this.token);
         } catch (e) {
           this.entering = false;
           const c = (e as { code: number }).code;
@@ -241,8 +254,8 @@ export class RelayLink extends BaseLink {
           return this.reenter();
         }
         this.entering = false;
-        if (this.done) return void ws.close(1000);
-        this.attach(ws);
+        if (this.done) return void entered.ws.close(1000);
+        this.attach(entered);
       },
       this.tries === 0 ? 0 : this.backoff
     );
