@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 export PROFILE=$1 NAT_A=${2:-cone} NAT_B=${3:-cone} DELAY=${4:-0} BLOCK_MDNS=${5:-0} LAN=${6:-0} RUN=$(date +%s)
 GUEST=guest-b; [ "$PROFILE" = same ] && GUEST=guest-a
 docker compose --profile "$PROFILE" up -d --build net router-a router-b >/dev/null 2>&1
-docker compose --profile "$PROFILE" up --no-log-prefix host $GUEST 2>&1 | grep -E '^\[(host|guest)' 
+docker compose --profile "$PROFILE" up --build --no-log-prefix host $GUEST 2>&1 | grep -E '^\[(host|guest)' 
 docker compose --profile "$PROFILE" rm -sf host $GUEST >/dev/null 2>&1
 docker compose --profile "$PROFILE" stop router-a router-b >/dev/null 2>&1
 docker compose --profile "$PROFILE" rm -f router-a router-b >/dev/null 2>&1
