@@ -1,5 +1,5 @@
 /*
- * 야구 공 궤적 (src/games/baseball/scene/flight.ts): 투구 폼 4 × 손 2 × 구종 13 모두
+ * 야구 공 궤적 (src/games/baseball/scene/flight.ts): 투구 폼 4 × 손 2 × 구종 24 모두
  * - 날아오는 시간은 표시하는 구속 그대로 (거리 ÷ 시간 = 구속)
  * - 땅에 닿거나 하늘로 솟지 않음, 늘 홈 쪽으로만 (뒤로 가지 않음), 끝은 노린 칸
  * - 왼손은 오른손의 거울 (놓는 곳·높이·앞뒤 같고 좌우만 반대)
@@ -105,5 +105,22 @@ describe('야구 공 궤적', () => {
       expect(breakOf(12, slot)[1]).toBeLessThan(breakOf(1, slot)[1]);
       expect(breakOf(7, slot)[1]).toBeLessThan(breakOf(10, slot)[1]);
     }
+  });
+
+  it('새 구종: 팔 쪽 (싱커·슈트·스크류볼·서클·벌컨)·글러브 쪽 (자이로), 12-6은 거의 세로, 요요 커브가 커브보다 더 떨어짐', () => {
+    for (let slot = 0; slot < 4; slot++) {
+      for (const t of [17, 18, 19, 21, 23])
+        expect(breakOf(t, slot)[0], `구종 ${t} 폼 ${slot}`).toBeLessThan(0);
+      expect(breakOf(20, slot)[0]).toBeGreaterThan(0);
+      expect(Math.abs(breakOf(15, slot)[0])).toBeLessThan(
+        Math.abs(breakOf(1, slot)[0]) + 0.01
+      );
+    }
+    // 위에서 던지는 폼: 요요 커브 > 커브 낙차, 슬로 커브는 가장 느린 커브
+    for (const slot of [0, 1])
+      expect(breakOf(16, slot)[1]).toBeLessThan(breakOf(1, slot)[1]);
+    expect(pitchKmh(pitchMove(14, 40))).toBeLessThan(
+      pitchKmh(pitchMove(1, 40))
+    );
   });
 });

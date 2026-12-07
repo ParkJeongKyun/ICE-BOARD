@@ -183,12 +183,14 @@ function pitchSlots() {
   return c;
 }
 
-/** 구종 13가지 (오른손 스리쿼터, 한가운데로) */
+/** 구종 전부 (오른손 스리쿼터, 한가운데로): 6칸씩 줄, 아래에 설명 */
 function pitchTypes() {
   const k = 1.6;
   const PW = W * k;
   const PH = H * k;
-  const [c, g] = canvas(PW * 4, PH * 4);
+  const COLS = 6;
+  const rows = Math.ceil(PITCH_NAMES.length / COLS);
+  const [c, g] = canvas(PW * COLS, PH * rows + 70);
   g.fillStyle = '#0b1326';
   g.fillRect(0, 0, c.width, c.height);
   PITCH_NAMES.forEach((name, type) => {
@@ -198,26 +200,19 @@ function pitchTypes() {
     const st = pitchStats(type, 1);
     label(bg, `${name} ${st.kmh}km/h · ${st.T.toFixed(2)}초`, 4, 4);
     label(bg, `가로 ${st.dx}cm · 낙차 ${st.drop}cm`, 4, 25, '#ffe27a');
-    g.drawImage(b, (type % 4) * PW, Math.floor(type / 4) * PH);
+    g.drawImage(b, (type % COLS) * PW, Math.floor(type / COLS) * PH);
   });
-  // 남은 칸: 설명
-  const x = PW + 16;
-  const y = PH * 3 + 24;
+  const y = PH * rows + 12;
   g.font = `600 15px ${FONT}`;
   g.fillStyle = '#ffffff';
   g.textBaseline = 'top';
-  g.fillText('오른손 스리쿼터 · 가운데 구속 · 모두 한가운데 칸으로', x, y);
+  g.fillText('오른손 스리쿼터 · 가운데 구속 · 모두 한가운데 칸으로', 16, y);
   g.font = `14px ${FONT}`;
   g.fillStyle = '#a8bcd9';
   g.fillText(
-    '가로 휨 +는 1루 쪽 (오른손 투수의 글러브 쪽), 낙차는 중력 포함',
-    x,
-    y + 28
-  );
-  g.fillText(
-    '휨 = 놓는 순간의 방향 그대로 갔을 때와 실제 도착점의 차이',
-    x,
-    y + 52
+    '가로 휨 +는 1루 쪽 (오른손 투수의 글러브 쪽), 낙차는 중력 포함 · 휨 = 놓는 순간의 방향 그대로 갔을 때와 실제 도착점의 차이',
+    16,
+    y + 26
   );
   return c;
 }
