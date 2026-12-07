@@ -5,7 +5,7 @@
  * - 끊기면 같은 표 (token)로 다시 들어가 이어 둠 (서버가 같은 사람인지 확인), 다시 열리면 대전 화면이 인사를 다시 보내 판을 맞춤
  * - 서버는 메시지를 저장하지 않고 건네주기만, 일부러 나가면 작별 (bye)로 방을 지움
  */
-import type { Conn, LinkState } from './conn';
+import { BaseLink, type Role } from './linkBase';
 import { parse, type Msg } from './protocol';
 import { newRoomCode } from './room';
 import { L } from '../ui/i18n';
@@ -18,8 +18,6 @@ export const RELAY_URL: string =
 
 /** 상대가 들어온 뒤 이 안에 이어지지 않으면 실패 */
 const OPEN_MS = 30_000;
-/** 끊긴 뒤 이만큼은 다시 이어 보다가 포기 (P2P 연결과 같음) */
-const RESUME_MS = 180_000;
 /** 서버에 이 안에 들어가지 못하면 실패 */
 const SERVER_MS = 15_000;
 /** 살아 있는지 보기 간격 · 답이 이만큼 없으면 끊긴 것으로 보고 다시 이음 */
@@ -52,7 +50,7 @@ function why(code: number) {
   );
 }
 
-const base = (role: 'host' | 'guest', sid: string | null) => ({
+const base = (role: Role, sid: string | null) => ({
   role,
   mode: 'server',
   sid,
@@ -60,7 +58,7 @@ const base = (role: 'host' | 'guest', sid: string | null) => ({
 });
 
 /** 서버에 들어감: 들어가면 (hi) 웹소켓, 못 들어가면 닫는 번호와 함께 실패 */
-function enter(room: string, role: 'host' | 'guest', token: string) {
+function enter(room: string, role: Role, token: string) {
   return new Promise<WebSocket>((done, fail) => {
     if (!RELAY_URL) return fail({ code: 0 });
     let ws: WebSocket;
@@ -88,32 +86,18 @@ function enter(room: string, role: 'host' | 'guest', token: string) {
   });
 }
 
-export class RelayLink implements Conn {
-  state: LinkState = 'waiting';
-  onState: (s: LinkState) => void = () => {};
-  /** 서버·방 문제 (사람 말), 없으면 null */
-  problem: string | null = null;
+export class RelayLink extends BaseLink {
   readonly pc = null;
   readonly via = 'server';
   /** 서버까지 왕복 시간 (ms) */
   rtt: number | null = null;
   private ws: WebSocket | null = null;
-  private inbox: Msg[] = [];
-  private handler: ((m: Msg) => void) | null = null;
-  private opened = false;
-  private role: 'host' | 'guest';
-  private timer: ReturnType<typeof setTimeout> | undefined;
-  private deadline: ReturnType<typeof setTimeout> | undefined;
   private pinger: ReturnType<typeof setInterval> | undefined;
   private pingAt = 0;
   private lastPong = 0;
   /** 다시 들어가기 기다림 (1, 2, 4 … 8초) */
   private backoff = 1000;
   private entering = false;
-  private tries = 0;
-  private clock = stopwatch();
-  private dropClock: (() => { ms: number; hidden_ms: number }) | null = null;
-  private sid = newSid();
 
   private constructor(
     /** 방장이면 방 번호 */
@@ -121,10 +105,7 @@ export class RelayLink implements Conn {
     private room: string,
     private token: string
   ) {
-    this.role = code ? 'host' : 'guest';
-    addEventListener('online', this.wake);
-    document.addEventListener('visibilitychange', this.wake);
-    addEventListener('pagehide', this.farewell);
+    super(code ? 'host' : 'guest', newSid(), 'server');
   }
 
   /** 방장: 방을 만들고 (번호가 겹치면 다른 번호로) 상대를 기다림 */
@@ -184,14 +165,6 @@ export class RelayLink implements Conn {
     return link;
   }
 
-  private base() {
-    return base(this.role, this.sid);
-  }
-
-  private get done() {
-    return this.state === 'closed' || this.state === 'failed';
-  }
-
   /** 들어간 웹소켓을 붙임 (처음·다시 이을 때) */
   private attach(ws: WebSocket) {
     this.ws = ws;
@@ -212,9 +185,7 @@ export class RelayLink implements Conn {
         this.set('closed');
       } else if (d[0] !== '\u0000') {
         const m = parse(d);
-        if (!m) return;
-        if (this.handler) this.handler(m);
-        else this.inbox.push(m);
+        if (m) this.deliver(m);
       }
     };
     ws.onclose = () => {
@@ -238,39 +209,9 @@ export class RelayLink implements Conn {
 
   /** 두 사람이 다 들어옴 */
   private met() {
-    if (!this.opened) {
+    if (!this.opened)
       track('net_open', { ...this.base(), route: 'server', ...this.clock() });
-    } else if (this.dropClock) {
-      track('net_resume', { ...this.base(), ok: true, ...this.dropClock() });
-      this.dropClock = null;
-    }
-    this.opened = true;
-    clearTimeout(this.timer);
-    clearTimeout(this.deadline);
-    this.deadline = undefined;
-    this.tries = 0;
-    this.set('open');
-  }
-
-  /** 대전 중 끊김 (내 쪽이든 상대 쪽이든): 흔들림으로 두고 마감까지 기다림 */
-  private drop(reason: string) {
-    if (this.done) return;
-    this.set('unstable');
-    if (this.deadline !== undefined) return;
-    this.dropClock = stopwatch();
-    track('net_drop', { ...this.base(), reason });
-    this.deadline = setTimeout(() => {
-      if (this.state !== 'unstable') return;
-      if (this.dropClock)
-        track('net_resume', {
-          ...this.base(),
-          ok: false,
-          tries: this.tries,
-          ...this.dropClock(),
-        });
-      this.dropClock = null;
-      this.set('closed');
-    }, RESUME_MS);
+    this.opens();
   }
 
   /** 내 웹소켓이 끊김: 다시 들어감 (방장은 기다리는 중이어도 방을 지키려고) */
@@ -308,42 +249,22 @@ export class RelayLink implements Conn {
   }
 
   /** 망이 돌아오거나 화면으로 돌아오면 바로 다시 들어감 */
-  private wake = () => {
-    if (document.visibilityState === 'hidden' || this.done) return;
+  protected wake() {
     if (!this.ws) {
       this.tries = 0;
       this.reenter();
     }
-  };
+  }
 
   /** 창을 닫거나 다른 주소로 가면 작별 (상대가 3분 기다리지 않게) */
-  private farewell = () => {
+  protected farewell() {
     if (this.opened && this.ws?.readyState === WebSocket.OPEN)
       this.ws.send(BYE);
-  };
-
-  private set(s: LinkState) {
-    if (this.state === s || this.done) return;
-    this.state = s;
-    this.onState(s);
-    if (this.done) this.cleanup();
   }
 
-  private cleanup() {
-    clearTimeout(this.timer);
-    clearTimeout(this.deadline);
+  protected cleanup() {
+    super.cleanup();
     clearInterval(this.pinger);
-    removeEventListener('online', this.wake);
-    document.removeEventListener('visibilitychange', this.wake);
-    removeEventListener('pagehide', this.farewell);
-  }
-
-  listen(fn: ((m: Msg) => void) | null) {
-    this.handler = fn;
-    if (!fn) return;
-    const old = this.inbox;
-    this.inbox = [];
-    old.forEach(fn);
   }
 
   send(m: Msg) {

@@ -10,7 +10,8 @@
  * PeerJS (MIT)는 연결 화면에 들어올 때만 불러옴
  */
 import type { DataConnection, Peer } from 'peerjs';
-import { RTC_CONFIG, type Conn, type LinkState } from './conn';
+import { RTC_CONFIG } from './conn';
+import { BaseLink } from './linkBase';
 import { parse, type Msg } from './protocol';
 import { L } from '../ui/i18n';
 import { routeOf } from '../ui/match/route';
@@ -23,8 +24,6 @@ export const ROOM_LEN = 6;
 const PREFIX = 'ice-board-0x1ce-';
 /** 상대가 들어온 뒤 이 안에 열리지 않으면 실패 (두 쪽 다 화면에 있으니 길이 있으면 몇 초면 열림) */
 const OPEN_MS = 30_000;
-/** 끊긴 뒤 이만큼은 다시 이어 보다가 포기 (메신저에 다녀오는 사이를 넉넉히) */
-const RESUME_MS = 180_000;
 /** 다시 잇기 한 번의 기다림 (안 열리면 버리고 또 시도) */
 const TRY_MS = 10_000;
 /** 연결이 흔들린 (disconnected) 뒤 이만큼 안 돌아오면 끊긴 것으로 보고 새로 이음 */
@@ -117,35 +116,17 @@ async function makePeer(id?: string): Promise<Peer> {
   return peer;
 }
 
-export class RoomLink implements Conn {
-  state: LinkState = 'waiting';
-  onState: (s: LinkState) => void = () => {};
-  /** 서버·방 문제 (사람 말), 없으면 null */
-  problem: string | null = null;
+export class RoomLink extends BaseLink {
   private conn: DataConnection | null = null;
   /** 마지막 브라우저 연결 (실패하면 PeerJS가 지워 버려서, 안 된 이유를 보여 줄 수 있게 따로 쥠) */
   private lastPc: RTCPeerConnection | null = null;
-  private inbox: Msg[] = [];
-  private handler: ((m: Msg) => void) | null = null;
-  /** 한 번이라도 열렸는지 (그 뒤 끊기면 다시 잇기) */
-  private opened = false;
   /** 같은 상대인지 알아보는 표 (상대가 만들어 처음 연결에 실어 보냄) */
   private token: string | null;
-  private timer: ReturnType<typeof setTimeout> | undefined;
-  /** 다시 잇기 마감 (처음 끊긴 때부터 한 번만 셈) */
-  private deadline: ReturnType<typeof setTimeout> | undefined;
-  /** 이번 끊김에서 다시 두드린 횟수 (처음은 바로, 그 뒤는 간격을 두고) */
-  private tries = 0;
   /** 흔들림 기다림 */
   private grace: ReturnType<typeof setTimeout> | undefined;
   /** 서버에 다시 붙기: 기다림 (1, 2, 4 … 15초) */
   private backoff = 1000;
   private again: ReturnType<typeof setTimeout> | undefined;
-  /** 버그 추적: 연결 한 번의 무작위 번호 (상대가 만들어 처음 연결에 실어 보냄, 두 쪽 기록을 잇기용) */
-  private sid: string | null;
-  /** 버그 추적: 지금 연결 시도·끊김이 시작된 때부터 잰 시계 */
-  private clock = stopwatch();
-  private dropClock: (() => { ms: number; hidden_ms: number }) | null = null;
 
   private constructor(
     private peer: Peer,
@@ -154,8 +135,9 @@ export class RoomLink implements Conn {
     /** 상대면 들어갈 방 번호 */
     private room: string | null = null
   ) {
+    // 버그 추적 번호는 상대가 만들어 처음 연결에 실어 보냄 (방장은 받은 것으로)
+    super(code ? 'host' : 'guest', room ? newSid() : null, 'room');
     this.token = room ? newRoomCode() + newRoomCode() : null;
-    this.sid = room ? newSid() : null;
     // 시험 (nat-lab/smoke.mjs)이 연결을 일부러 끊어 볼 수 있게: 시험이 이 배열을 만들어 둔 때만
     (globalThis as { __iceLinks?: RoomLink[] }).__iceLinks?.push(this);
     peer.on('error', (e) => {
@@ -182,13 +164,6 @@ export class RoomLink implements Conn {
       // 상대: 서버에 다시 붙었고 끊긴 채면 바로 다시 두드림
       if (this.room && this.state === 'unstable' && !this.conn) this.retry();
     });
-    addEventListener('online', this.wake);
-    document.addEventListener('visibilitychange', this.wake);
-    addEventListener('pagehide', this.farewell);
-  }
-
-  private base() {
-    return base(this.code ? 'host' : 'guest', this.sid);
   }
 
   /** 버그 추적: 이 연결의 진단 (후보·NAT·연결 확인 수, 열렸으면 경로)과 함께 이벤트 */
@@ -213,10 +188,6 @@ export class RoomLink implements Conn {
     });
   }
 
-  private get done() {
-    return this.state === 'closed' || this.state === 'failed';
-  }
-
   private rejoin() {
     if (this.done || this.peer.destroyed) return;
     clearTimeout(this.again);
@@ -227,19 +198,18 @@ export class RoomLink implements Conn {
     this.backoff = Math.min(15_000, this.backoff * 2);
   }
   /** 망이 돌아오거나 화면으로 돌아오면 바로 다시 붙음 (끊긴 대전이면 바로 다시 이음) */
-  private wake = () => {
-    if (document.visibilityState === 'hidden' || this.done) return;
+  protected wake() {
     if (this.peer.disconnected && !this.peer.destroyed) {
       this.backoff = 1000;
       clearTimeout(this.again);
       this.peer.reconnect();
     } else if (this.room && this.state === 'unstable' && !this.conn)
       this.retry();
-  };
+  }
   /** 창을 닫거나 다른 주소로 가면 작별 (상대가 3분 기다리지 않게) */
-  private farewell = () => {
+  protected farewell() {
     if (this.conn?.open) this.conn.send(BYE);
-  };
+  }
 
   get pc() {
     return this.conn?.peerConnection ?? this.lastPc;
@@ -318,11 +288,7 @@ export class RoomLink implements Conn {
     old?.close();
     // 방장 쪽은 아직 '열림'이었을 수 있음: 흔들림으로 두고 마감을 걸어 둠
     // (이 연결이 안 열리면 마감에 끊김으로, 열리면 열림으로 돌아오며 대전 화면이 인사를 다시 보냄)
-    this.set('unstable');
-    if (this.deadline === undefined)
-      this.deadline = setTimeout(() => {
-        if (this.state === 'unstable') this.set('closed');
-      }, RESUME_MS);
+    this.drop(null);
     this.use(c);
   }
 
@@ -366,19 +332,10 @@ export class RoomLink implements Conn {
     );
     c.on('open', () => {
       if (this.conn !== c) return;
-      // 버그 추적: 처음 열림은 연결 진단과 함께, 끊긴 뒤 다시 열림은 걸린 시간
+      // 버그 추적: 처음 열림은 연결 진단과 함께 (끊긴 뒤 다시 열림은 opens가 걸린 시간을)
       if (!this.opened) void this.report('net_open', c, {});
-      else if (this.dropClock) {
-        track('net_resume', { ...this.base(), ok: true, ...this.dropClock() });
-        this.dropClock = null;
-      }
-      this.opened = true;
-      clearTimeout(this.timer);
-      clearTimeout(this.deadline);
-      this.deadline = undefined;
-      this.tries = 0;
       clearTimeout(this.grace);
-      this.set('open');
+      this.opens();
       const pc = c.peerConnection;
       pc?.addEventListener('connectionstatechange', () => {
         if (this.conn !== c) return;
@@ -404,9 +361,7 @@ export class RoomLink implements Conn {
         return;
       }
       const m = typeof d === 'string' ? parse(d) : null;
-      if (!m) return;
-      if (this.handler) this.handler(m);
-      else this.inbox.push(m);
+      if (m) this.deliver(m);
     });
     c.on('close', () => {
       if (this.conn !== c) return;
@@ -434,24 +389,7 @@ export class RoomLink implements Conn {
     clearTimeout(this.grace);
     clearTimeout(this.timer);
     c.close();
-    this.set('unstable');
-    if (this.deadline === undefined) {
-      // 버그 추적: 이번 끊김의 처음 (다시 이어지면 net_resume ok, 마감이 지나면 ok 아님)
-      this.dropClock = stopwatch();
-      track('net_drop', { ...this.base(), reason });
-      this.deadline = setTimeout(() => {
-        if (this.state !== 'unstable') return;
-        if (this.dropClock)
-          track('net_resume', {
-            ...this.base(),
-            ok: false,
-            tries: this.tries,
-            ...this.dropClock(),
-          });
-        this.dropClock = null;
-        this.set('closed');
-      }, RESUME_MS);
-    }
+    this.drop(reason);
     this.redial();
   }
 
@@ -472,31 +410,10 @@ export class RoomLink implements Conn {
     this.onState('waiting');
   }
 
-  private set(s: LinkState) {
-    // 끊긴 뒤에는 다시 열리지 않음 (그 뒤 다시 연결은 새 방으로)
-    if (this.state === s || this.done) return;
-    this.state = s;
-    this.onState(s);
-    if (this.done) this.cleanup();
-  }
-
-  /** 끝나면 타이머·듣기를 치움 (서버 연결은 close에서) */
-  private cleanup() {
-    clearTimeout(this.timer);
-    clearTimeout(this.deadline);
+  protected cleanup() {
+    super.cleanup();
     clearTimeout(this.grace);
     clearTimeout(this.again);
-    removeEventListener('online', this.wake);
-    document.removeEventListener('visibilitychange', this.wake);
-    removeEventListener('pagehide', this.farewell);
-  }
-
-  listen(fn: ((m: Msg) => void) | null) {
-    this.handler = fn;
-    if (!fn) return;
-    const old = this.inbox;
-    this.inbox = [];
-    old.forEach(fn);
   }
 
   send(m: Msg) {
