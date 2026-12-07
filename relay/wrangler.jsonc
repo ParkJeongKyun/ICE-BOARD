@@ -1,0 +1,16 @@
+// ICE BOARD 중계 서버 (서버로 연결): npm run dev (로컬 ws://localhost:8787) · npm run deploy
+{
+  "name": "ice-board-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-11-01",
+  // 방 하나 = Durable Object 하나 (무료 플랜은 SQLite 저장소만)
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "vars": {
+    // 이 주소에서 연 페이지만 받음 (쉼표로 여럿), localhost·127.0.0.1·내부 IP (http)는 개발용으로 늘 받음
+    "ORIGINS": "https://board.ice-forensic.com"
+  },
+  "observability": { "enabled": true }
+}

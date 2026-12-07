@@ -1,0 +1,16 @@
+{
+  "name": "ice-board-relay",
+  "private": true,
+  "type": "module",
+  "description": "ICE BOARD 서버로 연결: 두 브라우저의 게임 메시지를 이어 주는 중계 (Cloudflare Workers + Durable Objects)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.171.1"
+  }
+}
