@@ -118,7 +118,7 @@ export default function MatchView({
     if (!switchGame) return;
     if (
       !switchGame.ask ||
-      (await ask(switchGame.ask(k), L('바꾸자고 청하기', 'Ask to switch')))
+      (await ask(switchGame.ask(k), L('바꾸자고 하기', 'Ask to switch')))
     )
       switchGame.onPick(k);
   };
