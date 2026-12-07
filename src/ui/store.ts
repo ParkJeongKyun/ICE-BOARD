@@ -24,7 +24,6 @@ const KEY = {
   game: 'ice-board/game',
   flat: 'ice-board/flat',
   buzz: 'ice-board/buzz',
-  via: 'ice-board/via',
   side: 'ice-board/side',
   taps: 'ice-board/taps',
   local: 'ice-board/save/local',
@@ -98,9 +97,6 @@ export const loadTaps = () => {
 export const saveTaps = (n: number) => write(KEY.taps, n);
 /** 온라인 연결 방식: p2p 브라우저끼리 바로 · server 중계 서버로 */
 export type Via = 'p2p' | 'server';
-export const loadVia = (): Via =>
-  read(KEY.via) === 'server' ? 'server' : 'p2p';
-export const saveVia = (v: Via) => write(KEY.via, v);
 /** 컴퓨터와 둘 때 내 쪽: 0 먼저 (흑·백·초·선), 1 나중, 'random' 무작위 */
 export type SidePick = Side | 'random';
 export const loadSide = (): SidePick => {

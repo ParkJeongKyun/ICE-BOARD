@@ -1,6 +1,6 @@
 /*
  * 온라인 대전 연결 (방 번호): 방장은 방 번호 6자리를 보내고 기다림, 상대는 번호를 넣거나 링크·QR로 열면 바로 연결
- * 연결 방식 두 가지 (위에서 고름, 기억해 둠)
+ * 연결 방식 두 가지 (위에서 고름, 늘 P2P 연결로 시작)
  * - P2P 연결: 브라우저끼리 바로 (room.ts, 시그널링 서버는 처음 소개만), 막히는 망이 있음
  * - 서버로 연결: 중계 서버 (relay.ts → relay/)를 거쳐, 웹소켓만 되면 어디서나
  * 방 링크에 방식이 들어 있어 (#room= · #relay=) 링크로 열면 저절로 맞춤, 상대는 여섯 자리를 다 넣으면 바로 들어감
@@ -33,7 +33,7 @@ import {
 import Qr from './Qr';
 import { gameName } from '../games';
 import { L } from '../i18n';
-import { loadVia, saveVia, type Via } from '../store';
+import type { Via } from '../store';
 import { Button, C, Heading, pixelBox } from '../theme';
 
 type Link = RoomLink | RelayLink;
@@ -60,7 +60,7 @@ export default function Room({
   onReady: (link: Conn) => void;
   onBack: () => void;
 }) {
-  const [via, setVia] = useState<Via>(() => initialVia ?? loadVia());
+  const [via, setVia] = useState<Via>(initialVia ?? 'p2p');
   const [link, setLink] = useState<Link | null>(null);
   const [state, setState] = useState<LinkState>('waiting');
   const [error, setError] = useState<string | null>(null);
@@ -187,7 +187,6 @@ export default function Room({
   /** 연결 방식 바꾸기: 방장은 그 방식으로 새 방, 상대는 넣어 둔 번호로 다시 들어감 */
   const pick = (v: Via) => {
     if (v === via) return;
-    saveVia(v);
     setVia(v);
     link?.close();
     setLink(null);
