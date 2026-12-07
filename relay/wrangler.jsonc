@@ -3,6 +3,9 @@
   "name": "ice-board-relay",
   "main": "src/index.ts",
   "compatibility_date": "2025-11-01",
+  // 주소는 workers.dev 하나만 (버전마다 생기는 미리 보기 주소는 끔: 요청 제한을 피해 가는 다른 입구가 생기지 않게)
+  "workers_dev": true,
+  "preview_urls": false,
   // 방 하나 = Durable Object 하나 (무료 플랜은 SQLite 저장소만)
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
