@@ -48,6 +48,7 @@ import {
   type Bubble,
 } from './hooks';
 import MatchView from './MatchView';
+import RequestDialog from './RequestDialog';
 import { Prompt } from './matchStyles';
 import { useRoute } from './route';
 
@@ -227,7 +228,7 @@ export default function OnlineMatch({
     ? L('연결이 끊겼어요', 'Disconnected')
     : shaky
       ? L(
-          '연결이 잠깐 끊겼어요. 다시 잇는 중…',
+          '연결이 끊겼어요. 다시 연결하는 중…',
           'Connection lost. Reconnecting…'
         )
       : s.mismatch
@@ -248,186 +249,184 @@ export default function OnlineMatch({
   const asking = s.ask?.by === 'me';
   /** 내가 게임 바꾸기를 청해 답을 기다리는 중 */
   const switching = asking && s.ask?.what === 'rematch' && !!s.ask.game;
-  const switchLabel = L('바꾸기 청함…', 'Switch requested…');
-  const prompt =
+  const switchLabel = L('바꾸기 요청 중…', 'Switch requested…');
+  /** 상대의 요청: 가운데 창으로 (답할 때까지 판을 막음) */
+  const request =
     s.ask?.by === 'peer' ? (
-      <Prompt
-        role="alertdialog"
-        aria-label={L('상대의 요청', 'Opponent request')}
-      >
-        <span>
-          {s.ask.game && s.ask.game !== s.kind
+      <RequestDialog
+        text={
+          s.ask.game && s.ask.game !== s.kind
             ? L(
-                `${josa(peer, '이가')} ${josa(gameName(s.ask.game), '으로')} 바꾸자고 해요${done ? '' : ' (지금 게임은 사라져요)'}`,
-                `${peer} wants to switch to ${gameName(s.ask.game)}${done ? '' : ' (this game will be lost)'}`
+                `${josa(peer, '이가')} ${josa(gameName(s.ask.game), '으로')} 바꾸자고 해요${done ? '' : '. 지금 게임은 끝나요'}`,
+                `${peer} wants to switch to ${gameName(s.ask.game)}${done ? '' : '. This game will end'}`
               )
-            : L(
-                `${josa(peer, '이가')} ${s.ask.what === 'undo' ? '무르기를' : '새 게임을'} 청했어요`,
-                `${peer} requested ${s.ask.what === 'undo' ? 'an undo' : 'a new game'}`
-              )}
-        </span>
-        <Button $tone="ice" onClick={() => send({ t: 'reply', ok: true })}>
-          {L('받기', 'Accept')}
-        </Button>
-        <Button onClick={() => send({ t: 'reply', ok: false })}>
-          {L('거절', 'Decline')}
-        </Button>
-      </Prompt>
+            : s.ask.what === 'undo'
+              ? L(
+                  `${josa(peer, '이가')} 한 수 물러 달라고 해요`,
+                  `${peer} wants to take back a move`
+                )
+              : L(
+                  `${josa(peer, '이가')} 새 게임을 하자고 해요`,
+                  `${peer} wants a new game`
+                )
+        }
+        onReply={(ok) => send({ t: 'reply', ok })}
+      />
     ) : null;
 
   const sideOf = (x: Side) => (s.kind ? sideName(s.kind, x) : '?');
   return (
-    <MatchView
-      kind={k}
-      pending={!s.kind}
-      mode={
-        (role === 'host'
-          ? L('온라인 · 방장', 'Online · Host')
-          : L('온라인', 'Online')) + routeText
-      }
-      onExit={onExit}
-      online={lost ? 'off' : 'on'}
-      players={[
-        {
-          icon: UI.icon(me),
-          name: L(`나 (${sideOf(me)})`, `You (${sideOf(me)})`),
-          active: s.started && !done && (!!UI.together || turn === me),
-          bubble: said('me'),
-          emote: emotePop(myEmote),
-          ...(g ? UI.took?.(g, me) : {}),
-        },
-        {
-          icon: UI.icon(peerSide),
-          name: `${peer} (${sideOf(peerSide)})`,
-          active: s.started && !done && (!!UI.together || turn !== me),
-          bubble: said('peer'),
-          emote: emotePop(peerEmote),
-          ...(g ? UI.took?.(g, peerSide) : {}),
-        },
-      ]}
-      status={status}
-      notice={s.notice && tr(s.notice)}
-      prompt={
-        lost || (longShaky && s.started) ? (
-          <Prompt role="alert">
-            <span>
-              {lost && !s.started
-                ? L('연결이 끊겼어요', 'Disconnected')
-                : lost
-                  ? L(
-                      '게임은 저장돼 있어요. 새 방으로 다시 연결하면 이어서 둬요',
-                      'The game is saved. Reconnect with a new room to continue'
-                    )
-                  : L(
-                      '연결이 오래 끊겨 있어요. 기다리거나, 새 방으로 다시 연결해 이어서 둘 수 있어요 (게임은 저장돼 있어요)',
-                      'Still disconnected. Keep waiting, or reconnect in a new room to continue (the game is saved)'
-                    )}
-            </span>
-            {s.started && (
-              <Button $tone="ice" onClick={() => onReconnect(s)}>
-                {L('다시 연결', 'Reconnect')}
-              </Button>
-            )}
-          </Prompt>
-        ) : (
-          prompt
-        )
-      }
-      board={
-        g ? (
-          <UI.Board
-            game={g}
-            playable={playable}
-            me={me}
-            hotSeat={false}
-            flat={flat}
-            onMove={play}
-            peer={peerTell(s)}
-            onTell={tell}
-          />
-        ) : null
-      }
-      flat={{ on: flat, toggle: toggleFlat }}
-      extra={{
-        enabled:
-          !!UI.extra &&
-          !!R &&
-          !!g &&
-          playable &&
-          R.play(g, UI.extra.move) !== null,
-        onPress: () => UI.extra && play(UI.extra.move),
-      }}
-      actions={
-        UI.noUndo ? null : (
-          <Button
-            disabled={!live || done || !!s.ask || !undoable}
-            onClick={() => send({ t: 'ask', what: 'undo' })}
-          >
-            {asking && s.ask?.what === 'undo'
-              ? L('무르기 청함…', 'Undo requested…')
-              : L('무르기', 'Undo')}
-          </Button>
-        )
-      }
-      newGame={{
-        label:
-          asking && s.ask?.what === 'rematch' && !switching
-            ? L('새 게임 청함…', 'New game requested…')
-            : L('새 게임', 'New game'),
-        enabled: live && !s.ask && s.started,
-        ask: done
-          ? null
-          : L(
-              '상대에게 새 게임을 청할까요? 받으면 지금 게임은 사라져요',
-              'Ask your opponent for a new game? The current game will be lost if accepted'
-            ),
-        onNew: () => send({ t: 'ask', what: 'rematch' }),
-      }}
-      switchGame={{
-        label: switching ? switchLabel : L('다른 게임', 'Other game'),
-        enabled: live && !s.ask && s.started,
-        ask: done
-          ? null
-          : (k) =>
-              L(
-                `상대에게 ${josa(gameName(k), '으로')} 바꾸자고 청할까요? 받으면 지금 게임은 사라져요`,
-                `Ask your opponent to switch to ${gameName(k)}? The current game will be lost if accepted`
+    <>
+      <MatchView
+        kind={k}
+        pending={!s.kind}
+        mode={
+          (role === 'host'
+            ? L('온라인 · 방장', 'Online · Host')
+            : L('온라인', 'Online')) + routeText
+        }
+        onExit={onExit}
+        online={lost ? 'off' : 'on'}
+        players={[
+          {
+            icon: s.kind ? UI.icon(me) : '',
+            name: L(`나 (${sideOf(me)})`, `You (${sideOf(me)})`),
+            active: s.started && !done && (!!UI.together || turn === me),
+            bubble: said('me'),
+            emote: emotePop(myEmote),
+            ...(g ? UI.took?.(g, me) : {}),
+          },
+          {
+            icon: s.kind ? UI.icon(peerSide) : '',
+            name: `${peer} (${sideOf(peerSide)})`,
+            active: s.started && !done && (!!UI.together || turn !== me),
+            bubble: said('peer'),
+            emote: emotePop(peerEmote),
+            ...(g ? UI.took?.(g, peerSide) : {}),
+          },
+        ]}
+        status={status}
+        notice={s.notice && tr(s.notice)}
+        prompt={
+          lost || (longShaky && s.started) ? (
+            <Prompt role="alert">
+              <span>
+                {lost && !s.started
+                  ? L('연결이 끊겼어요', 'Disconnected')
+                  : lost
+                    ? L(
+                        '게임은 저장돼 있어요. 새 방으로 다시 연결하면 이어서 할 수 있어요',
+                        'The game is saved. Reconnect in a new room to continue.'
+                      )
+                    : L(
+                        '연결이 계속 안 돼요. 더 기다리거나 새 방으로 다시 연결해 주세요. 게임은 저장돼 있어요',
+                        'Still disconnected. Keep waiting or reconnect in a new room. The game is saved.'
+                      )}
+              </span>
+              {s.started && (
+                <Button $tone="ice" onClick={() => onReconnect(s)}>
+                  {L('다시 연결', 'Reconnect')}
+                </Button>
+              )}
+            </Prompt>
+          ) : null
+        }
+        board={
+          g ? (
+            <UI.Board
+              game={g}
+              playable={playable}
+              me={me}
+              hotSeat={false}
+              flat={flat}
+              onMove={play}
+              peer={peerTell(s)}
+              onTell={tell}
+            />
+          ) : null
+        }
+        flat={{ on: flat, toggle: toggleFlat }}
+        extra={{
+          enabled:
+            !!UI.extra &&
+            !!R &&
+            !!g &&
+            playable &&
+            R.play(g, UI.extra.move) !== null,
+          onPress: () => UI.extra && play(UI.extra.move),
+        }}
+        actions={
+          UI.noUndo ? null : (
+            <Button
+              disabled={!live || done || !!s.ask || !undoable}
+              onClick={() => send({ t: 'ask', what: 'undo' })}
+            >
+              {asking && s.ask?.what === 'undo'
+                ? L('무르기 요청 중…', 'Undo requested…')
+                : L('무르기', 'Undo')}
+            </Button>
+          )
+        }
+        newGame={{
+          label:
+            asking && s.ask?.what === 'rematch' && !switching
+              ? L('새 게임 요청 중…', 'New game requested…')
+              : L('새 게임', 'New game'),
+          enabled: live && !s.ask && s.started,
+          ask: done
+            ? null
+            : L(
+                '새 게임을 요청할까요? 상대가 받으면 지금 게임은 끝나요',
+                'Ask for a new game? If your opponent accepts, this game ends.'
               ),
-        onPick: (k) => send({ t: 'ask', what: 'rematch', game: k }),
-      }}
-      resign={{
-        enabled: live && !done && s.started,
-        onResign: () => send({ t: 'resign' }),
-      }}
-      chat={
-        <Chat
-          log={s.chat}
-          peer={peer}
-          disabled={!live}
-          onSend={(text) => send({ t: 'chat', text })}
-        />
-      }
-      emotes={
-        <Emotes disabled={!live} onPick={(id) => send({ t: 'emote', id })} />
-      }
-      result={
-        result && showResult && !lost
-          ? {
-              ...result,
-              again: {
-                label: switching
-                  ? switchLabel
-                  : asking
-                    ? L('새 게임 청함…', 'New game requested…')
-                    : L('한 게임 더 (순서 바꿔서)', 'Rematch (swap sides)'),
-                disabled: !!s.ask,
-                onClick: () => send({ t: 'ask', what: 'rematch' }),
-              },
-              onView: () => setShowResult(false),
-              prompt,
-            }
-          : null
-      }
-    />
+          onNew: () => send({ t: 'ask', what: 'rematch' }),
+        }}
+        switchGame={{
+          label: switching ? switchLabel : L('다른 게임', 'Other game'),
+          enabled: live && !s.ask && s.started,
+          ask: done
+            ? null
+            : (k) =>
+                L(
+                  `${josa(gameName(k), '으로')} 바꾸자고 할까요? 상대가 받으면 지금 게임은 끝나요`,
+                  `Ask to switch to ${gameName(k)}? If your opponent accepts, this game ends.`
+                ),
+          onPick: (k) => send({ t: 'ask', what: 'rematch', game: k }),
+        }}
+        resign={{
+          enabled: live && !done && s.started,
+          onResign: () => send({ t: 'resign' }),
+        }}
+        chat={
+          <Chat
+            log={s.chat}
+            peer={peer}
+            disabled={!live}
+            onSend={(text) => send({ t: 'chat', text })}
+          />
+        }
+        emotes={
+          <Emotes disabled={!live} onPick={(id) => send({ t: 'emote', id })} />
+        }
+        result={
+          result && showResult && !lost
+            ? {
+                ...result,
+                again: {
+                  label: switching
+                    ? switchLabel
+                    : asking
+                      ? L('새 게임 요청 중…', 'New game requested…')
+                      : L('한 게임 더 (순서 바꿔서)', 'Rematch (swap sides)'),
+                  disabled: !!s.ask,
+                  onClick: () => send({ t: 'ask', what: 'rematch' }),
+                },
+                onView: () => setShowResult(false),
+              }
+            : null
+        }
+      />
+      {request}
+    </>
   );
 }

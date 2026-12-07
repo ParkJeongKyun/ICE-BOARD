@@ -207,7 +207,7 @@ export default function MatchView({
         <Players className="players">
           {players.map((p, k) => (
             <div key={k} className="p" data-active={p.active}>
-              <img className="chip" src={p.icon} alt="" />
+              {p.icon && <img className="chip" src={p.icon} alt="" />}
               <div className="who">
                 <span>{p.name}</span>
                 {(p.took?.length || p.lead) && (
