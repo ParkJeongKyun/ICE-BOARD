@@ -27,6 +27,7 @@ function meta({ title, desc, image, url }) {
     ['og:type', 'website'],
     ['og:site_name', 'ICE BOARD'],
     ['og:locale', 'ko_KR'],
+    ['og:locale:alternate', 'en_US'],
     ['og:title', title],
     ['og:description', desc],
     ['og:image', image],
@@ -77,8 +78,8 @@ export default function invitePages() {
       return html.replace(
         '</title>',
         `</title>\n    ${meta({
-          title: 'ICE BOARD · 얼음 도트 보드게임',
-          desc: '야구·체스·오목·오셀로·장기·원카드·배틀십을 친구와 1대1로, 테트리스는 혼자. 방 번호만 보내면 바로 대결 (설치 없음)',
+          title: 'ICE BOARD · 무료 온라인 보드게임',
+          desc: '체스·오목·장기·오셀로·원카드·배틀십·야구를 친구와 둘이서. 홈런더비와 테트리스는 혼자서도. 설치 없이 방 번호만 보내면 바로 시작해요.',
           image: `${SITE}og/home.png`,
           url: SITE,
         })}`

@@ -5,8 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="canonical" href="https://board.ice-forensic.com/" />
     <meta name="theme-color" content="#0a1222" />
-    <title>ICE BOARD</title>
+    <title>ICE BOARD · 무료 온라인 보드게임</title>
     <link rel="icon" href="favicon.ico" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "ICE BOARD",
+        "url": "https://board.ice-forensic.com/",
+        "description": "체스·오목·장기·오셀로·원카드·배틀십·야구를 친구와 둘이서. 홈런더비와 테트리스는 혼자서도. 설치 없이 방 번호만 보내면 바로 시작해요.",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Web",
+        "inLanguage": ["ko", "en"],
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+        "author": { "@type": "Person", "name": "Park Jeong Kyun" }
+      }
+    </script>
     <!--
       Google Analytics: ICE BOARD 전용 속성 (ICE 웹사이트와 따로 집계, 옵션은 ICE-frontend src/app/GoogleScripts.tsx와 같게)
       배포 주소 (board.ice-forensic.com)에서 열렸을 때만 수집 (로컬 개발·테스트로 연 것은 집계되지 않음)
@@ -43,10 +60,30 @@
       body {
         margin: 0;
       }
+      /* 화면이 뜨기 전 잠깐 보이는 글 (검색 엔진이 읽는 소개, 앱이 뜨면 바뀜) */
+      .intro {
+        max-width: 36rem;
+        margin: 0 auto;
+        padding: 3rem 1rem;
+        font: 15px/1.6 sans-serif;
+        color: #7f9bbd;
+      }
+      .intro h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.6rem;
+        color: #c4ebff;
+      }
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="intro">
+        <h1>ICE BOARD</h1>
+        <p>설치 없이 브라우저에서 바로 하는 무료 보드게임이에요.</p>
+        <p>체스 · 오목 · 장기 · 오셀로 · 원카드 · 배틀십 · 야구 · 홈런더비 · 테트리스</p>
+        <p>컴퓨터와 하거나, 한 화면에서 둘이 하거나, 방 번호를 보내 친구와 온라인으로 해요.</p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
