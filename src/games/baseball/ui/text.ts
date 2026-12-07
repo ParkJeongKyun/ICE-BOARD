@@ -35,6 +35,12 @@ export const TYPE_EN = [
   '12-6 curve',
   'Yo-yo curve',
   'Circle changeup',
+  'Sinker',
+  'Shuuto',
+  'Gyro slider',
+  'Screwball',
+  'Palmball',
+  'Vulcan changeup',
 ];
 
 export const KIND_EN = ['Pull', 'Opposite field', 'Bunt'];
@@ -138,11 +144,11 @@ export const SLOT_NOTE: [string, string][] = [
 
 /** 비슷한 구종끼리 (고르기 창의 고를 구종 줄을 이 무리로 나눠 보여 줌): 빠른 공 · 휘는 공 · 떨어지는 공 · 특수 구종 */
 export const PITCH_GROUPS: [string, string, number[]][] = [
-  ['빠른 공', 'Fastballs', [0, 8, 4]],
-  ['휘는 공', 'Breaking', [2, 5, 11]],
+  ['빠른 공', 'Fastballs', [0, 8, 18, 19, 4]],
+  ['휘는 공', 'Breaking', [2, 20, 5, 11]],
   ['커브', 'Curves', [1, 12, 13, 14, 15, 16]],
-  ['떨어지는 공', 'Off-speed', [3, 17, 10, 7]],
-  ['특수', 'Specialty', [9, 6]],
+  ['떨어지는 공', 'Off-speed', [3, 17, 23, 10, 7, 22]],
+  ['특수', 'Specialty', [21, 9, 6]],
 ];
 
 /** 구종 한 줄 설명 (고르기 창) */
@@ -165,6 +171,12 @@ export const PITCH_NOTE: [string, string][] = [
   ['위에서 아래로', 'Straight down'],
   ['떴다가 크게 뚝', 'Rises, then big drop'],
   ['더 흐르며 가라앉음', 'More fade and sink'],
+  ['빠르게 가라앉음', 'Fast and sinking'],
+  ['빠르게 팔 쪽으로', 'Fast arm-side run'],
+  ['아래로 날카롭게', 'Sharp, downward'],
+  ['팔 쪽으로 크게', 'Big arm-side break'],
+  ['아주 느리게 뚝', 'Very slow drop'],
+  ['떨어지며 흐름', 'Drops and fades'],
 ];
 
 /** 판 아래 안내 한 줄: 지금 할 일 (선수 고르는 중·공수 교대·투구·타격·번트, 휴대폰·PC 조작이 다름) */

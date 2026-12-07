@@ -193,7 +193,7 @@ function pitchFor(g: Baseball, level: Level) {
         : pick([...CORNERS, ...EDGES, ...(level === 'hard' ? [] : HEART)]);
   // 커브·체인지업은 낮게 떨어지는 공이 어울림: 위쪽 칸 대신 아래쪽으로
   if (
-    [1, 3, 7, 8, 10, 12, 13, 14, 15, 16, 17].includes(type) &&
+    [1, 3, 7, 8, 10, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23].includes(type) &&
     gridRow(zone) <= 3
   )
     zone = gridZone(8 - gridRow(zone), gridCol(zone));
@@ -296,7 +296,7 @@ function swingFor(g: Baseball, level: Level) {
   const ideal = kind === PULL ? -20 : kind === PUSH ? 20 : 0;
   const bias = [
     0, -18, 0, -16, 8, 4, -26, -10, 0, -16, -6, -12, -10, -12, -24, -16, -16,
-    -17,
+    -17, 0, 0, -4, -14, -20, -14,
   ][type];
   // 빠른 공일수록 타이밍이 더 흔들림
   const sd = eye.sd * (breaking ? 1.3 : 1) * (1 + (speedOf(pitch) - 2) * 0.12);

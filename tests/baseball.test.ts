@@ -629,7 +629,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       legal,
     } = await import('../src/games/baseball/rules/baseball');
     const { MAX_MOVE } = await import('../src/net/protocol');
-    expect(PITCH_NAMES).toHaveLength(18);
+    expect(PITCH_NAMES).toHaveLength(24);
     expect(pitchKmh(pitchMove(3, 40, 2))).toBe(130); // 체인지업
     expect(pitchKmh(pitchMove(4, 40, 2))).toBe(142); // 커터
     expect(pitchKmh(pitchMove(5, 40, 2))).toBe(130); // 스위퍼
@@ -684,7 +684,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     expect(legal(newBaseball())).toContain(under);
     expect(swingMove(80, 18, 2, 1)).toBeLessThan(MAX_MOVE);
     // 새 구종 (파워 커브부터): 따로 둔 번호, 구종·구속·손·폼·코스가 그대로 읽힘
-    for (let t = 13; t < 18; t++) {
+    for (let t = 13; t < 24; t++) {
       const m = pitchMove(t, 41, 3, 1, 2);
       expect(isPitch(m)).toBe(true);
       expect([

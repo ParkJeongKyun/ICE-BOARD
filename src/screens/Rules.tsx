@@ -185,8 +185,8 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Pitcher: pick one of your 3 chosen pitches and a location (9×9: 5×5 zone + two rings of balls), then stop the timing bar in the middle. Good timing = faster and on target (four-seam up to 154 km/h); the further off, the slower and wilder, and a badly timed release sometimes hangs over the middle of the zone. No pitch within 2 minutes = a ball (pitch clock).'
           ),
           L(
-            '게임을 시작할 때 내 선수를 골라요. 던지는 손과 치는 손, 투구 폼, 구종을 정해요. 포심은 기본이고 나머지 17가지 중 2가지를 더 골라요 (커브만 6가지: 커브·너클 커브·파워 커브·슬로 커브·12-6 커브·요요 커브). 구종마다 빠르기와 휘는 모양이 달라요. 왼손은 좌우가 반대예요.',
-            'At the start of each game, pick your player: throwing and batting hand, arm slot and pitches. Everyone has the four-seam, plus 2 of the other 17 (six are curves: curve, knuckle curve, power curve, slow curve, 12-6 curve, yo-yo curve). Each pitch has its own speed and break. Lefties mirror left and right.'
+            '게임을 시작할 때 내 선수를 골라요. 던지는 손과 치는 손, 투구 폼, 구종을 정해요. 포심은 기본이고 나머지 23가지 중 2가지를 더 골라요 (커브만 6가지: 커브·너클 커브·파워 커브·슬로 커브·12-6 커브·요요 커브). 구종마다 빠르기와 휘는 모양이 달라요. 왼손은 좌우가 반대예요.',
+            'At the start of each game, pick your player: throwing and batting hand, arm slot and pitches. Everyone has the four-seam, plus 2 of the other 23 (six are curves: curve, knuckle curve, power curve, slow curve, 12-6 curve, yo-yo curve). Each pitch has its own speed and break. Lefties mirror left and right.'
           ),
           L(
             '투구 폼에 따라 같은 구종도 달라요: 오버핸드는 높이 놓아 가장 빠르고 세로로 크게 (커브·체인지업이 뚝), 스리쿼터는 비스듬히 놓아 빠르기와 휨이 고루, 사이드암은 팔을 땅과 수평으로 옆에서 놓아 조금 느리지만 가로로 크게 (직구도 팔 쪽으로 흐름), 언더핸드 (잠수함)는 몸을 숙여 땅 가까이에서 놓아 느리지만 떠오르듯 들어와요.',

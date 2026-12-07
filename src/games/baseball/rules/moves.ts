@@ -7,24 +7,24 @@ export type Side = 0 | 1;
 
 export const PITCH = 100;
 export const TAKE = 0;
-/** 타격 수의 시작 (투구 수 100~50019 뒤, 가장 큰 타격 수 59819), 새 구종 투구는 EXTRA부터 (통신 한도 131072 안) */
+/** 타격 수의 시작 (투구 수 100~50019 뒤, 가장 큰 타격 수 59819), 새 구종 투구는 EXTRA부터 (통신 한도 262144 안) */
 export const SWING = 50100;
 /** 구속 단계 (0 느림 ~ 4 빠름) */
 export const SPEEDS = 5;
 /**
  * 구종마다 가운데 구속 (km/h): 포심 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 이퓨스볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브 ·
- * 파워 커브 · 슬로 커브 · 12-6 커브 · 요요 커브 · 서클 체인지업
+ * 파워 커브 · 슬로 커브 · 12-6 커브 · 요요 커브 · 서클 체인지업 · 싱커 · 슈트 · 자이로 슬라이더 · 스크류볼 · 팜볼 · 벌컨 체인지업
  */
 const BASE_KMH = [
   148, 118, 134, 130, 142, 130, 82, 132, 145, 110, 140, 124, 124, 130, 104, 120,
-  122, 131,
+  122, 131, 146, 143, 136, 118, 112, 128,
 ];
 /** 투구 폼마다 구속 차이 (km/h): 팔을 낮출수록 느림 */
 const SLOT_KMH = [0, -1, -4, -14];
 /** 구속 (km/h): 한 단계 3km/h */
 export const kmhOf = (type: number, speed: number, slot = 0) =>
   BASE_KMH[type] + (speed - 2) * 3 + SLOT_KMH[slot];
-export const TYPES = 18;
+export const TYPES = 24;
 /** 처음부터 있던 구종 수 (이 구종들의 수 번호는 그대로: 예전 기록도 같은 결과) */
 const OLD_TYPES = 13;
 /** 너클볼 구종 번호 (제구가 안 되는 공) */
@@ -46,8 +46,7 @@ export const CLOCK = 99;
 /** 피치 클락 (ms) */
 export const CLOCK_MS = 120_000;
 
-export type PitchType =
-  0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
+export type PitchType = number;
 export const PITCH_NAMES = [
   '포심',
   '커브',
@@ -67,6 +66,12 @@ export const PITCH_NAMES = [
   '12-6 커브',
   '요요 커브',
   '서클 체인지업',
+  '싱커',
+  '슈트',
+  '자이로 슬라이더',
+  '스크류볼',
+  '팜볼',
+  '벌컨 체인지업',
 ] as const;
 /** 포심: 모든 투수가 기본으로 가짐 (고르는 건 나머지 2가지) */
 export const BASE_PITCH = 0;
@@ -88,7 +93,7 @@ export const SLOTS = 4;
 
 /**
  * 새 구종 (파워 커브부터)의 투구 수: EXTRA + (((폼 × 2 + 손) × 구속 단계 + 구속) × 새 구종 수 + (구종 − 13)) × 96 + 코스
- * (90000~109184, 홈런더비 투구 뒤): 처음 13구종의 수 번호를 바꾸지 않으려고 따로 둠
+ * (90000~132224, 홈런더비 투구 뒤): 처음 13구종의 수 번호를 바꾸지 않으려고 따로 둠
  */
 export const EXTRA = 90000;
 const NEW_TYPES = TYPES - OLD_TYPES;
