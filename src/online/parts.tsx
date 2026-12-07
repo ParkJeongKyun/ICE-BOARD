@@ -84,17 +84,17 @@ export function Why({
       {samePlace
         ? lan === 'button'
           ? L(
-              '같은 와이파이에서는 아래 [같은 와이파이 연결 켜기]를 눌러 주세요(한 사람만). 그래도 안 되면 [서버로 연결]을 써 주세요.',
-              "On the same Wi-Fi, tap [Turn on same Wi-Fi mode] below (just one of you). If that doesn't work, use [Via server]."
+              '같은 와이파이에서는 아래 [같은 와이파이 연결 켜기]를 눌러 주세요(한 사람만). 그래도 안 되면 한 사람만 데이터(LTE)로 바꾸거나 [서버로 연결]을 써 주세요.',
+              "On the same Wi-Fi, tap [Turn on same Wi-Fi mode] below (just one of you). If that doesn't work, have one of you switch to mobile data, or use [Via server]."
             )
           : lan === 'on'
             ? L(
-                '같은 와이파이 연결을 켰는데도 안 돼요. 공유기가 기기끼리 연결을 막고 있을 수 있어요. [서버로 연결]을 써 주세요.',
-                'Same Wi-Fi mode is on but it still failed. The router may be blocking devices from connecting. Use [Via server].'
+                '같은 와이파이 연결을 켰는데도 안 돼요. 공유기가 기기끼리 연결을 막고 있을 수 있어요. 한 사람만 데이터(LTE)로 바꾸거나 [서버로 연결]을 써 주세요.',
+                'Same Wi-Fi mode is on but it still failed. The router may be blocking devices from connecting. Have one of you switch to mobile data, or use [Via server].'
               )
             : L(
-                '같은 와이파이에서 연결이 안 돼요. [서버로 연결]을 써 주세요.',
-                "Couldn't connect on the same Wi-Fi. Use [Via server]."
+                '같은 와이파이에서 연결이 안 돼요. 한 사람만 데이터(LTE)로 바꾸거나 [서버로 연결]을 써 주세요.',
+                "Couldn't connect on the same Wi-Fi. Have one of you switch to mobile data, or use [Via server]."
               )
         : noPublic
           ? L(
@@ -102,8 +102,8 @@ export function Why({
               'Check your internet connection and try again.'
             )
           : L(
-              '네트워크가 P2P 연결을 막고 있어요. [서버로 연결]을 써 주세요.',
-              'The network is blocking P2P. Use [Via server].'
+              '네트워크가 P2P 연결을 막고 있어요. 한쪽을 와이파이나 데이터(LTE)로 바꿔 보거나 [서버로 연결]을 써 주세요.',
+              'The network is blocking P2P. Try switching one side between Wi-Fi and mobile data, or use [Via server].'
             )}
       <small>
         {L(
