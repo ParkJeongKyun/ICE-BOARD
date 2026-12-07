@@ -109,16 +109,17 @@ for (const [vname, opts] of Object.entries(views)) {
     }
     await shot(`20-${id}-play`);
   }
-  // 온라인: 방 만들기·방 들어가기·코드 연결
+  // 온라인: 방 만들기 (P2P·서버로 연결)·방 들어가기
   await home(page);
   await page
     .getByRole('button', { name: '온라인 방 만들기', exact: true })
     .click();
   await sleep(4000);
   await shot('30-room-host');
-  await page.getByRole('button', { name: /코드로 연결/ }).click();
+  await page.getByRole('radio', { name: /서버로 연결/ }).click();
   await sleep(3500);
-  await shot('31-connect-manual');
+  await shot('31-room-server');
+  await page.getByRole('radio', { name: /P2P 연결/ }).click();
   await home(page);
   await page.getByRole('button', { name: '방 들어가기', exact: true }).click();
   await sleep(500);

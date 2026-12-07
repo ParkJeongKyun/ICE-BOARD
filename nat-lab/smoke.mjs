@@ -1191,11 +1191,11 @@ try {
         !/\/i\//.test(landed) && /방 들어가기/.test(heading) && /og:image" content="[^"]+og\/home\.png"/.test(home),
       `초대 링크 미리 보기: 체스 초대 페이지 og 태그·그림, 열면 본 화면 방 들어가기로 (${landed.replace(URL, '…/')})`
     );
-    // 응답 코드 링크 (#answer=…)는 방 들어가기가 아니라 응답 넘기기 화면 (코드 속 'ANSWER'를 방 번호로 읽지 않게)
-    await ip.goto(URL + '?' + Math.random() + '#answer=eJxABCDEFGHJK');
+    // 서버로 연결 방 링크 (#relay=…)도 방 들어가기로
+    await ip.goto(URL + '?' + Math.random() + '#relay=K7Q2XM');
     await ip.waitForTimeout(800);
     const relayHead = await ip.locator('main').innerText().catch(() => '');
-    check(!/방 들어가기/.test(relayHead), `응답 코드 링크는 방 들어가기로 가지 않음 ('${relayHead.split('\n')[0]}…')`);
+    check(/방 들어가기/.test(relayHead), `서버로 연결 방 링크는 방 들어가기로 ('${relayHead.split('\n')[0]}…')`);
     await ip.close();
   }
 

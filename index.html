@@ -10,7 +10,7 @@
     <!--
       Google Analytics: ICE BOARD 전용 속성 (ICE 웹사이트와 따로 집계, 옵션은 ICE-frontend src/app/GoogleScripts.tsx와 같게)
       배포 주소 (board.ice-forensic.com)에서 열렸을 때만 수집 (로컬 개발·테스트로 연 것은 집계되지 않음)
-      page_location은 # 뒤를 뺀 주소로 직접 줌: 초대 링크의 #join= 접속 코드 (네트워크 주소가 들어 있음)가 전송되지 않게
+      page_location은 # 뒤를 뺀 주소로 직접 줌: 방 링크의 #room=·#relay= 방 번호가 전송되지 않게
     -->
     <script>
       if (location.hostname === 'board.ice-forensic.com') {

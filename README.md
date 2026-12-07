@@ -1,6 +1,6 @@
 # ICE BOARD
 
-얼음 테마 도트 (2.5D) 1대1 게임: 오목·오셀로·체스·장기·원카드·배틀십·야구 (투수 대 타자, 홈런더비: 혼자 대회 · 친구와 온라인 1대1), 혼자 하는 테트리스. 정적 파일만 있고 게임 서버는 없음.
+얼음 테마 도트 (2.5D) 1대1 게임: 오목·오셀로·체스·장기·원카드·배틀십·야구 (투수 대 타자, 홈런더비: 혼자 대회 · 친구와 온라인 1대1), 혼자 하는 테트리스. 화면은 정적 파일, 온라인은 P2P 연결 (브라우저끼리) 또는 서버로 연결 (작은 중계 서버 `relay/`).
 
 https://board.ice-forensic.com/
 
@@ -19,7 +19,8 @@ https://docs.ice-forensic.com/ko/board ([ICE-DOCS](https://github.com/ParkJeongK
 npm install
 npm run dev      # http://localhost:3400/
 npm run dev:lan  # 같은 와이파이의 휴대폰에서도 열기
-npm test         # 규칙·컴퓨터·규칙 약속 (모든 게임)·접속 코드·메시지 퍼징·온라인 동기화 시뮬레이션·저장
+npm test         # 규칙·컴퓨터·규칙 약속 (모든 게임)·메시지 퍼징·온라인 동기화 시뮬레이션·저장
+cd relay && npm install && npm run dev   # 서버로 연결 시험용 중계 서버 (ws://localhost:8787, 개발 화면이 저절로 씀)
 npm run build    # 타입 검사 → 테스트 → 빌드 (dist, 상대 경로라 어디에 올려도 열림)
 npm run smoke    # (빌드 뒤) 실제 브라우저로 게임마다 열고 두어 보기 (Docker 이미지 ice-board-nat-host 필요)
 npm run tour     # (빌드 뒤) 화면 둘러보기 스크린샷 → nat-lab/tour/
@@ -49,12 +50,12 @@ Docker 이미지가 없으면 `docker build -t ice-board-nat-host nat-lab/client
   - `rules.ts` 공통 약속 `RULES[게임]`: 처음 판·수 두기·차례·승패·기록으로 다시 만들기·둘 수 있는 수 (`legal`)·저절로 두는 수 (`auto`)·무를 수 없는 앞 수 (`fixed`), 무르기 (`undoFor`)
   - 수는 모두 숫자 하나 (섞기·배치도 씨앗 숫자) → 수 기록만 주고받으면 두 쪽 판이 같아짐
 - `src/net/` 온라인
-  - `room.ts` 방 번호 연결 (PeerJS), `link.ts`·`code.ts` 서버 없는 코드 연결, `conn.ts` 둘이 같이 쓰는 모양
+  - `room.ts` P2P 연결 (PeerJS 방 번호), `relay.ts` 서버로 연결 (웹소켓 → `relay/`), `conn.ts` 둘이 같이 쓰는 모양
   - `protocol.ts` 주고받는 메시지와 받은 것 확인, `session.ts` 대전 진행 (받은 메시지·내 행동 → 새 상태 + 보낼 메시지, 방장 기준)
 - `src/ui/` 화면 (공통은 바로 아래: 게임 등록표 `games.tsx`, 꾸밈 `theme`, 저장 `store`, 다국어 `i18n` (글 쓰는 자리에서 `L('한국어', 'English')`, 규칙·통신이 준 한국어는 `tr`), 단위 `units`, 효과음 `sfx`, 배경 음악 `music` (Web Audio 합성), 도트 아이콘 `icons`, 확인 창 `Confirm`, Esc 겹창 처리 `escape`, 화면 나눠 받기 `lazyLoad`)
   - `screens/` 첫 화면 `Home`·`Rules`·`Settings`·링크 미리 보기 `OgCard`·게임 아이콘 `gameIcon`
   - `match/` 대전 화면 (컴퓨터와·한 화면 둘이·온라인이 같은 `MatchView`, 홈런더비 `DerbyMatch`), `Chat`·감정 표현
-  - `online/` 방 `Room`·코드 연결 `Connect`·`Qr`·`QrScan`·같은 와이파이 돕기 `lanAssist`·링크 `links`
+  - `online/` 방 `Room` (P2P·서버로 연결 고르기)·조각 `parts`·`Qr`·같은 와이파이 돕기 `lanAssist`·링크 `links`
   - `boards/` 판: `OmokBoard`·`OthelloBoard`·`ChessBoard`·`JanggiBoard`·`CardBoard`·`BattleBoard` (+ 도트 그림 `chessPixel`·`janggiPixel`·`battlePixel`·`pieces3d`·`pixel`), 같이 쓰는 것 `boardKit` (끌어 놓기 포함)·`view3d`·`iceFx`·`Banner`
   - `tetris/` 테트리스 (`TetrisGame`·그리기 `draw`·`styles`)
   - `baseball/` 야구
@@ -64,6 +65,19 @@ Docker 이미지가 없으면 `docker build -t ice-board-nat-host nat-lab/client
     - `art/` 도트 그림: 스프라이트 시트 PNG·칸 정보·관절 자료, 구장 배경 `stadiumBackdrop`, 게임 색 `palette` (BASEBALL 저장소 변환 스크립트가 여기에 씀). 고치는 법은 [ART.md](ART.md)
 
 게임을 새로 넣으려면: `src/games/`에 규칙 → `rules.ts`의 `RULES`에 한 줄 → `ui/games.tsx`에 한 칸. `tests/rules.conformance.test.ts`가 새 게임도 저절로 검사함.
+
+## 중계 서버 (`relay/`, 서버로 연결)
+
+Cloudflare Workers + Durable Objects (방 하나 = 객체 하나, 무료 플랜으로 충분). 두 브라우저의 웹소켓을 이어 게임 메시지를 건네주기만 하고 저장하지 않음, 쉬는 동안은 잠듦 (Hibernation).
+
+```sh
+cd relay
+npm install
+npx wrangler login   # 처음 한 번 (Cloudflare 계정)
+npm run deploy       # → https://ice-board-relay.<계정>.workers.dev
+```
+
+배포한 주소를 화면 빌드에 알려 줌: 저장소 `.env.production`의 `VITE_RELAY_URL=wss://…` (비어 있으면 [서버로 연결]이 '중계 서버에 닿지 못했어요'). 받는 페이지 주소는 `relay/wrangler.jsonc`의 `ORIGINS`.
 
 ## 온라인 동기화 규칙
 
