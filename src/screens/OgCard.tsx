@@ -172,12 +172,13 @@ const Card = styled.main`
     }
     .icons {
       display: flex;
-      gap: 18px;
-      margin-top: 40px;
+      gap: 20px;
+      margin-top: 44px;
+      /* 9개가 1200 안에: 아이콘 (40×30)을 2배로 */
       img {
-        width: 120px;
-        height: 90px;
-        padding: 8px;
+        width: 80px;
+        height: 60px;
+        padding: 12px;
         background: ${C.panel};
         box-shadow: 0 0 0 4px #5d8fbf;
       }
