@@ -67,7 +67,7 @@ export default function OnlineMatch({
   /** 다시 연결: 끊기기 전 판 (방장은 이걸로 상대에게 기록을 보내 이어 둠) */
   resume?: Session | null;
   onExit: () => void;
-  /** 끊긴 뒤 새 코드로 다시 연결 (지금 판을 넘김) */
+  /** 끊긴 뒤 새 방으로 다시 연결 (지금 판을 넘김) */
   onReconnect: (s: Session) => void;
 }) {
   // 세션은 ref에 두고 바꿀 때마다 다시 그림: 받은 메시지·내 행동을 한 번만 처리하고 보낼 것을 바로 보냄
@@ -168,7 +168,7 @@ export default function OnlineMatch({
     const t = setTimeout(() => setLongShaky(true), 20_000);
     return () => clearTimeout(t);
   }, [shaky]);
-  // 실제로 이어진 길 (같은 와이파이 직접 · 인터넷 직접 · 중계)과 왕복 시간
+  // 실제로 이어진 길 (같은 와이파이 직접 · 인터넷 직접 · 중계 · 서버로 연결)과 왕복 시간
   const route = useRoute(link, state === 'open');
   const routeText = route
     ? ` · ${
@@ -176,7 +176,9 @@ export default function OnlineMatch({
           ? L('같은 와이파이', 'Same Wi-Fi')
           : route.kind === 'direct'
             ? L('인터넷 직접', 'Direct')
-            : L('중계', 'Relayed')
+            : route.kind === 'server'
+              ? L('서버', 'Server')
+              : L('중계', 'Relayed')
       }${route.rtt !== null ? ` ${route.rtt}ms` : ''}`
     : '';
   /** 지금 보낸 것이 상대에게 닿음 (끊긴 사이 보낸 것은 사라지니 단추를 막음) */
@@ -312,8 +314,8 @@ export default function OnlineMatch({
                 ? L('연결이 끊겼어요', 'Disconnected')
                 : lost
                   ? L(
-                      '게임은 저장돼 있어요. 새 코드로 다시 연결하면 이어서 둬요',
-                      'The game is saved. Reconnect with a new code to continue'
+                      '게임은 저장돼 있어요. 새 방으로 다시 연결하면 이어서 둬요',
+                      'The game is saved. Reconnect with a new room to continue'
                     )
                   : L(
                       '연결이 오래 끊겨 있어요. 기다리거나, 새 방으로 다시 연결해 이어서 둘 수 있어요 (게임은 저장돼 있어요)',

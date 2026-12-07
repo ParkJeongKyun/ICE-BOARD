@@ -1,11 +1,14 @@
 /*
  * 온라인 대전 연결 (방 번호): 방장은 방 번호 6자리를 보내고 기다림, 상대는 번호를 넣거나 링크·QR로 열면 바로 연결
- * 연결 정보는 시그널링 서버가 알아서 주고받음 (room.ts), 안 되면 아래 '코드로 연결' (서버 없이, Connect.tsx)
- * 상대는 여섯 자리를 다 넣으면 바로 들어감
+ * 연결 방식 두 가지 (위에서 고름, 기억해 둠)
+ * - P2P 연결: 브라우저끼리 바로 (room.ts, 시그널링 서버는 처음 소개만), 막히는 망이 있음
+ * - 서버로 연결: 중계 서버 (relay.ts → relay/)를 거쳐, 웹소켓만 되면 어디서나
+ * 방 링크에 방식이 들어 있어 (#room= · #relay=) 링크로 열면 저절로 맞춤, 상대는 여섯 자리를 다 넣으면 바로 들어감
  */
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import type { Conn, LinkState } from '../../net/conn';
+import { RelayLink } from '../../net/relay';
 import { ROOM_LEN, RoomLink, roomOf } from '../../net/room';
 import type { GameId } from '../../games/rules';
 import type { Role } from '../../net/session';
@@ -18,7 +21,7 @@ import {
   copy,
   inKakao,
   openOutside,
-} from './Connect';
+} from './parts';
 import { hashLink, useWakeLock } from './links';
 import {
   lanUnlocked,
@@ -30,7 +33,10 @@ import {
 import Qr from './Qr';
 import { gameName } from '../games';
 import { L } from '../i18n';
+import { loadVia, saveVia, type Via } from '../store';
 import { Button, C, Heading, pixelBox } from '../theme';
+
+type Link = RoomLink | RelayLink;
 
 /** 방 링크: 지금 주소 + #room=번호 (열면 바로 들어감) */
 
@@ -38,9 +44,9 @@ export default function Room({
   role,
   kind = null,
   initial,
+  initialVia,
   resuming = false,
   onReady,
-  onManual,
   onBack,
 }: {
   role: Role;
@@ -48,13 +54,14 @@ export default function Room({
   kind?: GameId | null;
   /** 링크로 열었을 때의 방 번호 */
   initial?: string;
+  /** 링크로 열었을 때의 연결 방식 */
+  initialVia?: Via;
   resuming?: boolean;
   onReady: (link: Conn) => void;
-  /** 서버 없이 코드로 연결 (시그널링 서버에 닿지 못할 때) */
-  onManual: () => void;
   onBack: () => void;
 }) {
-  const [link, setLink] = useState<RoomLink | null>(null);
+  const [via, setVia] = useState<Via>(() => initialVia ?? loadVia());
+  const [link, setLink] = useState<Link | null>(null);
   const [state, setState] = useState<LinkState>('waiting');
   const [error, setError] = useState<string | null>(null);
   const [typed, setTyped] = useState(initial ?? '');
@@ -62,9 +69,10 @@ export default function Room({
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
   /** 방 링크: 게임 초대 페이지 (메신저 미리 보기 카드) + #room=번호 (열면 바로 들어감) */
-  const roomLink = (code: string) => hashLink('room', code, kind);
+  const roomLink = (code: string) =>
+    hashLink(via === 'server' ? 'relay' : 'room', code, kind);
   const done = useRef(false);
-  const linkRef = useRef<RoomLink | null>(null);
+  const linkRef = useRef<Link | null>(null);
   /** 같은 와이파이 연결 (내부 IP 보이기) 켜짐 */
   const [lan, setLan] = useState(lanUnlocked);
   /** 켠 뒤 이 브라우저가 실제로 내놓는 내부 주소 (진단: 비면 권한을 줘도 숨기는 브라우저) */
@@ -109,13 +117,13 @@ export default function Room({
   useEffect(() => {
     if (role !== 'host') return;
     let alive = true;
-    RoomLink.host()
+    (via === 'server' ? RelayLink.host() : RoomLink.host())
       .then((l) => (alive ? setLink(l) : l.close()))
       .catch((e) => alive && setError((e as Error).message));
     return () => {
       alive = false;
     };
-  }, [role, roomKey]);
+  }, [role, roomKey, via]);
   const newRoom = () => {
     link?.close();
     setLink(null);
@@ -133,7 +141,7 @@ export default function Room({
       gone.current = true;
     };
   }, []);
-  async function join(text: string, loose = false) {
+  async function join(text: string, loose = false, how = via) {
     const code = roomOf(text, loose);
     if (!code)
       return setError(
@@ -147,7 +155,9 @@ export default function Room({
     setBusy(true);
     setError(null);
     try {
-      const l = await RoomLink.join(code);
+      const l = await (how === 'server'
+        ? RelayLink.join(code)
+        : RoomLink.join(code));
       if (gone.current) return l.close();
       setLink(l);
     } catch (e) {
@@ -161,7 +171,8 @@ export default function Room({
   useEffect(() => {
     void restoreLan().then((on) => {
       if (on) setLan(true);
-      if (role === 'guest' && initial && !gone.current) void join(initial);
+      if (role === 'guest' && initial && !gone.current)
+        void join(initial, false, initialVia);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -171,6 +182,19 @@ export default function Room({
     setLink(null);
     setState('waiting');
     setError(null);
+  };
+
+  /** 연결 방식 바꾸기: 방장은 그 방식으로 새 방, 상대는 넣어 둔 번호로 다시 들어감 */
+  const pick = (v: Via) => {
+    if (v === via) return;
+    saveVia(v);
+    setVia(v);
+    link?.close();
+    setLink(null);
+    setState('waiting');
+    setError(null);
+    if (role === 'guest' && !joining.current && roomOf(typed))
+      void join(typed, false, v);
   };
 
   const code = link?.code ?? null;
@@ -271,6 +295,43 @@ export default function Room({
         </Notice>
       )}
 
+      <ViaPick role="radiogroup" aria-label={L('연결 방식', 'Connection type')}>
+        {(['p2p', 'server'] as const).map((v) => (
+          <button
+            key={v}
+            role="radio"
+            aria-checked={via === v}
+            disabled={busy}
+            onClick={() => pick(v)}
+          >
+            <b>
+              {v === 'p2p'
+                ? L('P2P 연결', 'P2P')
+                : L('서버로 연결', 'Via server')}
+            </b>
+            <small>
+              {v === 'p2p'
+                ? L(
+                    '브라우저끼리 바로 · 가장 빠름',
+                    'Browser to browser · fastest'
+                  )
+                : L(
+                    '어느 망에서나 · 조금 느림',
+                    'Works on any network · a bit slower'
+                  )}
+            </small>
+          </button>
+        ))}
+      </ViaPick>
+      {via === 'server' && (
+        <p className="via-note">
+          {L(
+            '게임 메시지가 중계 서버를 거쳐 가요 (저장하지 않음). 상대도 [서버로 연결]을 골라야 해요 (링크·QR로 열면 저절로)',
+            'Game messages pass through the relay server (never stored). Your opponent must pick [Via server] too (automatic with the link or QR)'
+          )}
+        </p>
+      )}
+
       {role === 'host' ? (
         <Step>
           <div>
@@ -358,7 +419,7 @@ export default function Room({
                 : L('상대가 들어오기를 기다리는 중…', 'Waiting for opponent…'))}
         </Status>
       )}
-      {failed && !error && (
+      {failed && !error && via === 'p2p' && (
         <Why pc={link?.pc ?? null} lan={lan ? 'on' : 'button'} />
       )}
       <div className="row">
@@ -371,82 +432,86 @@ export default function Room({
           </Button>
         )}
       </div>
-      <LanBox data-on={lan}>
-        {lan ? (
-          <>
-            {myIps && myIps.length === 0 ? (
-              <p className="warn">
-                {L(
-                  '⚠ 켰지만 이 브라우저가 내부 주소를 계속 숨겨요. 카카오톡 등 앱 안에서 열었다면 크롬·사파리로 다시 열거나, 상대가 켜 주세요',
-                  '⚠ On, but this browser still hides its local address. If opened inside an app (KakaoTalk etc.), reopen in Chrome/Safari, or ask your opponent to turn it on'
-                )}
-              </p>
-            ) : (
-              <p>
-                {L('✓ 같은 와이파이 연결 켜짐', '✓ Same Wi-Fi mode on')}
-                {myIps?.length ? (
-                  <small>
-                    {' '}
-                    · {L('내 내부 주소', 'My local address')} {myIps[0]}
-                  </small>
-                ) : null}
-              </p>
-            )}
-            <button
-              className="off"
-              role="switch"
-              aria-checked="true"
-              aria-label={L('같은 와이파이 연결', 'Same Wi-Fi mode')}
-              onClick={turnOffLan}
-            >
-              {L('끄기', 'Turn off')}
-            </button>
-          </>
-        ) : (
-          <>
-            <p>
-              {role === 'host'
-                ? L(
-                    '상대가 같은 와이파이인가요? 방 번호·QR을 보내기 전에 켜 두면 바로 이어져요',
-                    'Same Wi-Fi as your opponent? Turn this on before sending the code or QR'
-                  )
-                : L(
-                    '같은 와이파이에서 연결이 안 되나요?',
-                    "Same Wi-Fi and can't connect?"
+      {via === 'p2p' && (
+        <LanBox data-on={lan}>
+          {lan ? (
+            <>
+              {myIps && myIps.length === 0 ? (
+                <p className="warn">
+                  {L(
+                    '⚠ 켰지만 이 브라우저가 내부 주소를 계속 숨겨요. 카카오톡 등 앱 안에서 열었다면 크롬·사파리로 다시 열거나, 상대가 켜 주세요',
+                    '⚠ On, but this browser still hides its local address. If opened inside an app (KakaoTalk etc.), reopen in Chrome/Safari, or ask your opponent to turn it on'
                   )}
-            </p>
-            {/* 권한 창을 그냥 닫으면 (파이어폭스) 답이 안 와도 다시 누를 수 있게 막지 않음 */}
-            <Button onClick={turnOnLan}>
-              {L('같은 와이파이 연결 켜기', 'Turn on same Wi-Fi mode')}
-            </Button>
-            <small>
-              {lanAsk === 'off'
-                ? L(
-                    '꺼졌어요. 이제부터 만드는 연결엔 내부 주소를 넣지 않아요 (마이크 권한까지 지우려면 주소창 옆 자물쇠 → 권한)',
-                    'Off. New connections no longer include your local address (to remove microphone access too: lock icon by the address bar → permissions)'
-                  )
-                : lanAsk === 'none'
+                </p>
+              ) : (
+                <p>
+                  {L('✓ 같은 와이파이 연결 켜짐', '✓ Same Wi-Fi mode on')}
+                  {myIps?.length ? (
+                    <small>
+                      {' '}
+                      · {L('내 내부 주소', 'My local address')} {myIps[0]}
+                    </small>
+                  ) : null}
+                </p>
+              )}
+              <button
+                className="off"
+                role="switch"
+                aria-checked="true"
+                aria-label={L('같은 와이파이 연결', 'Same Wi-Fi mode')}
+                onClick={turnOffLan}
+              >
+                {L('끄기', 'Turn off')}
+              </button>
+            </>
+          ) : (
+            <>
+              <p>
+                {role === 'host'
                   ? L(
-                      '이 기기에서는 마이크를 쓸 수 없어 켤 수 없어요. 상대가 켜거나, 한 사람만 데이터 (LTE)로 들어와 주세요',
-                      'No microphone available here. Ask your opponent to turn it on, or have one player join on mobile data'
+                      '상대가 같은 와이파이인가요? 방 번호·QR을 보내기 전에 켜 두면 바로 이어져요',
+                      'Same Wi-Fi as your opponent? Turn this on before sending the code or QR'
                     )
-                  : lanAsk === 'denied'
+                  : L(
+                      '같은 와이파이에서 연결이 안 되나요?',
+                      "Same Wi-Fi and can't connect?"
+                    )}
+              </p>
+              {/* 권한 창을 그냥 닫으면 (파이어폭스) 답이 안 와도 다시 누를 수 있게 막지 않음 */}
+              <Button onClick={turnOnLan}>
+                {L('같은 와이파이 연결 켜기', 'Turn on same Wi-Fi mode')}
+              </Button>
+              <small>
+                {lanAsk === 'off'
+                  ? L(
+                      '꺼졌어요. 이제부터 만드는 연결엔 내부 주소를 넣지 않아요 (마이크 권한까지 지우려면 주소창 옆 자물쇠 → 권한)',
+                      'Off. New connections no longer include your local address (to remove microphone access too: lock icon by the address bar → permissions)'
+                    )
+                  : lanAsk === 'none'
                     ? L(
-                        '권한을 받지 못했어요. 주소창 옆 자물쇠에서 마이크를 허용하거나, 한 사람만 데이터 (LTE)로 들어와 주세요',
-                        'Permission was not granted. Allow the microphone from the lock icon by the address bar, or have one player join on mobile data'
+                        '이 기기에서는 마이크를 쓸 수 없어 켤 수 없어요. 상대가 켜거나, 한 사람만 데이터 (LTE)로 들어와 주세요',
+                        'No microphone available here. Ask your opponent to turn it on, or have one player join on mobile data'
                       )
-                    : L(
-                        "브라우저는 마이크 권한이 있어야 내부 주소를 알려 줘요. 소리는 듣지도 녹음하지도 않고 권한만 받아요. 둘 중 한 사람만 켜도 돼요. 이번 한 번만 쓰려면 권한 창에서 '이번만 허용'을 고르세요",
-                        'Browsers only reveal your local address once microphone access is allowed. Nothing is heard or recorded. Only one of you needs to do this. To use it just once, choose "Allow this time"'
-                      )}
-            </small>
-          </>
-        )}
-      </LanBox>
-      <Fallback onClick={onManual}>
-        {L('연결이 안 되나요?', "Can't connect?")}{' '}
-        <u>{L('코드로 연결', 'Use codes')}</u>
-      </Fallback>
+                    : lanAsk === 'denied'
+                      ? L(
+                          '권한을 받지 못했어요. 주소창 옆 자물쇠에서 마이크를 허용하거나, 한 사람만 데이터 (LTE)로 들어와 주세요',
+                          'Permission was not granted. Allow the microphone from the lock icon by the address bar, or have one player join on mobile data'
+                        )
+                      : L(
+                          "브라우저는 마이크 권한이 있어야 내부 주소를 알려 줘요. 소리는 듣지도 녹음하지도 않고 권한만 받아요. 둘 중 한 사람만 켜도 돼요. 이번 한 번만 쓰려면 권한 창에서 '이번만 허용'을 고르세요",
+                          'Browsers only reveal your local address once microphone access is allowed. Nothing is heard or recorded. Only one of you needs to do this. To use it just once, choose "Allow this time"'
+                        )}
+              </small>
+            </>
+          )}
+        </LanBox>
+      )}
+      {via === 'p2p' && (
+        <Fallback onClick={() => pick('server')}>
+          {L('연결이 안 되나요?', "Can't connect?")}{' '}
+          <u>{L('서버로 연결', 'Connect via server')}</u>
+        </Fallback>
+      )}
     </Wrap>
   );
 }
@@ -490,7 +555,45 @@ const LanBox = styled.div`
   }
 `;
 
-/** 서버 없이 연결로 가는 작은 글 단추 */
+/** 연결 방식 고르기 (P2P · 서버) */
+const ViaPick = styled.div`
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25em;
+    min-height: 56px;
+    padding: 0.55em 0.5em;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    color: ${C.sub};
+    background: ${C.panelDeep};
+    ${pixelBox(C.line)}
+  }
+  button[aria-checked='true'] {
+    color: ${C.ice};
+    background: ${C.panel};
+    ${pixelBox(C.ice)}
+  }
+  button:disabled {
+    cursor: default;
+  }
+  b {
+    font-size: 0.95em;
+    font-weight: normal;
+  }
+  small {
+    font-size: 0.72em;
+    color: ${C.faint};
+    text-align: center;
+  }
+`;
+
+/** 서버로 연결로 가는 작은 글 단추 */
 const Fallback = styled.button`
   align-self: center;
   padding: 0.6em 0.4em;

@@ -1,8 +1,8 @@
 /*
- * 방 번호로 연결 (일반적인 웹 P2P): 시그널링 서버 + STUN, 중계 서버 (TURN)는 쓰지 않음
+ * P2P 연결 (방 번호, 일반적인 웹 P2P): 시그널링 서버 + STUN, 중계 서버 (TURN)는 쓰지 않음 (막히는 망은 서버로 연결, relay.ts)
  * - 시그널링: PeerJS 공개 서버 (0.peerjs.com, 무료·가입 없음)가 처음 연결 정보만 전해 줌, 게임 내용은 브라우저끼리 직접 (WebRTC 데이터 채널)
  * - 방장: 방 번호 6자리로 서버에 이름을 올려 두고 기다림 → 상대가 그 번호로 두드리면 연결
- * - 연결 정보는 찾는 대로 바로바로 주고받아 (trickle ICE) 두 쪽이 동시에 길을 뚫음 (사람이 코드를 나르며 생기던 엇갈림 없음)
+ * - 연결 정보는 찾는 대로 바로바로 주고받아 (trickle ICE) 두 쪽이 동시에 길을 뚫음
  * - 연결된 뒤에도 서버와 방 번호는 붙잡아 둠: 잠깐 끊기면 (메신저에 다녀옴·와이파이↔LTE) 저절로 다시 이음
  *   상대가 같은 방 번호로 다시 두드리고 (처음 받은 표 token으로 같은 사람인지 확인), 방장은 새 연결로 바꿔 끼움
  *   다시 이어지면 대전 화면이 인사를 다시 보내 방장 기록으로 판을 맞춤 (session.ts)
@@ -43,11 +43,12 @@ export function roomOf(text: string, loose = false) {
   const ok = (raw: string) =>
     raw.length === ROOM_LEN && [...raw].every((c) => ALPHA.includes(c));
   // 링크 뒤에 메신저가 글을 바로 붙여도 (…#room=K7Q2XMChess) 여섯 자리만
-  const m = text.match(new RegExp(`#room=([A-Za-z0-9]{${ROOM_LEN}})`));
+  const m = text.match(
+    new RegExp(`#(?:room|relay)=([A-Za-z0-9]{${ROOM_LEN}})`)
+  );
   const raw = (m ? m[1] : text).replace(/[\s-]/g, '').toUpperCase();
   if (ok(raw)) return raw;
-  // 초대·응답 코드 링크 (#join= #answer=)는 방 번호가 아님 (코드 속 여섯 글자를 방 번호로 읽지 않게)
-  if (!loose || /#(join|answer)=/.test(text)) return null;
+  if (!loose) return null;
   // 공유한 글을 통째로 붙여 넣음 ('방 번호 K7Q2XM' 등): 글 속의 여섯 자리 낱말
   for (const w of text.toUpperCase().match(/[A-Z0-9]+/g) ?? [])
     if (ok(w)) return w;
@@ -67,8 +68,8 @@ function why(type: string) {
       "This browser doesn't support direct connections. Please open it in another browser."
     );
   return L(
-    '연결 서버에 닿지 못했어요. 잠시 뒤 다시 하거나 아래 [코드로 연결]을 써 주세요',
-    "Couldn't reach the connection server. Try again later or use [Connect with codes] below."
+    '연결 서버에 닿지 못했어요. 잠시 뒤 다시 하거나 [서버로 연결]을 써 주세요',
+    "Couldn't reach the connection server. Try again later or use [Via server]."
   );
 }
 

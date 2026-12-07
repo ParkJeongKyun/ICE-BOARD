@@ -1,12 +1,15 @@
 /*
- * 지금 연결이 어떤 길로 이어졌는지 (브라우저 연결 통계): 같은 와이파이 직접 · 인터넷 직접 · 중계
+ * 지금 연결이 어떤 길로 이어졌는지 (브라우저 연결 통계): 같은 와이파이 직접 · 인터넷 직접 · 중계 (TURN) · 서버로 연결
  * 브라우저는 내 내부 IP를 웹페이지에 알려 주지 않아서 IP 대신 "어떤 길로, 얼마나 빠른지 (왕복 ms)"를 보여 줌
  * 같은 와이파이면 방 번호로 이어도 게임 데이터는 공유기 안에서 바로 오감 (서버는 처음 소개만)
  */
 import { useEffect, useState } from 'react';
 import type { Conn } from '../../net/conn';
 
-export type Route = { kind: 'lan' | 'direct' | 'relay'; rtt: number | null };
+export type Route = {
+  kind: 'lan' | 'direct' | 'relay' | 'server';
+  rtt: number | null;
+};
 
 /** 사설 주소 (같은 공유기 안): 10.x, 172.16~31.x, 192.168.x, 169.254.x, fd00::/8, fe80:: */
 function isPrivate(addr: string | undefined) {
@@ -66,6 +69,9 @@ export function useRoute(link: Conn, open: boolean) {
     if (!open) return setRoute(null);
     let alive = true;
     const look = async () => {
+      // 서버로 연결: 서버까지 왕복 시간
+      if (link.via === 'server')
+        return setRoute({ kind: 'server', rtt: link.rtt ?? null });
       const pc = link.pc;
       if (!pc) return;
       try {

@@ -1,5 +1,5 @@
 /*
- * 대전 화면이 쓰는 연결 (어떻게 이어졌는지는 모름): 방 번호 연결 (room.ts)·코드 연결 (link.ts)이 같은 모양
+ * 대전 화면이 쓰는 연결 (어떻게 이어졌는지는 모름): P2P 연결 (room.ts)·서버로 연결 (relay.ts)이 같은 모양
  */
 import type { Msg } from './protocol';
 import { lanSwitchedOff } from '../ui/online/lanAssist';
@@ -26,16 +26,6 @@ export function guardCandidate(c: string): string | null {
   }
   return c.replace(/ raddr \S+ rport \d+/, ' raddr 0.0.0.0 rport 0');
 }
-/** SDP 안의 후보 줄에 같은 규칙 (코드 연결: 다 모은 연결 정보를 코드로 만들 때) */
-export const guardSdp = (sdp: string) =>
-  sdp
-    .split(/\r?\n/)
-    .flatMap((line) => {
-      if (!line.startsWith('a=candidate:')) return [line];
-      const c = guardCandidate(line.slice(2));
-      return c === null ? [] : ['a=' + c];
-    })
-    .join('\r\n');
 
 /**
  * 브라우저 연결을 감싸 내보내는 후보를 거름: 만드는 순간 가장 먼저 'icecandidate'를 들어
@@ -85,6 +75,10 @@ export interface Conn {
   listen(fn: ((m: Msg) => void) | null): void;
   send(m: Msg): void;
   close(): void;
-  /** 브라우저 연결 (안 될 때 이유 짐작용), 아직 없으면 null */
+  /** 브라우저 연결 (안 될 때 이유 짐작용), 아직 없거나 서버로 연결이면 null */
   readonly pc: RTCPeerConnection | null;
+  /** 서버로 연결이면 'server' (P2P는 없음) */
+  readonly via?: 'server';
+  /** 서버로 연결: 서버까지 왕복 시간 (ms) */
+  readonly rtt?: number | null;
 }

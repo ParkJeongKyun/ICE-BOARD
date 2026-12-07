@@ -1,15 +1,15 @@
 /*
  * 화면 전환: 첫 화면 (게임·방식 고르기) → 컴퓨터와 / 한 화면 2인 / 연결 (방장·상대) → 온라인 대전
- * - 초대 링크 (#join=코드)로 열면 바로 참가 연결 화면 (게임은 방장이 정해 알려 줌)
+ * - 방 링크 (#room=번호 P2P · #relay=번호 서버)로 열면 바로 들어가는 연결 화면 (게임은 방장이 정해 알려 줌)
  * - 새로 고침: 컴퓨터와·한 화면 2인 판 안이었으면 그 판으로 바로, 온라인은 첫 화면에서 "다시 연결"
- * - 온라인 연결이 끊기면 판을 들고 연결 화면으로 (새 코드로 다시 이으면 방장 기록으로 이어 둠)
+ * - 온라인 연결이 끊기면 판을 들고 연결 화면으로 (새 방으로 다시 이으면 방장 기록으로 이어 둠)
  */
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import type { Level } from './games/omokAi';
 import { isGameId, type AnyGame, type GameId, type Side } from './games/rules';
 import type { Conn } from './net/conn';
 import type { Role, Session } from './net/session';
-import { answerFromHash, joinFromHash, roomFromHash } from './ui/online/links';
+import { roomFromHash } from './ui/online/links';
 import { GAMES, preloadBoards, type PickId } from './ui/games';
 import { LoadFail, lazyLoad, whenIdle } from './ui/lazyLoad';
 import Home from './ui/screens/Home';
@@ -29,6 +29,7 @@ import {
   saveScreen,
   saveSide,
   type SidePick,
+  type Via,
 } from './ui/store';
 import { Global } from './ui/theme';
 import { useLang } from './ui/i18n';
@@ -38,10 +39,6 @@ const TetrisGame = lazyLoad(() => import('./ui/tetris/TetrisGame'));
 const DerbyMatch = lazyLoad(() => import('./ui/match/DerbyMatch'));
 const OgCard = lazyLoad(() => import('./ui/screens/OgCard'));
 const Room = lazyLoad(() => import('./ui/online/Room'));
-const Connect = lazyLoad(() => import('./ui/online/Connect'));
-const AnswerRelay = lazyLoad(() =>
-  import('./ui/online/Connect').then((m) => ({ default: m.AnswerRelay }))
-);
 
 type Screen =
   | { t: 'home' }
@@ -49,8 +46,6 @@ type Screen =
   | { t: 'solo' }
   /** 야구 홈런더비 (혼자) */
   | { t: 'derby'; level: Level }
-  /** 응답 링크 (QR)로 연 창: 방장 화면으로 응답 코드를 넘겨줌 */
-  | { t: 'relay'; code: string }
   | { t: 'local'; kind: GameId }
   | {
       t: 'ai';
@@ -58,20 +53,13 @@ type Screen =
       level: Level;
       resume?: { me: Side; game: AnyGame };
     }
-  /** 방 번호로 연결 (기본) */
+  /** 방 번호로 연결 (P2P·서버), 링크로 열었으면 방 번호와 방식 */
   | {
       t: 'room';
       role: Role;
       kind: GameId | null;
       code?: string;
-      resume?: Session | null;
-    }
-  /** 서버 없이 코드로 연결 */
-  | {
-      t: 'connect';
-      role: Role;
-      kind: GameId | null;
-      code?: string;
+      via?: Via;
       resume?: Session | null;
     }
   /** 링크 미리 보기 그림 찍는 숨은 화면 (#og=게임) */
@@ -84,16 +72,12 @@ type Screen =
       resume?: Session | null;
     };
 
-/** 처음 화면: 초대 링크 > 새로 고침 전 판 > 첫 화면 */
+/** 처음 화면: 방 링크 > 새로 고침 전 판 > 첫 화면 */
 function firstScreen(): Screen {
   const og = location.hash.match(/^#og=(\w+)$/)?.[1];
   if (og && (og === 'home' || isGameId(og))) return { t: 'og', kind: og };
-  const code = joinFromHash();
-  if (code) return { t: 'connect', role: 'guest', kind: null, code };
   const room = roomFromHash();
-  if (room) return { t: 'room', role: 'guest', kind: null, code: room };
-  const answer = answerFromHash();
-  if (answer) return { t: 'relay', code: answer };
+  if (room) return { t: 'room', role: 'guest', kind: null, ...room };
   const last = loadScreen();
   // 한 화면 둘이가 없는 게임 (원카드·배틀십)이면 첫 화면으로
   if (last?.t === 'local' && GAMES[last.kind].hotSeat)
@@ -110,13 +94,13 @@ export default function App() {
   // 말을 바꾸면 여기서부터 다시 그려 모든 글이 바뀜 (판·연결은 그대로)
   useLang();
   const [screen, setScreen] = useState<Screen>(firstScreen);
-  // 초대 링크로 열었으면 주소의 초대 코드는 바로 지움 (대전 중 새로 고침해도 지난 초대로 다시 참가하지 않게)
+  // 방 링크로 열었으면 주소의 방 번호는 바로 지움 (대전 중 새로 고침해도 지난 방으로 다시 들어가지 않게)
   useEffect(() => {
-    if (joinFromHash() || answerFromHash() || roomFromHash())
+    if (roomFromHash())
       history.replaceState(null, '', location.pathname + location.search);
-    // 이미 열린 창에 방 링크·초대 링크를 붙여 넣으면 (주소 # 뒤만 바뀜) 첫 화면일 때 그리로
+    // 이미 열린 창에 방 링크를 붙여 넣으면 (주소 # 뒤만 바뀜) 첫 화면일 때 그리로
     const onHash = () => {
-      if (!(joinFromHash() || answerFromHash() || roomFromHash())) return;
+      if (!roomFromHash()) return;
       const next = firstScreen();
       history.replaceState(null, '', location.pathname + location.search);
       setScreen((cur) => (cur.t === 'home' ? next : cur));
@@ -169,7 +153,7 @@ export default function App() {
     () =>
       whenIdle(() => {
         preloadBoards();
-        [TetrisGame, Room, Connect].forEach((c) => c.preload());
+        [TetrisGame, Room].forEach((c) => c.preload());
       }),
     []
   );
@@ -268,32 +252,12 @@ export default function App() {
             <DerbyMatch level={screen.level} onExit={home} />
           )}
           {screen.t === 'og' && <OgCard kind={screen.kind} />}
-          {screen.t === 'relay' && (
-            <AnswerRelay code={screen.code} onHome={home} />
-          )}
           {screen.t === 'room' && (
             <Room
               role={screen.role}
               kind={screen.kind}
               initial={screen.code}
-              resuming={!!screen.resume}
-              onReady={ready(screen.role, screen.kind, screen.resume)}
-              onManual={() =>
-                setScreen({
-                  t: 'connect',
-                  role: screen.role,
-                  kind: screen.kind,
-                  resume: screen.resume,
-                })
-              }
-              onBack={home}
-            />
-          )}
-          {screen.t === 'connect' && (
-            <Connect
-              role={screen.role}
-              kind={screen.kind}
-              initial={screen.code}
+              initialVia={screen.via}
               resuming={!!screen.resume}
               onReady={ready(screen.role, screen.kind, screen.resume)}
               onBack={home}

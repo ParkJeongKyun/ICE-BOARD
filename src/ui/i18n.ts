@@ -93,15 +93,6 @@ const EN: Record<string, string> = {
   '카드를 다 냈어요': 'Played all cards',
   '파산 (20장 넘음)': 'Bust (over 20 cards)',
   '수 제한 (적게 든 쪽 승리)': 'Move limit (fewer cards wins)',
-  // 접속 코드 (net/code.ts)
-  '응답 코드예요. 상대에게 받은 초대 코드를 넣어 주세요':
-    "That's an answer code. Enter the invite code you received",
-  '초대 코드예요. 상대가 보낸 응답 코드를 넣어 주세요':
-    "That's an invite code. Enter the answer code your opponent sent",
-  '접속 코드가 아니에요. 처음부터 끝까지 다 복사됐는지 확인해 주세요':
-    'Not a connection code. Make sure you copied all of it',
-  '코드가 잘렸거나 바뀌었어요. 다시 복사해 주세요':
-    'The code is cut off or changed. Please copy it again',
   // 야구
   끝내기: 'Walk-off',
   '경기 끝': 'Final',

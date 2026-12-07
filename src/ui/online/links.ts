@@ -1,12 +1,13 @@
 /*
- * 주소 # 뒤의 링크 (초대·응답·방)와 대전 중 화면 켜 두기: 첫 화면에서도 쓰는 작은 것만 (연결 화면은 열 때 불러옴)
+ * 주소 # 뒤의 방 링크와 대전 중 화면 켜 두기: 첫 화면에서도 쓰는 작은 것만 (연결 화면은 열 때 불러옴)
  */
 import { useEffect } from 'react';
 import type { GameId } from '../../games/rules';
 import { roomOf } from '../../net/room';
+import type { Via } from '../store';
 
 /**
- * 지금 주소 + #key=값 (초대·응답·방 링크)
+ * 지금 주소 + #key=값 (방 링크)
  * 게임을 주면 그 게임 초대 페이지 (i/게임.html: 메신저에 '체스 한 판 어때요?' 미리 보기 카드가 뜨고, 열면 본 화면으로 넘어감)
  * 개발 서버에는 초대 페이지가 없어 (빌드 때 만듦) 그냥 지금 주소로
  */
@@ -14,15 +15,12 @@ export const hashLink = (key: string, code: string, game?: GameId | null) =>
   game && !import.meta.env.DEV
     ? `${new URL('.', location.href).href}i/${game}.html#${key}=${code}`
     : `${location.href.split('#')[0]}#${key}=${code}`;
-/** 주소에 들어 있는 초대 코드 */
-export const joinFromHash = () =>
-  location.hash.startsWith('#join=') ? location.hash.slice(6) : null;
-/** 주소에 들어 있는 응답 코드 (QR로 찍어 연 창) */
-export const answerFromHash = () =>
-  location.hash.startsWith('#answer=') ? location.hash.slice(8) : null;
-/** 주소에 들어 있는 방 번호 */
-export const roomFromHash = () =>
-  location.hash.startsWith('#room=') ? roomOf(location.hash) : null;
+/** 주소에 들어 있는 방 번호와 연결 방식 (#room= P2P 연결 · #relay= 서버로 연결) */
+export function roomFromHash(): { code: string; via: Via } | null {
+  const m = location.hash.match(/^#(room|relay)=/);
+  const code = m ? roomOf('#room=' + location.hash.slice(m[0].length)) : null;
+  return code ? { code, via: m![1] === 'relay' ? 'server' : 'p2p' } : null;
+}
 
 /** 연결 화면에서는 휴대폰 화면이 저절로 꺼지지 않게 (꺼지면 브라우저가 멈춰 연결이 끊김) */
 export function useWakeLock() {

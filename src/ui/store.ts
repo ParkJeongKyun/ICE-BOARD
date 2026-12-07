@@ -1,7 +1,7 @@
 /*
  * 이 브라우저에 저장해 두는 것 (새로 고침·창을 닫았다 열어도 남음)
  * - 설정: 이름·컴퓨터 난이도·고른 게임·시점 (기울임/위에서)·진동·야구 선수 (손·폼·구종)
- * - 하던 판: 컴퓨터와·한 화면 2인 (판 기록), 온라인 (판 기록 + 방장/상대·몇 번째 판 → 새 코드로 다시 연결해 이어 둠)
+ * - 하던 판: 컴퓨터와·한 화면 2인 (판 기록), 온라인 (판 기록 + 방장/상대·몇 번째 판 → 새 방으로 다시 연결해 이어 둠)
  * - 마지막 화면: 컴퓨터와·한 화면 2인 판 안에서 새로 고침하면 그 판으로 바로
  * 불러올 때는 기록을 규칙대로 다시 두어 보고 맞을 때만 씀 (망가진 저장으로 화면이 깨지지 않게)
  * 저장이 막힌 브라우저 (사생활 보호 모드 등)에서는 저장 없이 그대로 돌아감
@@ -24,7 +24,7 @@ const KEY = {
   game: 'ice-board/game',
   flat: 'ice-board/flat',
   buzz: 'ice-board/buzz',
-  lan: 'ice-board/lan',
+  via: 'ice-board/via',
   side: 'ice-board/side',
   taps: 'ice-board/taps',
   local: 'ice-board/save/local',
@@ -96,12 +96,11 @@ export const loadTaps = () => {
   return typeof v === 'number' && v >= 0 ? v : 0;
 };
 export const saveTaps = (n: number) => write(KEY.taps, n);
-/** 같은 와이파이용 이 기기 IP (사람이 넣은 것) */
-export const loadLan = () => {
-  const v = read(KEY.lan);
-  return typeof v === 'string' ? v.slice(0, 15) : '';
-};
-export const saveLan = (v: string) => write(KEY.lan, v.slice(0, 15));
+/** 온라인 연결 방식: p2p 브라우저끼리 바로 · server 중계 서버로 */
+export type Via = 'p2p' | 'server';
+export const loadVia = (): Via =>
+  read(KEY.via) === 'server' ? 'server' : 'p2p';
+export const saveVia = (v: Via) => write(KEY.via, v);
 /** 컴퓨터와 둘 때 내 쪽: 0 먼저 (흑·백·초·선), 1 나중, 'random' 무작위 */
 export type SidePick = Side | 'random';
 export const loadSide = (): SidePick => {
