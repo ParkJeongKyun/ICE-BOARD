@@ -7,7 +7,7 @@ import {
   place,
   replay,
   undo,
-} from '../src/games/omok';
+} from '../src/games/omok/rules';
 
 const play = (cells: [number, number][]) =>
   cells.reduce((g, [x, y]) => place(g, at(x, y)), newOmok());

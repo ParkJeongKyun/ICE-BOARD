@@ -1,9 +1,9 @@
 /* 3D 원근: 판 위 자리 → 화면 → 판 위 자리가 제자리로, 먼 줄이 더 작게, 모든 칸을 누르면 그 칸 */
 import { describe, expect, it } from 'vitest';
-import { SIZE } from '../src/games/omok';
-import { chessLayout, hitSquare, cellOf } from '../src/ui/boards/chessPixel';
-import { hit, layout, pointOf } from '../src/ui/boards/pixel';
-import { makeView } from '../src/ui/boards/view3d';
+import { SIZE } from '../src/games/omok/rules';
+import { chessLayout, hitSquare, cellOf } from '../src/games/chess/pixel';
+import { hit, layout, pointOf } from '../src/engine/pixel';
+import { makeView } from '../src/engine/view3d';
 
 describe('3D 원근', () => {
   const view = makeView(214, 214, 282, 10, 26);

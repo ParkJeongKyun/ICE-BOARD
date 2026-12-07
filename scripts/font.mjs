@@ -1,6 +1,6 @@
 /*
  * 창 글꼴: 갈무리11 도트 글꼴(fonts/Galmuri11.woff2, SIL OFL 1.1, fonts/OFL.md)에서 게임 화면에 쓰는 글자만 잘라
- * src/ui/ui-font.woff2로 씀 (원본 500KB → 수십 KB)
+ * src/app/ui-font.woff2로 씀 (원본 500KB → 수십 KB)
  * 쓰는 글자: src 아래 .ts/.tsx에 적힌 한글·기호 전부와 영문·숫자·문장부호 (키 이름, 수)
  * 글을 새로 쓰면 다시 잘라야 해서 dev·build 앞에 저절로 돎 (npm run font로 따로 돌릴 수도 있음)
  */
@@ -10,7 +10,7 @@ import subsetFont from 'subset-font';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const SOURCE = join(ROOT, 'fonts/Galmuri11.woff2');
-const OUT = join(ROOT, 'src/ui/ui-font.woff2');
+const OUT = join(ROOT, 'src/app/ui-font.woff2');
 
 async function files(dir) {
   const out = [];

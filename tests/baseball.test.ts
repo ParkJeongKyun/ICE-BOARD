@@ -18,7 +18,7 @@ import {
   swingMove,
   toMove,
   type Baseball,
-} from '../src/games/baseball';
+} from '../src/games/baseball/rules/baseball';
 
 /** 투구 (구종, 코스) 다음 타격 */
 const pa = (g: Baseball, type: number, zone: number, swing: number) => {
@@ -218,8 +218,8 @@ describe('야구 규칙', () => {
   });
 });
 
-import { baseballMove } from '../src/games/baseballAi';
-import { legal } from '../src/games/baseball';
+import { baseballMove } from '../src/games/baseball/rules/ai';
+import { legal } from '../src/games/baseball/rules/baseball';
 
 describe('야구 컴퓨터', () => {
   it('늘 둘 수 있는 수, 판은 끝남, 어려움 타자가 쉬움 타자보다 점수를 더 냄', () => {
@@ -263,7 +263,7 @@ describe('야구 컴퓨터', () => {
   });
 
   it('컴퓨터 타자는 공을 보고 침: 한가운데 직구엔 자주, 멀리 빠진 볼엔 거의 안 침', async () => {
-    const { baseballMove } = await import('../src/games/baseballAi');
+    const { baseballMove } = await import('../src/games/baseball/rules/ai');
     const rate = (zone: number, type = 0) => {
       let swings = 0;
       for (let k = 0; k < 400; k++) {
@@ -280,8 +280,9 @@ describe('야구 컴퓨터', () => {
 
 describe('야구 컴퓨터 타자의 타격 방식', () => {
   it('몸쪽은 당겨치기, 바깥쪽은 밀어치기가 많고, 주자가 있고 2아웃 전이면 가끔 번트 (주자 없으면 안 함)', async () => {
-    const { baseballMove } = await import('../src/games/baseballAi');
-    const { kindOf, isSwing } = await import('../src/games/baseball');
+    const { baseballMove } = await import('../src/games/baseball/rules/ai');
+    const { kindOf, isSwing } =
+      await import('../src/games/baseball/rules/baseball');
     const rate = (g: Baseball, kind: number) => {
       let n = 0;
       let swings = 0;
@@ -294,8 +295,8 @@ describe('야구 컴퓨터 타자의 타격 방식', () => {
       return n / Math.max(1, swings);
     };
     // 컴퓨터는 우타일 수도 좌타일 수도 있음: 지금 컴퓨터 선수 (새 판을 볼 때까지 그대로)의 타격 손 기준으로 몸쪽·바깥쪽
-    const { cpuInfo } = await import('../src/games/baseballAi');
-    const { infoBats } = await import('../src/games/baseball');
+    const { cpuInfo } = await import('../src/games/baseball/rules/ai');
+    const { infoBats } = await import('../src/games/baseball/rules/baseball');
     const base = play(newBaseball(), pitchMove(0, 40))!;
     const bats = infoBats(cpuInfo(base, 1));
     const inside = bats === 1 ? 42 : 38;
@@ -440,7 +441,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
   });
 
   it('실책: 아웃이 될 타구를 가끔 놓침 (땅볼이 가장 잦음), 타자는 1루·주자는 한 베이스씩, 안타·아웃으로 세지 않음', async () => {
-    const { judgePitch } = await import('../src/games/baseball');
+    const { judgePitch } = await import('../src/games/baseball/rules/baseball');
     const empty = {
       bases: [false, false, false] as [boolean, boolean, boolean],
       outs: 0,
@@ -484,7 +485,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
   });
 
   it('투수 직선타: 가운데 (±8°)로 낮고 세게 (2~6°, 120km/h 이상) 간 공만 (보여 주는 것만 다르고 결과는 같은 아웃)', async () => {
-    const { comebacker } = await import('../src/games/baseball');
+    const { comebacker } = await import('../src/games/baseball/rules/baseball');
     const b = (la: number, spray: number, ev = 140) => ({
       ev,
       la,
@@ -590,7 +591,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
 
   it('구속: 구종마다 범위가 다르고 (직구가 가장 빠름), 투구 타이밍이 잘 맞을수록 빠름, 수에 담겨 같은 판', async () => {
     const { pitchKmh, speedFor, speedOf, typeOf } =
-      await import('../src/games/baseball');
+      await import('../src/games/baseball/rules/baseball');
     expect(pitchKmh(pitchMove(0, 40, 4))).toBe(154);
     expect(pitchKmh(pitchMove(0, 40, 0))).toBe(142);
     expect(pitchKmh(pitchMove(1, 40, 2))).toBe(118);
@@ -626,7 +627,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       typeOf,
       zoneOf,
       legal,
-    } = await import('../src/games/baseball');
+    } = await import('../src/games/baseball/rules/baseball');
     expect(PITCH_NAMES).toHaveLength(13);
     expect(pitchKmh(pitchMove(3, 40, 2))).toBe(130); // 체인지업
     expect(pitchKmh(pitchMove(4, 40, 2))).toBe(142); // 커터
@@ -663,7 +664,8 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       80, 18, 2, 1,
     ]);
     // 투구 폼: 수에 담기고, 팔을 낮출수록 느림
-    const { slotOf, SWING } = await import('../src/games/baseball');
+    const { slotOf, SWING } =
+      await import('../src/games/baseball/rules/baseball');
     const under = pitchMove(12, 80, 4, 1, 3);
     expect([
       slotOf(under),
@@ -708,7 +710,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
 
   it('너클볼: 손에서 나와 목표에 닿고, 가운데서 흔들림 (같은 공이면 늘 같게: 두 화면이 같음)', async () => {
     const { pitchAt, releasePoint, targetOf, flightOf } =
-      await import('../src/ui/baseball/scene');
+      await import('../src/games/baseball/scene');
     const T = flightOf(pitchMove(9, 40));
     const near = (a: number[], b: number[]) =>
       a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
@@ -726,7 +728,8 @@ describe('야구: 투구 타이밍·타구 방향', () => {
   });
 
   it('쪽마다 친 손을 따로 기억: 공수가 바뀐 뒤 상대 우타가 내 좌타로 보이지 않음 (버그 재발 막기)', async () => {
-    const { battingHands, batter } = await import('../src/games/baseball');
+    const { battingHands, batter } =
+      await import('../src/games/baseball/rules/baseball');
     // 초: 원정 (1)이 좌타로 세 번 헛스윙 삼진 × 3 → 말: 홈 (0)이 우타로 침
     let g = newBaseball();
     for (let k = 0; k < 9; k++) {
@@ -742,7 +745,8 @@ describe('야구: 투구 타이밍·타구 방향', () => {
   });
 
   it('스친 파울: 한 가지만 조금 어긋난 스윙은 60%쯤 배트에 스쳐 파울, 많이 어긋나거나 두 가지가 어긋나면 헛스윙', async () => {
-    const { grazed, judgePitch } = await import('../src/games/baseball');
+    const { grazed, judgePitch } =
+      await import('../src/games/baseball/rules/baseball');
     const p = pitchMove(0, 40);
     const rate = (sw: number) => {
       let n = 0;
@@ -812,7 +816,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
 
   it('미리 알리는 선수 (타격 손·투구 손·폼) 숫자 하나로 오가고, 쪽마다 마지막 투구를 따로 기억', async () => {
     const { playerInfo, infoBats, infoThrows, infoSlot, seenBySide } =
-      await import('../src/games/baseball');
+      await import('../src/games/baseball/rules/baseball');
     for (const [b, t, sl] of [
       [0, 0, 0],
       [1, 0, 3],
@@ -836,9 +840,9 @@ describe('야구: 투구 타이밍·타구 방향', () => {
   it('컴퓨터 선수: 새로 고침한 판은 기록에서 되찾음 (판 중간에 손·폼이 바뀌지 않게)', async () => {
     const { vi } = await import('vitest');
     vi.resetModules();
-    const { cpuInfo } = await import('../src/games/baseballAi');
+    const { cpuInfo } = await import('../src/games/baseball/rules/ai');
     const { infoThrows, infoSlot, infoBats } =
-      await import('../src/games/baseball');
+      await import('../src/games/baseball/rules/baseball');
     // 컴퓨터는 홈 (0): 좌투 사이드암으로 던졌고, 판을 처음 보는 (새로 고침한) 상태
     let g = newBaseball();
     g = play(g, pitchMove(2, 40, 2, 1, 2))!;
@@ -853,7 +857,8 @@ describe('야구: 투구 타이밍·타구 방향', () => {
 
 describe('구종 고르기', () => {
   it('포심은 기본, 나머지 2가지는 자유', async () => {
-    const { validPitches, PITCH_NAMES } = await import('../src/games/baseball');
+    const { validPitches, PITCH_NAMES } =
+      await import('../src/games/baseball/rules/baseball');
     expect(PITCH_NAMES[0]).toBe('포심');
     expect(validPitches([0, 1, 2])).toBe(true);
     expect(validPitches([0, 8, 9])).toBe(true);
@@ -888,7 +893,8 @@ describe('펜스', () => {
 
 describe('포수가 공을 놓침 (폭투·포일·낫아웃)', () => {
   it('멀리 빠진 공·바닥 공·빨간불 (가장 느린 구속)·너클볼일수록 잦음', async () => {
-    const { wildChance, KNUCKLE } = await import('../src/games/baseball');
+    const { wildChance, KNUCKLE } =
+      await import('../src/games/baseball/rules/baseball');
     const at = (row: number, col: number, speed = 2, type = 0) =>
       wildChance(pitchMove(type, row * 9 + col, speed));
     expect(at(4, 4)).toBeLessThan(at(4, 7));
@@ -963,7 +969,8 @@ describe('포수가 공을 놓침 (폭투·포일·낫아웃)', () => {
 
 describe('방금 공 타이밍 (화면 표시)', () => {
   it('안 휘두르면 없음, 정타 때면 0등급, 늦으면 +·빠르면 −, 판정과 같은 기준', async () => {
-    const { swingTiming } = await import('../src/games/baseball');
+    const { swingTiming } =
+      await import('../src/games/baseball/rules/baseball');
     const p = pitchMove(0, 40);
     expect(swingTiming(p, TAKE)).toBeNull();
     // 당겨치기 정타 때는 20ms 일찍 (타이밍 칸 7)

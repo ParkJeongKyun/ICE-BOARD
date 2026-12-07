@@ -22,7 +22,7 @@ import {
   windupMs,
   followMs,
   battedPath,
-} from '../../src/ui/baseball/scene';
+} from '../../src/games/baseball/scene';
 import {
   MIDDLE,
   PITCH_NAMES,
@@ -41,7 +41,7 @@ import {
   pitchMove,
   swingMove,
   type Outcome,
-} from '../../src/games/baseball';
+} from '../../src/games/baseball/rules/baseball';
 
 type V = [number, number, number];
 const SLOTS = ['오버핸드', '스리쿼터', '사이드암', '언더핸드'];

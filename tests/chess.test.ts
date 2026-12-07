@@ -12,7 +12,7 @@ import {
   replay,
   squareName,
   type Chess,
-} from '../src/games/chess';
+} from '../src/games/chess/rules';
 
 /** 'e2e4' → 수 (승진은 'e7e8q') */
 function uci(g: Chess, s: string) {

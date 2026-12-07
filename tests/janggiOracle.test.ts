@@ -18,7 +18,7 @@ import {
   type Janggi,
   type Piece,
   type Side,
-} from '../src/games/janggi';
+} from '../src/games/janggi/rules';
 
 type Pt = [number, number];
 const LINES: Pt[][] = [];

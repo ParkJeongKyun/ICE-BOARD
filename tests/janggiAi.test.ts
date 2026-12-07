@@ -11,8 +11,8 @@ import {
   replay,
   sq,
   type Janggi,
-} from '../src/games/janggi';
-import { janggiMove } from '../src/games/janggiAi';
+} from '../src/games/janggi/rules';
+import { janggiMove } from '../src/games/janggi/ai';
 
 const E = '.........';
 function board(put: [number, number, string][], turn: 'c' | 'h' = 'c'): Janggi {

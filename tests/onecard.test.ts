@@ -15,8 +15,8 @@ import {
   replay,
   top,
   type OneCard,
-} from '../src/games/onecard';
-import { onecardMove } from '../src/games/onecardAi';
+} from '../src/games/onecard/rules';
+import { onecardMove } from '../src/games/onecard/ai';
 
 /** 카드: 무늬 (0 ♠ 1 ♥ 2 ♦ 3 ♣), 숫자 1~13 */
 const C = (suit: number, rank: number) => suit * 13 + rank - 1;

@@ -13,7 +13,7 @@ import type { DataConnection, Peer } from 'peerjs';
 import { RTC_CONFIG } from './conn';
 import { BaseLink } from './linkBase';
 import { parse, type Msg } from './protocol';
-import { L } from '../ui/i18n';
+import { L } from '../app/i18n';
 import { routeOf } from './route';
 import { env, newSid, pcDiag, stopwatch, track } from './telemetry';
 

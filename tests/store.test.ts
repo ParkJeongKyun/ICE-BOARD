@@ -1,10 +1,10 @@
 import { PROTOCOL } from '../src/net/protocol';
 /* 저장: 새로 고침해도 남는 설정·하던 판, 망가진 저장은 버림 */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { move, newChess, play } from '../src/games/chess';
-import { at, newOmok, place } from '../src/games/omok';
+import { move, newChess, play } from '../src/games/chess/rules';
+import { at, newOmok, place } from '../src/games/omok/rules';
 import { newSession, receive, type Session } from '../src/net/session';
-import * as store from '../src/ui/store';
+import * as store from '../src/app/store';
 
 /** Node에는 localStorage가 없어 흉내 */
 class Mem {
@@ -113,7 +113,7 @@ describe('저장', () => {
       newBaseball,
       pitchMove,
       play: playBall,
-    } = await import('../src/games/baseball');
+    } = await import('../src/games/baseball/rules/baseball');
     const b = playBall(newBaseball(), pitchMove(0, 40))!;
     // 지금 규칙으로 저장한 판: 이어 둠
     store.saveAi({ kind: 'baseball', level: 'normal', me: 1, game: b });

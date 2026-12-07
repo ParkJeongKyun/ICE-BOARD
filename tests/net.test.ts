@@ -70,10 +70,10 @@ describe('게임마다 수 상한 < 온라인 기록 상한', () => {
   it('어느 게임도 온라인 기록 상한 (MAX_MOVES)을 넘기 전에 끝남 (넘으면 수·판 맞추기가 거절돼 판이 멈춤)', async () => {
     const { MAX_MOVES } = await import('../src/net/protocol');
     const caps = [
-      (await import('../src/games/chess')).MAX_PLIES,
-      (await import('../src/games/janggi')).MAX_PLIES + 2, // 상차림 2수
-      (await import('../src/games/baseball')).MAX_PLIES,
-      (await import('../src/games/onecard')).MAX_MOVES,
+      (await import('../src/games/chess/rules')).MAX_PLIES,
+      (await import('../src/games/janggi/rules')).MAX_PLIES + 2, // 상차림 2수
+      (await import('../src/games/baseball/rules/baseball')).MAX_PLIES,
+      (await import('../src/games/onecard/rules')).MAX_MOVES,
     ];
     for (const c of caps) expect(c).toBeLessThan(MAX_MOVES);
   });

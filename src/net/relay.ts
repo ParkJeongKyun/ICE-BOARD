@@ -8,7 +8,7 @@
 import { BaseLink, type Role } from './linkBase';
 import { parse, type Msg } from './protocol';
 import { newRoomCode } from './room';
-import { L } from '../ui/i18n';
+import { L } from '../app/i18n';
 import { env, newSid, stopwatch, track } from './telemetry';
 
 /** 중계 서버 주소 (빌드 때 VITE_RELAY_URL, 개발 서버는 로컬 wrangler dev) */

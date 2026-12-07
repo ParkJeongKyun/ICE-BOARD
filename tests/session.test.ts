@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { move } from '../src/games/chess';
-import { at } from '../src/games/omok';
+import { move } from '../src/games/chess/rules';
+import { at } from '../src/games/omok/rules';
 import type { Msg } from '../src/net/protocol';
 import {
   act,

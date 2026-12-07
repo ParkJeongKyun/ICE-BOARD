@@ -24,7 +24,7 @@ import {
   to,
   from,
   type Janggi,
-} from '../src/games/janggi';
+} from '../src/games/janggi/rules';
 
 const E = '.........';
 /** 빈 판에 기물 몇 개 (나머지 줄은 빈 줄) */

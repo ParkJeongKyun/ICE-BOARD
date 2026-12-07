@@ -10,8 +10,8 @@ import {
   play,
   replay,
   type Othello,
-} from '../src/games/othello';
-import { othelloMove } from '../src/games/othelloAi';
+} from '../src/games/othello/rules';
+import { othelloMove } from '../src/games/othello/ai';
 
 const sq = (r: number, c: number) => r * N + c;
 

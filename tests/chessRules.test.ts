@@ -12,7 +12,7 @@ import {
   squareName,
   to,
   type Chess,
-} from '../src/games/chess';
+} from '../src/games/chess/rules';
 
 const sq = (t: string) => 'abcdefgh'.indexOf(t[0]) + (8 - +t[1]) * 8;
 function uci(g: Chess, s: string) {

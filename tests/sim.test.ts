@@ -4,7 +4,7 @@
  * 언제 도착할지는 무작위. 다 도착하고 나면 두 쪽의 판·판 번호·흑백·기권·요청 상태가 같아야 함
  */
 import { describe, expect, it } from 'vitest';
-import type { Omok } from '../src/games/omok';
+import type { Omok } from '../src/games/omok/rules';
 import { RULES, type GameId } from '../src/games/rules';
 import type { Msg } from '../src/net/protocol';
 import {

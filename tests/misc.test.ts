@@ -1,23 +1,23 @@
 /* 공통 규칙 틀·오목 무승부·컴퓨터가 늘 둘 수 있는 수를 고르는지·화면 좌표 */
 import { describe, expect, it } from 'vitest';
-import { legal, newChess, play, type Chess } from '../src/games/chess';
-import { chessMove } from '../src/games/chessAi';
+import { legal, newChess, play, type Chess } from '../src/games/chess/rules';
+import { chessMove } from '../src/games/chess/ai';
 import {
   SIZE,
   lineThrough,
   newOmok,
   place,
   type Omok,
-} from '../src/games/omok';
-import { aiMove, type Level } from '../src/games/omokAi';
+} from '../src/games/omok/rules';
+import { aiMove, type Level } from '../src/games/omok/ai';
 import { RULES, isGameId, undoMoves } from '../src/games/rules';
 import {
   cellOf,
   chessLayout,
   hitSquare,
   squareAt,
-} from '../src/ui/boards/chessPixel';
-import { hit, layout, pointOf } from '../src/ui/boards/pixel';
+} from '../src/games/chess/pixel';
+import { hit, layout, pointOf } from '../src/engine/pixel';
 
 function rng(seed: number) {
   let s = seed;
@@ -156,7 +156,7 @@ describe('화면 좌표 (누른 자리 ↔ 칸)', () => {
 
 describe('한국어 조사', () => {
   it('받침에 맞춰 이/가 · 으로/로, 한글이 아니면 둘 다', async () => {
-    const { josa } = await import('../src/ui/i18n');
+    const { josa } = await import('../src/app/i18n');
     expect(josa('상대', '이가')).toBe('상대가');
     expect(josa('방장', '이가')).toBe('방장이');
     expect(josa('오셀로', '으로')).toBe('오셀로로');

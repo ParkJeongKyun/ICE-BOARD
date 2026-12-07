@@ -3,14 +3,14 @@
  * - 수는 숫자 하나, 판은 수 기록 (숫자 목록)으로 다시 만들 수 있음 → P2P로는 수만 주고받음
  * - 쪽: 0 = 먼저 두는 쪽 (오목 흑, 체스 백, 장기 초, 원카드·배틀십 선공), 1 = 나중
  */
-import * as chess from './chess';
-import * as janggi from './janggi';
-import * as onecard from './onecard';
-import * as othello from './othello';
-import * as battle from './battleship';
-import * as omok from './omok';
-import * as baseball from './baseball';
-import * as duel from './duel';
+import * as chess from './chess/rules';
+import * as janggi from './janggi/rules';
+import * as onecard from './onecard/rules';
+import * as othello from './othello/rules';
+import * as battle from './battleship/rules';
+import * as omok from './omok/rules';
+import * as baseball from './baseball/rules/baseball';
+import * as duel from './baseball/rules/duel';
 
 export type GameId =
   | 'omok'

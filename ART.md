@@ -6,24 +6,24 @@
 
 | 그림 | 어디에 | 형식 | 손으로 고치기 |
 | --- | --- | --- | --- |
-| 야구 투수 (폼 4가지) | `src/ui/baseball/art/overhand-sheet.png` · `threequarter-sheet.png` · `side-sheet.png` · `under-sheet.png` | PNG 스프라이트 시트 + 칸 정보 `.ts` | 쉬움 (PNG만 바꾸면 됨) |
-| 야구 타자·번트 | `src/ui/baseball/art/batter-sheet.png` (`batter-body-sheet.png`는 시험용, 주소에 `?batter=body`) · `bunt-sheet.png` | PNG 스프라이트 시트 + `batterSprite.ts` · `buntSprite.ts` | 쉬움 (손 자리가 바뀌면 `.ts`도) |
-| 야구 구장 먼 배경 (펜스·관중석) | `src/ui/baseball/art/stadiumBackdrop.ts` | 팔레트 번호를 base64로 | 어려움 (아래 참고) |
-| 야구 잔디·흙·마운드 · 공 | `src/ui/baseball/scene/field.ts` (`stadium()`) · `flight.ts` (`drawBall`) | 코드로 계산해 그림 | 색은 코드의 색값, 모양은 코드 |
-| 야구 게임 색 (유니폼·모자·글러브·배트 등 빛깔 단계) | `src/ui/baseball/art/palette.ts` (`RAMP`) | 색값 목록 | 쉬움 (색만 바꾸면 입체 투수·배트에 바로, 영상 그림은 BASEBALL 스크립트로 다시 칠할 때) |
-| 체스 기물 모양 | `src/ui/boards/chessPixel.ts` (+ 입체 `pieces3d.ts`) | 글자 그림 (`#` 몸 · `o` 무늬) | 쉬움 |
-| 감정 표현 | `src/ui/match/emotePixel.ts` | 16×16 글자 그림 (글자 하나 = 한 칸, 위 `PAL`이 색) | 쉬움 |
-| 단추 아이콘 (닫기·3D·평면·말풍선) | `src/ui/icons.tsx` | 9×9 글자 그림 (`#` 칠함) | 쉬움 |
-| 오목·오셀로 돌, 판 | `src/ui/boards/pixel.ts` | 코드로 계산 (`PAL`이 색) | 색만 쉬움 |
-| 장기 말 | `src/ui/boards/janggiPixel.ts` | 글꼴 글자 (楚·漢 등) + 코드 | 색·모양은 코드 |
-| 배틀십 | `src/ui/boards/battlePixel.ts` | 코드 | 코드 |
-| 첫 화면 게임 아이콘 | `src/ui/screens/gameIcon.ts` | 코드로 점을 찍음 (40×30) | 코드 |
-| 글꼴 | `fonts/Galmuri11.woff2` | 도트 글꼴 (화면에 쓰는 글자만 `npm run dev`·`build` 때 `src/ui/ui-font.woff2`로 잘라 냄) | 글꼴 파일 교체 |
+| 야구 투수 (폼 4가지) | `src/games/baseball/art/overhand-sheet.png` · `threequarter-sheet.png` · `side-sheet.png` · `under-sheet.png` | PNG 스프라이트 시트 + 칸 정보 `.ts` | 쉬움 (PNG만 바꾸면 됨) |
+| 야구 타자·번트 | `src/games/baseball/art/batter-sheet.png` (`batter-body-sheet.png`는 시험용, 주소에 `?batter=body`) · `bunt-sheet.png` | PNG 스프라이트 시트 + `batterSprite.ts` · `buntSprite.ts` | 쉬움 (손 자리가 바뀌면 `.ts`도) |
+| 야구 구장 먼 배경 (펜스·관중석) | `src/games/baseball/art/stadiumBackdrop.ts` | 팔레트 번호를 base64로 | 어려움 (아래 참고) |
+| 야구 잔디·흙·마운드 · 공 | `src/games/baseball/scene/field.ts` (`stadium()`) · `flight.ts` (`drawBall`) | 코드로 계산해 그림 | 색은 코드의 색값, 모양은 코드 |
+| 야구 게임 색 (유니폼·모자·글러브·배트 등 빛깔 단계) | `src/games/baseball/art/palette.ts` (`RAMP`) | 색값 목록 | 쉬움 (색만 바꾸면 입체 투수·배트에 바로, 영상 그림은 BASEBALL 스크립트로 다시 칠할 때) |
+| 체스 기물 모양 | `src/games/chess/pixel.ts` (+ 입체 `pieces3d.ts`) | 글자 그림 (`#` 몸 · `o` 무늬) | 쉬움 |
+| 감정 표현 | `src/match/emotePixel.ts` | 16×16 글자 그림 (글자 하나 = 한 칸, 위 `PAL`이 색) | 쉬움 |
+| 단추 아이콘 (닫기·3D·평면·말풍선) | `src/components/icons.tsx` | 9×9 글자 그림 (`#` 칠함) | 쉬움 |
+| 오목·오셀로 돌, 판 | `src/engine/pixel.ts` | 코드로 계산 (`PAL`이 색) | 색만 쉬움 |
+| 장기 말 | `src/games/janggi/pixel.ts` | 글꼴 글자 (楚·漢 등) + 코드 | 색·모양은 코드 |
+| 배틀십 | `src/games/battleship/pixel.ts` | 코드 | 코드 |
+| 첫 화면 게임 아이콘 | `src/screens/gameIcon.ts` | 코드로 점을 찍음 (40×30) | 코드 |
+| 글꼴 | `fonts/Galmuri11.woff2` | 도트 글꼴 (화면에 쓰는 글자만 `npm run dev`·`build` 때 `src/app/ui-font.woff2`로 잘라 냄) | 글꼴 파일 교체 |
 
 ## 야구 스프라이트 시트 다시 찍기
 
 투수·타자는 실제 영상에서 뽑은 도트 그림이에요 (영상 → 도트 변환은 BASEBALL 저장소 스크립트, 파일 맨 위 주석에 어느 스크립트인지 적혀 있음).
-도트 그림과 칸 정보는 모두 `src/ui/baseball/art/`에 있어요. 시트 PNG만 다시 그려 같은 이름으로 덮어쓰면 게임에 그대로 나와요.
+도트 그림과 칸 정보는 모두 `src/games/baseball/art/`에 있어요. 시트 PNG만 다시 그려 같은 이름으로 덮어쓰면 게임에 그대로 나와요.
 칸 정보 파일 이름은 아래 표에 있어요 (모두 `art/` 안).
 
 ### 시트 규칙
@@ -60,7 +60,7 @@
 
 ### 고치는 차례 (Aseprite 예)
 
-1. `src/ui/baseball/art/overhand-sheet.png`를 열고 **File → Import Sprite Sheet**: 칸 크기 (위 표, 예: 38×50)로 나눠 장면으로 불러옴
+1. `src/games/baseball/art/overhand-sheet.png`를 열고 **File → Import Sprite Sheet**: 칸 크기 (위 표, 예: 38×50)로 나눠 장면으로 불러옴
 2. 장마다 다시 찍기 (칸 크기는 그대로, 발 바닥 위치는 되도록 그대로)
 3. **File → Export Sprite Sheet**: Layout은 By Rows, Columns 10, Border·Spacing·Padding 0, Trim 끔 → 같은 이름으로 저장
 4. `npm run dev` → http://localhost:3400/ → 야구 → 컴퓨터와 하기: 선수 고르기 창의 미리 보기에서 바로 보여요 (폼을 바꾸며 확인, 공이 손에서 나오는지도)

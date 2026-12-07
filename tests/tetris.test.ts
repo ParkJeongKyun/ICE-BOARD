@@ -15,7 +15,7 @@ import {
   tick,
   type Kind,
   type Tetris,
-} from '../src/games/tetris';
+} from '../src/games/tetris/rules';
 
 /** 바닥 n줄을 x열 하나만 비우고 채운 판 */
 function withRows(g: Tetris, n: number, gap: number): Tetris {

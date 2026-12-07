@@ -30,7 +30,7 @@ import {
   typeOf,
   zoneOf,
   type Baseball,
-} from '../src/games/baseball';
+} from '../src/games/baseball/rules/baseball';
 import {
   BP_DEFAULT,
   BP_MIDDLE_ROW,
@@ -46,7 +46,7 @@ import {
   newTour,
   ranking,
   record,
-} from '../src/games/derby';
+} from '../src/games/baseball/rules/derby';
 
 const PITCH = derbyPitch(0, MIDDLE);
 

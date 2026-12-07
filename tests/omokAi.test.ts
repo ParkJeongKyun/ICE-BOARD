@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SIZE, at, newOmok, place, type Omok } from '../src/games/omok';
-import { aiMove, type Level } from '../src/games/omokAi';
+import { SIZE, at, newOmok, place, type Omok } from '../src/games/omok/rules';
+import { aiMove, type Level } from '../src/games/omok/ai';
 
 const play = (cells: [number, number][]) =>
   cells.reduce((g, [x, y]) => place(g, at(x, y)), newOmok());

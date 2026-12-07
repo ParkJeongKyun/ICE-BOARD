@@ -6,9 +6,9 @@ import {
   squareName,
   to,
   type Chess,
-} from '../src/games/chess';
-import { chessMove } from '../src/games/chessAi';
-import type { Level } from '../src/games/omokAi';
+} from '../src/games/chess/rules';
+import { chessMove } from '../src/games/chess/ai';
+import type { Level } from '../src/games/omok/ai';
 
 const uci = (m: number) => squareName(from(m)) + squareName(to(m));
 

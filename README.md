@@ -9,7 +9,7 @@ https://board.ice-forensic.com/
 하는 법, 온라인 연결, 알려진 한계, 게임별 규칙, 야구 투구·타격 메커니즘은 문서 사이트에 있음:
 https://docs.ice-forensic.com/ko/board ([ICE-DOCS](https://github.com/ParkJeongKyun/ICE-DOCS) `docs/ko/board.md`, `docs/ko/board/`, 영어는 `docs/en/board…`)
 
-규칙 (`src/ui/screens/Rules.tsx`의 [규칙] 화면 글)이나 야구 계산을 바꾸면 문서 사이트의 같은 내용도 함께 고침.
+규칙 (`src/screens/Rules.tsx`의 [규칙] 화면 글)이나 야구 계산을 바꾸면 문서 사이트의 같은 내용도 함께 고침.
 
 도트 그림 (야구 투수·타자 스프라이트 시트, 구장 배경, 기물·아이콘)을 직접 다시 찍어 넣는 법은 [ART.md](ART.md).
 
@@ -45,28 +45,42 @@ Docker 이미지가 없으면 `docker build -t ice-board-nat-host nat-lab/client
 
 ## 구조
 
-- `src/games/` 게임 규칙 (화면과 상관없는 순수 로직)과 컴퓨터
-  - 게임마다 `omok`·`othello`·`chess`·`janggi`·`onecard`·`battleship` + `…Ai`, 체스·장기 컴퓨터는 Web Worker (`chessWorker`, `cpu.ts`)
-  - 야구 `baseball` (규칙·결과) + 수 만들기·읽기 `baseballMoves`, 홈런더비 `derby`·1대1 `duel`
-  - `rules.ts` 공통 약속 `RULES[게임]`: 처음 판·수 두기·차례·승패·기록으로 다시 만들기·둘 수 있는 수 (`legal`)·저절로 두는 수 (`auto`)·무를 수 없는 앞 수 (`fixed`), 무르기 (`undoFor`)
-  - 수는 모두 숫자 하나 (섞기·배치도 씨앗 숫자) → 수 기록만 주고받으면 두 쪽 판이 같아짐
-- `src/net/` 온라인
-  - `room.ts` P2P 연결 (PeerJS 방 번호), `relay.ts` 서버로 연결 (웹소켓 → `relay/`), 둘의 공통 뼈대 `linkBase.ts` (상태·끊김 뒤 다시 잇기 마감·작별), 대전 화면이 쓰는 모양 `conn.ts`
-  - `lan.ts` 같은 와이파이 연결 (내부 주소 보이기), `route.ts` 이어진 길 (같은 와이파이·직접·중계)
-  - `protocol.ts` 주고받는 메시지와 받은 것 확인, `session.ts` 대전 진행 (받은 메시지·내 행동 → 새 상태 + 보낼 메시지, 방장 기준)
-- `src/ui/` 화면 (공통은 바로 아래: 게임 등록표 `games.tsx`, 꾸밈 `theme`, 저장 `store`, 다국어 `i18n` (글 쓰는 자리에서 `L('한국어', 'English')`, 규칙·통신이 준 한국어는 `tr`), 단위 `units`, 효과음 `sfx`, 배경 음악 `music` (Web Audio 합성), 도트 아이콘 `icons`, 확인 창 `Confirm`, Esc 겹창 처리 `escape`, 화면 나눠 받기 `lazyLoad`)
-  - `screens/` 첫 화면 `Home`·`Rules`·`Settings`·링크 미리 보기 `OgCard`·게임 아이콘 `gameIcon`
-  - `match/` 대전 화면 (컴퓨터와·한 화면 둘이·온라인이 같은 `MatchView` + 꾸밈 `matchStyles`, 홈런더비 `DerbyMatch`), `Chat`·감정 표현
-  - `online/` 방 `Room` (P2P·서버로 연결 고르기)·같은 와이파이 켜기 `LanAssist`·조각 `parts`·`Qr`·링크 `links`
-  - `boards/` 판: `OmokBoard`·`OthelloBoard`·`ChessBoard`·`JanggiBoard`·`CardBoard`·`BattleBoard` (+ 도트 그림 `chessPixel`·`janggiPixel`·`battlePixel`·`pieces3d`·`pixel`), 같이 쓰는 것 `boardKit` (끌어 놓기 포함)·`view3d`·`iceFx`·`Banner`
-  - `tetris/` 테트리스 (`TetrisGame`·그리기 `draw`·`styles`)
-  - `baseball/` 야구
-    - 경기 화면 `BaseballBoard` (상태·입력), 승부 다시 보기 `replay`, 그리기 고리 `drawLoop`, 점수판 `ScoreBoard`, 캔버스 그리기 `draw`, 부품 `parts` (터치패드·타이밍 막대·방금 공 칸), `styles`, 글 `text`, 같이 쓰는 값 `common`
-    - 선수 고르기 창 `PlayerSetup` (+ 미리 보기 `PitcherPreview`, `setupStyles`)
-    - `scene/` 3D 장면: 카메라·존 `camera`, 공 궤적·타구 `flight`, 경기장 `field`, 입체 그리기 `render`, 투수 `pitcher`, 타자 `batter`, 배트 `bat`, 미리 그리기 `warm`
-    - `art/` 도트 그림: 스프라이트 시트 PNG·칸 정보·관절 자료, 구장 배경 `stadiumBackdrop`, 게임 색 `palette` (BASEBALL 저장소 변환 스크립트가 여기에 씀). 고치는 법은 [ART.md](ART.md)
+게임마다 한 폴더 (규칙·컴퓨터·판 화면·그림을 같이), 여러 게임이 같이 쓰는 것은 바깥에.
 
-게임을 새로 넣으려면: `src/games/`에 규칙 → `rules.ts`의 `RULES`에 한 줄 → `ui/games.tsx`에 한 칸. `tests/rules.conformance.test.ts`가 새 게임도 저절로 검사함.
+```
+src/
+  main.tsx      시작점
+  app/          화면 전환 App · 저장 store · 다국어 i18n · 꾸밈 theme (+ 글꼴) · 효과음 sfx · 배경 음악 music · 단위 units
+  components/   공통 부품: 확인 창 Confirm · 도트 아이콘 icons · 판 위 알림 Banner · 화면 나눠 받기 lazyLoad · Esc 겹창 escape
+  engine/       판 게임 바탕: 판 그리기 boardKit (끌어 놓기 포함) · 기울인 판 view3d · 얼음 효과 iceFx · 도트 그리기 pixel ·
+                컴퓨터 cpu (+ 따로 도는 일꾼 cpuWorker)
+  games/
+    rules.ts      공통 약속 RULES[게임]: 처음 판·수 두기·차례·승패·기록으로 다시 만들기·둘 수 있는 수 (legal)·
+                  저절로 두는 수 (auto)·무를 수 없는 앞 수 (fixed), 무르기 (undoFor)
+    registry.tsx  화면 등록표 GAMES: 게임마다 판 화면·이름·결과 글
+    omok/ othello/ chess/ janggi/ onecard/ battleship/
+                  rules.ts 규칙 · ai.ts 컴퓨터 · …Board.tsx 판 화면 · pixel.ts 도트 그림 (체스는 입체 기물 pieces3d)
+    tetris/       rules.ts · TetrisGame · 그리기 draw · styles
+    baseball/
+      rules/      경기 규칙·결과 baseball · 수 만들기·읽기 moves · 컴퓨터 ai · 홈런더비 derby · 1대1 duel
+      ui/         경기 화면 BaseballBoard (상태·입력) · 다시 보기 replay · 그리기 고리 drawLoop · 점수판 ScoreBoard ·
+                  캔버스 그리기 draw · 부품 parts · 선수 고르기 PlayerSetup (+ PitcherPreview·setupStyles) ·
+                  홈런더비 1대1 DuelBoard · styles · 글 text · common
+      scene/      3D 장면: camera · 공 궤적·타구 flight · 경기장 field · render · 투수 pitcher · 타자 batter · 배트 bat · warm
+      art/        도트 그림: 스프라이트 시트 PNG·칸 정보·관절 자료 · 구장 배경 stadiumBackdrop · 게임 색 palette
+                  (BASEBALL 저장소 변환 스크립트가 여기에 씀, 고치는 법은 ART.md)
+  screens/      첫 화면 Home · Rules · Settings · 링크 미리 보기 OgCard · 게임 아이콘 gameIcon
+  match/        대전 화면 MatchView (+ matchStyles, 컴퓨터와·한 화면 둘이·온라인 같이) · AiMatch · LocalMatch · OnlineMatch ·
+                홈런더비 DerbyMatch · Chat · 감정 표현 Emotes
+  online/       방 Room (P2P·서버로 연결 고르기) · 같은 와이파이 켜기 LanAssist · 조각 parts · Qr · 링크 links
+  net/          온라인
+                P2P 연결 room (PeerJS 방 번호) · 서버로 연결 relay (웹소켓 → relay/) · 둘의 공통 뼈대 linkBase · 연결 모양 conn ·
+                같은 와이파이 lan · 이어진 길 route · 메시지 protocol · 대전 진행 session (방장 기준) · 버그 추적 telemetry
+```
+
+- 수는 모두 숫자 하나 (섞기·배치도 씨앗 숫자) → 수 기록만 주고받으면 두 쪽 판이 같아짐
+- 다국어: 글 쓰는 자리에서 `L('한국어', 'English')`, 규칙·통신이 준 한국어는 `tr`
+- 게임을 새로 넣으려면: `src/games/<게임>/`에 `rules.ts` (+ `ai.ts`, 판 화면) → `games/rules.ts`의 `RULES`에 한 줄 → `games/registry.tsx`에 한 칸. `tests/rules.conformance.test.ts`가 새 게임도 저절로 검사함.
 
 ## 중계 서버 (`relay/`, 서버로 연결)
 

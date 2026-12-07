@@ -12,8 +12,8 @@ import {
   replay,
   shotAt,
   sunkShips,
-} from '../src/games/battleship';
-import { battleMove } from '../src/games/battleshipAi';
+} from '../src/games/battleship/rules';
+import { battleMove } from '../src/games/battleship/ai';
 
 describe('배틀십 규칙', () => {
   it('씨앗 배치: 다섯 척, 길이 맞음, 겹치거나 닿지 않음, 같은 씨앗이면 같은 배치', () => {

@@ -6,7 +6,7 @@ import {
   setSpeedUnit,
   speedText,
   speedUnit,
-} from '../src/ui/units';
+} from '../src/app/units';
 
 describe('야구 속도 단위', () => {
   it('km/h·m와 mph·ft로 바꿔 보여 줌 (154km/h = 96mph, 122m = 400ft)', () => {
