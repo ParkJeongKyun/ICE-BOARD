@@ -13,13 +13,17 @@ import { LATER_SWINGS, SWING_OFF, bpPitch, type BpPick } from './derby';
 export const DUEL_SWINGS = LATER_SWINGS;
 /** 3스윙 승부를 이만큼 넘게 해도 같으면 무승부 (판이 끝없이 이어지지 않게) */
 export const SWING_OFFS = 20;
-/** 씨앗 수: SEED + 배팅볼 투수 (구종 × 4 + 폼) × SEEDS + 공 순서 */
-export const SEED = 1;
-export const SEEDS = 4000;
-/** 배팅볼 투수 가짓수 (구종 2 × 폼 4) */
-export const BPS = 8;
-/** 결과 수: RESULT + 홈런 수 */
-export const RESULT = SEED + BPS * SEEDS;
+/**
+ * 수 = 비트 칸 (종류 16~17: 1 씨앗 · 2 결과), 칸 크기가 정해져 있어 배팅볼 구종이 늘어도 다른 수가 밀리지 않음
+ *   씨앗: 공 순서 0~11 (12) · 배팅볼 구종 12~13 (2) · 폼 14~15 (2)
+ *   결과: 홈런 수 0~7 (8)
+ */
+export const SEED = 1 << 16;
+export const RESULT = 2 << 16;
+/** 공 순서 가짓수 (12비트) */
+export const SEEDS = 1 << 12;
+/** 배팅볼 구종 가짓수 (포심 배팅볼 · 이퓨스볼) */
+const BP_KINDS = 2;
 /** 본 라운드 홈런 수 상한 (이어 치기가 있어 스윙 수보다 많을 수 있음) */
 export const MAX_HR = 60;
 
@@ -54,7 +58,7 @@ const capOf = (stage: number) => (stage === 0 ? MAX_HR : SWING_OFF);
 
 /** 씨앗 수 (배팅볼 투수와 공 순서) */
 export const seedMove = (bp: BpPick, s: number) =>
-  SEED + (bp.kind * 4 + bp.slot) * SEEDS + (Math.abs(Math.floor(s)) % SEEDS);
+  SEED | (bp.slot << 14) | (bp.kind << 12) | (Math.abs(Math.floor(s)) % SEEDS);
 export const resultMove = (hr: number) => RESULT + hr;
 
 /** 둘 차례: 씨앗은 먼저 두는 쪽, 라운드마다 먼저 두는 쪽 결과 → 나중 쪽 결과 */
@@ -68,19 +72,21 @@ export function play(g: Duel, m: number): Duel | null {
   if (g.result !== null || !Number.isInteger(m)) return null;
   const moves = [...g.moves, m];
   if (g.seed === null) {
-    if (m < SEED || m >= RESULT) return null;
-    const k = Math.floor((m - SEED) / SEEDS);
+    if (m >>> 16 !== 1) return null;
+    const kind = (m >>> 12) & 3;
+    if (kind >= BP_KINDS) return null;
     return {
       ...g,
       moves,
-      seed: (m - SEED) % SEEDS,
-      bp: { kind: Math.floor(k / 4), slot: k % 4 },
+      seed: m & (SEEDS - 1),
+      bp: { kind, slot: (m >>> 14) & 3 },
       hr: [[null, null]],
     };
   }
   const stage = stageOf(g);
+  if (m >>> 16 !== 2) return null;
   const hr = m - RESULT;
-  if (hr < 0 || hr > capOf(stage)) return null;
+  if (hr > capOf(stage)) return null;
   const side = toMove(g);
   const cur: [number | null, number | null] = [...g.hr[stage]];
   cur[side] = hr;
@@ -105,7 +111,13 @@ export function replay(moves: number[]): Duel {
 export function legal(g: Duel): number[] {
   if (g.result !== null) return [];
   if (g.seed === null)
-    return Array.from({ length: BPS * SEEDS }, (_, k) => SEED + k);
+    return Array.from(
+      { length: 4 * BP_KINDS * SEEDS },
+      (_, k) =>
+        SEED |
+        (Math.floor(k / (BP_KINDS * SEEDS)) << 14) |
+        (k % (BP_KINDS * SEEDS))
+    );
   return Array.from({ length: capOf(stageOf(g)) + 1 }, (_, k) => RESULT + k);
 }
 
