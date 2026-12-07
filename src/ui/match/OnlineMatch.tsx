@@ -47,7 +47,8 @@ import {
   useResultShow,
   type Bubble,
 } from './hooks';
-import MatchView, { Prompt } from './MatchView';
+import MatchView from './MatchView';
+import { Prompt } from './matchStyles';
 import { useRoute } from './route';
 
 export default function OnlineMatch({

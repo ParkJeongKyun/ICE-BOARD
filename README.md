@@ -47,15 +47,17 @@ Docker 이미지가 없으면 `docker build -t ice-board-nat-host nat-lab/client
 
 - `src/games/` 게임 규칙 (화면과 상관없는 순수 로직)과 컴퓨터
   - 게임마다 `omok`·`othello`·`chess`·`janggi`·`onecard`·`battleship` + `…Ai`, 체스·장기 컴퓨터는 Web Worker (`chessWorker`, `cpu.ts`)
+  - 야구 `baseball` (규칙·결과) + 수 만들기·읽기 `baseballMoves`, 홈런더비 `derby`·1대1 `duel`
   - `rules.ts` 공통 약속 `RULES[게임]`: 처음 판·수 두기·차례·승패·기록으로 다시 만들기·둘 수 있는 수 (`legal`)·저절로 두는 수 (`auto`)·무를 수 없는 앞 수 (`fixed`), 무르기 (`undoFor`)
   - 수는 모두 숫자 하나 (섞기·배치도 씨앗 숫자) → 수 기록만 주고받으면 두 쪽 판이 같아짐
 - `src/net/` 온라인
-  - `room.ts` P2P 연결 (PeerJS 방 번호), `relay.ts` 서버로 연결 (웹소켓 → `relay/`), `conn.ts` 둘이 같이 쓰는 모양
+  - `room.ts` P2P 연결 (PeerJS 방 번호), `relay.ts` 서버로 연결 (웹소켓 → `relay/`), 둘의 공통 뼈대 `linkBase.ts` (상태·끊김 뒤 다시 잇기 마감·작별), 대전 화면이 쓰는 모양 `conn.ts`
+  - `lan.ts` 같은 와이파이 연결 (내부 주소 보이기), `route.ts` 이어진 길 (같은 와이파이·직접·중계)
   - `protocol.ts` 주고받는 메시지와 받은 것 확인, `session.ts` 대전 진행 (받은 메시지·내 행동 → 새 상태 + 보낼 메시지, 방장 기준)
 - `src/ui/` 화면 (공통은 바로 아래: 게임 등록표 `games.tsx`, 꾸밈 `theme`, 저장 `store`, 다국어 `i18n` (글 쓰는 자리에서 `L('한국어', 'English')`, 규칙·통신이 준 한국어는 `tr`), 단위 `units`, 효과음 `sfx`, 배경 음악 `music` (Web Audio 합성), 도트 아이콘 `icons`, 확인 창 `Confirm`, Esc 겹창 처리 `escape`, 화면 나눠 받기 `lazyLoad`)
   - `screens/` 첫 화면 `Home`·`Rules`·`Settings`·링크 미리 보기 `OgCard`·게임 아이콘 `gameIcon`
-  - `match/` 대전 화면 (컴퓨터와·한 화면 둘이·온라인이 같은 `MatchView`, 홈런더비 `DerbyMatch`), `Chat`·감정 표현
-  - `online/` 방 `Room` (P2P·서버로 연결 고르기)·조각 `parts`·`Qr`·같은 와이파이 돕기 `lanAssist`·링크 `links`
+  - `match/` 대전 화면 (컴퓨터와·한 화면 둘이·온라인이 같은 `MatchView` + 꾸밈 `matchStyles`, 홈런더비 `DerbyMatch`), `Chat`·감정 표현
+  - `online/` 방 `Room` (P2P·서버로 연결 고르기)·같은 와이파이 켜기 `LanAssist`·조각 `parts`·`Qr`·링크 `links`
   - `boards/` 판: `OmokBoard`·`OthelloBoard`·`ChessBoard`·`JanggiBoard`·`CardBoard`·`BattleBoard` (+ 도트 그림 `chessPixel`·`janggiPixel`·`battlePixel`·`pieces3d`·`pixel`), 같이 쓰는 것 `boardKit` (끌어 놓기 포함)·`view3d`·`iceFx`·`Banner`
   - `tetris/` 테트리스 (`TetrisGame`·그리기 `draw`·`styles`)
   - `baseball/` 야구
