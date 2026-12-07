@@ -131,7 +131,7 @@ export default function Home({
       lost &&
       !(await ask(
         L(
-          `이어하던 ${gameName(lost)} 게임은 사라져요. 새로 시작할까요?`,
+          `하던 ${gameName(lost)} 게임은 사라져요. 새로 시작할까요?`,
           `Your unfinished ${gameName(lost)} game will be lost. Start a new one?`
         ),
         L('새로 시작', 'Start new')
@@ -230,7 +230,7 @@ export default function Home({
       {game ? (
         <>
           <h2 className="label">
-            {L('누구와 플레이할까요', 'Who to play with')}
+            {L('누구와 플레이할까요?', 'Who to play with')}
           </h2>
           <section
             className="modes"
@@ -257,21 +257,21 @@ export default function Home({
                   [
                     0,
                     game === 'baseball'
-                      ? L('홈 (먼저 던짐)', 'Home (pitch first)')
+                      ? L('홈(먼저 던짐)', 'Home (pitch first)')
                       : RULES[game].sides[0] === '선공'
                         ? sideName(game, 0)
                         : L(
-                            `${sideName(game, 0)} (선공)`,
+                            `${sideName(game, 0)}(선공)`,
                             `${sideName(game, 0)} (1st)`
                           ),
                   ],
                   [
                     1,
                     game === 'baseball'
-                      ? L('원정 (먼저 침)', 'Away (bat first)')
+                      ? L('원정(먼저 침)', 'Away (bat first)')
                       : sideName(game, 1),
                   ],
-                  ['random', L('무작위', 'Random')],
+                  ['random', L('랜덤', 'Random')],
                 ]}
                 onPick={onSide}
               />
@@ -320,8 +320,8 @@ export default function Home({
             </div>
             {derbyBest.homers > 0 && (
               <p className="best">
-                {L('최다', 'Most')} <b>{derbyBest.homers}</b> ·{' '}
-                {L('최장', 'Longest')} <b>{distText(derbyBest.long)}</b> ·{' '}
+                {L('최다 홈런', 'Most')} <b>{derbyBest.homers}</b> ·{' '}
+                {L('가장 멀리', 'Longest')} <b>{distText(derbyBest.long)}</b> ·{' '}
                 {L('우승', 'Titles')} <b>{derbyBest.wins}</b>
               </p>
             )}

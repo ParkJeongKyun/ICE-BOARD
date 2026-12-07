@@ -56,14 +56,14 @@ function invitePage(id, name) {
     <title>${esc(title)}</title>
     ${meta({
       title,
-      desc: `친구가 ${name} 대결에 초대했어요. 링크를 누르면 바로 들어가요 (설치 없음)`,
+      desc: `친구가 ${name} 한 게임 하재요! 누르면 바로 시작해요. 설치는 필요 없어요`,
       image: `${SITE}og/${IMAGE[id] ?? id}.png`,
     })}
     <script>location.replace('../' + location.hash);</script>
     <style>html{background:#081022;color:#c4ebff;font:16px sans-serif}body{margin:0;display:grid;place-items:center;min-height:100vh}a{color:#c4ebff}</style>
   </head>
   <body>
-    <p><a id="go" href="../">ICE BOARD ${esc(name)} 초대로 가기</a></p>
+    <p><a id="go" href="../">${esc(name)} 하러 가기</a></p>
     <script>document.getElementById('go').href = '../' + location.hash;</script>
   </body>
 </html>
@@ -79,7 +79,7 @@ export default function invitePages() {
         '</title>',
         `</title>\n    ${meta({
           title: 'ICE BOARD · 무료 온라인 보드게임',
-          desc: '체스·오목·장기·오셀로·원카드·배틀십·야구를 친구와 둘이서. 홈런더비와 테트리스는 혼자서도. 설치 없이 방 번호만 보내면 바로 시작해요.',
+          desc: '체스, 오목, 장기, 오셀로, 원카드, 배틀십, 야구를 친구와 함께. 홈런더비와 테트리스는 혼자서도 즐겨요. 설치 없이 방 번호만 보내면 바로 시작해요.',
           image: `${SITE}og/home.png`,
           url: SITE,
         })}`

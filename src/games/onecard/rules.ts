@@ -195,7 +195,7 @@ export function play(g: OneCard, m: number): OneCard | null {
     n.attack = 0;
     n.turn = other(me);
     if (n.hands[me].length > BUST)
-      return { ...n, result: other(me), reason: `파산 (${BUST}장 넘음)` };
+      return { ...n, result: other(me), reason: `파산(${BUST}장 넘음)` };
     return limit(n);
   }
   // 카드 내기는 카드 | 무늬 << 6 (그보다 큰 수 = 나누기 등은 이미 나눈 판에서 받지 않음)
@@ -222,7 +222,7 @@ function limit(n: OneCard): OneCard {
   return {
     ...n,
     result: a === b ? 'draw' : a < b ? 0 : 1,
-    reason: '수 제한 (적게 든 쪽 승리)',
+    reason: '수 제한(카드 적은 쪽 승리)',
   };
 }
 

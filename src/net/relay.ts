@@ -36,7 +36,7 @@ const PONG = '\u0000pong';
 function why(code: number) {
   if (code === 4004)
     return L(
-      '방이 없어요. 방 번호와 연결 방식(P2P/서버)이 맞는지 확인해 주세요',
+      '방이 없어요. 방 번호와 연결 방식(P2P/서버)이 상대와 같은지 확인해 주세요',
       'Room not found. Check the code and the connection type (P2P / server).'
     );
   if (code === 4010)
@@ -163,7 +163,7 @@ export class RelayLink extends BaseLink {
     link.timer = setTimeout(() => {
       if (link.opened) return;
       link.problem = L(
-        '방장이 응답이 없어요. 새 방을 만들어 달라고 해 주세요',
+        '방장과 연결이 안 돼요. 새 방을 만들어 달라고 해 주세요',
         "The host isn't responding. Ask them to make a new room."
       );
       track('net_fail', { ...link.base(), stage: 'room', reason: 'timeout' });

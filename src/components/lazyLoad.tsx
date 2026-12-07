@@ -84,12 +84,12 @@ export class LoadFail extends Component<
       >
         <p style={{ margin: 0 }}>
           {L(
-            '화면을 불러오지 못했어요. 연결을 확인하고 새로 고침해 주세요',
+            '화면을 불러오지 못했어요. 연결을 확인하고 새로고침해 주세요',
             "Couldn't load this screen. Check your connection and refresh."
           )}
         </p>
         <Button $tone="ice" onClick={() => location.reload()}>
-          {L('새로 고침', 'Refresh')}
+          {L('새로고침', 'Refresh')}
         </Button>
       </div>
     );

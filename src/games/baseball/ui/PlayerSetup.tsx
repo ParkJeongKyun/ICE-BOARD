@@ -172,16 +172,16 @@ export function PlayerSetup({
           <p>
             {batOnly && bpLocked
               ? L(
-                  '칠 타석을 골라요. 배팅볼 투수는 두 사람이 같아요',
+                  '좌타·우타를 골라요. 배팅볼 투수는 둘이 같아요',
                   'Pick your side of the plate. You both face the same BP pitcher'
                 )
               : batOnly
                 ? L(
-                    '홈런더비에서 칠 타석과 배팅볼 투수를 골라요',
+                    '좌타·우타와 배팅볼 투수를 골라요',
                     'Pick your side of the plate and your BP pitcher'
                   )
                 : L(
-                    '이 게임에서 던지고 칠 선수를 골라요',
+                    '던지고 칠 내 선수를 골라요',
                     'Set up who pitches and bats for you this game'
                   )}
           </p>
@@ -250,7 +250,7 @@ export function PlayerSetup({
                   (v) => setP({ ...p, bats: v })
                 )}
                 {pair(
-                  L('배팅볼', 'Pitch'),
+                  L('구종', 'Pitch'),
                   bp.kind,
                   [L('포심', 'Four-seam'), L('이퓨스볼', 'Eephus')],
                   (v) => setBp({ ...bp, kind: v }),
@@ -318,7 +318,7 @@ export function PlayerSetup({
                     className="card-pitch base"
                     role="note"
                     aria-label={L(
-                      `${PITCH_NAMES[BASE_PITCH]} (기본, 늘 포함)`,
+                      `${PITCH_NAMES[BASE_PITCH]}(기본, 늘 포함)`,
                       `${TYPE_EN[BASE_PITCH]} (standard, always included)`
                     )}
                   >
@@ -418,7 +418,7 @@ export function PlayerSetup({
           {ready
             ? L('이 선수로 시작', 'Play ball')
             : L(
-                `구종을 ${2 - others.length}개 더 골라 주세요`,
+                `구종을 ${2 - others.length}가지 더 골라 주세요`,
                 `Pick ${2 - others.length} more pitch${others.length === 1 ? '' : 'es'}`
               )}
         </Button>

@@ -549,7 +549,7 @@ export function play(g: Janggi, m: number): Janggi | null {
       plies: g.plies + 1,
     };
     n.keys = [...g.keys, keyOf(n)];
-    if (n.passes >= 2) return byPoints(n, '둘 다 쉼');
+    if (n.passes >= 2) return byPoints(n, '둘 다 한 수 쉼');
     return finish(n);
   }
   if (!legal(g).includes(m)) return null;
@@ -573,7 +573,7 @@ function finish(n: Janggi): Janggi {
   if (facing(n)) return { ...n, result: 'draw', reason: '빅장' };
   const key = n.keys[n.keys.length - 1];
   if (n.keys.filter((k) => k === key).length >= 3)
-    return byPoints(n, '같은 수 반복');
+    return byPoints(n, '같은 국면 3번');
   if (n.plies >= MAX_PLIES) return byPoints(n, '수 제한');
   return n;
 }

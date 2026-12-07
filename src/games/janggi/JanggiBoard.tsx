@@ -40,7 +40,7 @@ import {
   jPoint,
   whenFontReady,
 } from './pixel';
-import { L } from '../../app/i18n';
+import { josa, L } from '../../app/i18n';
 import { PAL, drawCursorAt } from '../../engine/pixel';
 import {
   BoardWrap,
@@ -663,13 +663,13 @@ export default function JanggiBoard({
                 ))}
               </div>
               <p>
-                {L('내 쪽에서 보아 왼쪽부터', 'Left to right from your side')}
+                {L('내 쪽에서 볼 때 왼쪽부터', 'Left to right from your side')}
               </p>
             </>
           ) : (
             <h3>
               {L(
-                `${turnName}이 상차림을 고르는 중…`,
+                `${josa(turnName, '이가')} 상차림을 고르는 중…`,
                 `${turnName} is choosing a setup…`
               )}
             </h3>

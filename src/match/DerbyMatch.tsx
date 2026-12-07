@@ -184,7 +184,7 @@ export default function DerbyMatch({
         !mine
           ? L('대회가 끝났어요', 'The derby is over')
           : hold && game.moves.length === 0 && no === 0
-            ? L('타석을 고르는 중…', 'Choosing your side…')
+            ? L('선수를 고르는 중…', 'Choosing your player…')
             : over
               ? L('라운드가 끝났어요', 'Round over')
               : statusOf(mine)
@@ -246,11 +246,11 @@ export default function DerbyMatch({
 function statusOf(r: MyRound) {
   if (r.stage === 'r1')
     return L(
-      '8명 중 홈런 상위 4명이 준결승이에요. 컴퓨터 기록은 끝나고 나와요',
+      '홈런 상위 4명이 준결승에 올라가요. 컴퓨터 기록은 내가 다 친 뒤에 나와요',
       'Top 4 of 8 reach the semis. CPU scores show after the round'
     );
   return L(
-    '홈런이 더 많으면 이겨요 (같으면 3스윙 승부). 상대 기록은 끝나고 나와요',
+    '홈런이 더 많으면 이겨요(같으면 3스윙 승부). 상대 기록은 내가 다 친 뒤에 나와요',
     'More homers wins (a tie goes to a swing-off). Their score shows after'
   );
 }
@@ -270,7 +270,7 @@ function resultOf(r: MyRound, g: Baseball, t: Tour) {
               `${mineText} · On to the semis`
             )
           : L(
-              `${mineText} · 준결승에 못 올라갔어요. 우승은 ${nameOf(t, t.champ!)}`,
+              `${mineText} · 준결승에 못 올라갔어요. 우승: ${nameOf(t, t.champ!)}`,
               `${mineText} · Missed the semis. ${nameOf(t, t.champ!)} won`
             ),
     };
@@ -291,14 +291,14 @@ function resultOf(r: MyRound, g: Baseball, t: Tour) {
   if (d.winner === ME)
     return r.stage === 'final'
       ? { title: L('우승!', 'Champion!'), sub: score }
-      : { title: L('준결승 승리', 'Semifinal won'), sub: score };
+      : { title: L('결승 진출!', 'To the final!'), sub: score };
   return {
     title:
       r.stage === 'final'
         ? L('결승에서 졌어요', 'Lost in the final')
         : L('준결승에서 졌어요', 'Lost in the semis'),
     sub: L(
-      `${score} · 우승은 ${nameOf(t, t.champ!)}`,
+      `${score} · 우승: ${nameOf(t, t.champ!)}`,
       `${score} · ${nameOf(t, t.champ!)} won`
     ),
   };

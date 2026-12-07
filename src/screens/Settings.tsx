@@ -81,7 +81,7 @@ export default function Settings({
           </div>
         </div>
         <div className="row">
-          <span>{L('속도 단위 (야구)', 'Speed unit (baseball)')}</span>
+          <span>{L('속도 단위(야구)', 'Speed unit (baseball)')}</span>
           <div
             className="seg"
             role="radiogroup"
@@ -105,7 +105,7 @@ export default function Settings({
           </div>
         </div>
         <div className="row">
-          <span>{L('거리 단위 (야구)', 'Distance unit (baseball)')}</span>
+          <span>{L('거리 단위(야구)', 'Distance unit (baseball)')}</span>
           <div
             className="seg"
             role="radiogroup"

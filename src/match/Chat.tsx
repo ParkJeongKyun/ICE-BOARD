@@ -137,7 +137,7 @@ export default function Chat({ log, peer, onSend, disabled = false }: Props) {
               {log.length === 0 && (
                 <li className="empty">
                   {L(
-                    '아직 글이 없어요. 인사해 보세요',
+                    '아직 대화가 없어요. 먼저 인사해 보세요',
                     'No messages yet. Say hi!'
                   )}
                 </li>
@@ -176,7 +176,7 @@ export default function Chat({ log, peer, onSend, disabled = false }: Props) {
                 maxLength={CHAT_MAX}
                 placeholder={
                   disabled
-                    ? L('연결을 기다리는 중', 'Waiting for connection')
+                    ? L('연결을 기다리는 중…', 'Waiting for connection…')
                     : L('메시지 보내기', 'Message')
                 }
                 disabled={disabled}

@@ -210,7 +210,7 @@ export const GAMES: Record<GameId, GameUi> = {
     reason: (g) =>
       (g as Omok).result === 'draw'
         ? L('판이 가득 찼어요', 'Board is full')
-        : L('다섯 줄 완성', 'Five in a row'),
+        : L('오목 완성', 'Five in a row'),
     cpuDelay: () => 380 + Math.random() * 320,
   },
   othello: {
@@ -302,7 +302,7 @@ export const GAMES: Record<GameId, GameUi> = {
       };
     },
     cpuDelay: () => 300,
-    extra: { label: '한수쉼', move: JANGGI_PASS },
+    extra: { label: '한 수 쉬기', move: JANGGI_PASS },
   },
   onecard: {
     icon: cardBackIcon,
@@ -414,7 +414,7 @@ export const GAMES: Record<GameId, GameUi> = {
               '둘이 같은 공을 동시에 쳐요 · 홈런이 많으면 이겨요',
               'You both hit the same pitches · most homers wins'
             )
-          : L(`같아서 3스윙 승부 ${stage}`, `Tied · swing-off ${stage}`);
+          : L(`동점! 3스윙 승부 ${stage}`, `Tied · swing-off ${stage}`);
     },
     resultDelay: 2600,
     // 본 라운드 홈런 수, 3스윙 승부까지 갔으면 몇 번째·그 결과 (선공 : 후공)

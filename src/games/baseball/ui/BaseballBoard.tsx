@@ -746,7 +746,7 @@ export default function BaseballBoard({
             }}
             role="img"
             aria-label={L(
-              '야구장 (포수 뒤에서 본 모습)',
+              '야구장(포수 뒤에서 본 모습)',
               'Ballpark (catcher view)'
             )}
             onPointerDown={onDown}
@@ -796,7 +796,7 @@ export default function BaseballBoard({
             >
               {!derby && (
                 <button aria-pressed={bunt} data-on={bunt} {...holdBunt}>
-                  <kbd>B</kbd> {L('누르는 동안 번트', 'Hold to bunt')}
+                  <kbd>B</kbd> {L('꾹 눌러 번트', 'Hold to bunt')}
                 </button>
               )}
               {!bunt && (
@@ -940,10 +940,10 @@ export default function BaseballBoard({
               >
                 {bunt
                   ? L(
-                      '번트 자세 · 공이 오면 대요',
+                      '번트 자세 · 공이 오면 알아서 대요',
                       'Bunting · squares on contact'
                     )
-                  : L('누르는 동안 번트', 'Hold to bunt')}
+                  : L('꾹 눌러 번트', 'Hold to bunt')}
               </button>
             )}
           </div>

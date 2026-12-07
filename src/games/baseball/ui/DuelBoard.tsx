@@ -143,12 +143,9 @@ export default function DuelBoard({
     game.seed === null
       ? L('배팅볼 투수를 정하는 중…', 'Setting up the BP pitcher…')
       : theirs !== null
-        ? L(`상대 ${theirs}개 (끝)`, `Opp ${theirs} (done)`)
+        ? L(`상대 ${theirs}개(다 침)`, `Opp ${theirs} (done)`)
         : over
-          ? L(
-              `상대 ${live ?? 0}개 · 상대를 기다리는 중`,
-              `Opp ${live ?? 0} · waiting`
-            )
+          ? L(`상대 ${live ?? 0}개 · 기다리는 중`, `Opp ${live ?? 0} · waiting`)
           : L(`상대 ${live ?? 0}개`, `Opp ${live ?? 0}`);
 
   return (

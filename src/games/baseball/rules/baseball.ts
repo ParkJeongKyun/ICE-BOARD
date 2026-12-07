@@ -852,7 +852,7 @@ function settle(
         reason = '경기 끝';
       } else if (inning + 1 >= MAX_INNINGS) {
         result = 'draw';
-        reason = '연장 끝 동점';
+        reason = '연장까지 동점';
       } else {
         inning++;
         half = 0;

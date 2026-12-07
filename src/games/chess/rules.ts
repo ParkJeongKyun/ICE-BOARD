@@ -430,7 +430,7 @@ export function play(g: Chess, m: number): Chess | null {
     next.reason = '50수 규칙';
   } else if (keys.filter((k) => k === keys[keys.length - 1]).length >= 3) {
     next.result = 'draw';
-    next.reason = '3회 반복';
+    next.reason = '같은 국면 3번';
   } else if (insufficient(p.b)) {
     next.result = 'draw';
     next.reason = '기물 부족';

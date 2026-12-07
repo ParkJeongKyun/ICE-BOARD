@@ -13,7 +13,7 @@ import {
 } from '../games/rules';
 import Chat from './Chat';
 import { GAMES, sideName } from '../games/registry';
-import { L } from '../app/i18n';
+import { josa, L } from '../app/i18n';
 import { loadLocal, saveLocal } from '../app/store';
 import { Button } from '../app/theme';
 import { useAutoMove, useFlat, useLocalChat, useResultShow } from './hooks';
@@ -57,7 +57,7 @@ export default function LocalMatch({
   return (
     <MatchView
       kind={kind}
-      mode={L('한 화면 2인', 'Two players, one screen')}
+      mode={L('한 화면 둘이', 'Two players, one screen')}
       onExit={onExit}
       players={[{ ...player(0), bubble: chat.bubble }, player(1)]}
       status={
@@ -114,7 +114,7 @@ export default function LocalMatch({
                 winner === 'draw'
                   ? L('무승부', 'Draw')
                   : L(
-                      `${R.sides[winner]} 승리`,
+                      `${josa(R.sides[winner], '이가')} 이겼어요`,
                       `${sideName(kind, winner)} wins`
                     ),
               sub: UI.reason(game),

@@ -70,7 +70,7 @@ export default function LanAssist({
               {myIps?.length ? (
                 <small>
                   {' '}
-                  · {L('내 내부 주소', 'My local address')} {myIps[0]}
+                  · {L('내 기기 주소', 'My local address')} {myIps[0]}
                 </small>
               ) : null}
             </p>
@@ -105,21 +105,21 @@ export default function LanAssist({
           <small>
             {lanAsk === 'off'
               ? L(
-                  '껐어요. 마이크 권한은 주소창의 자물쇠 아이콘에서 지울 수 있어요',
+                  '껐어요. 마이크 권한은 주소창 자물쇠 아이콘에서 끌 수 있어요',
                   'Turned off. You can remove microphone access from the lock icon in the address bar.'
                 )
               : lanAsk === 'none'
                 ? L(
-                    '이 기기는 마이크가 없어서 켤 수 없어요. 상대가 켜거나, 한 사람만 데이터(LTE)로 들어오거나, [서버로 연결]을 써 주세요',
+                    '이 기기는 마이크가 없어서 켤 수 없어요. 상대가 켜거나, 한 명이 모바일 데이터(LTE)로 들어오거나, [서버로 연결]로 해 주세요',
                     'This device has no microphone. Ask your opponent to turn it on, have one of you use mobile data, or use [Via server].'
                   )
                 : lanAsk === 'denied'
                   ? L(
-                      '마이크 권한을 받지 못했어요. 자물쇠 아이콘에서 허용하거나, 한 사람만 데이터(LTE)로 들어오거나, [서버로 연결]을 써 주세요',
+                      '마이크 권한을 받지 못했어요. 자물쇠 아이콘에서 허용하거나, 한 명이 모바일 데이터(LTE)로 들어오거나, [서버로 연결]로 해 주세요',
                       'Microphone access was denied. Allow it from the lock icon, have one of you use mobile data, or use [Via server].'
                     )
                   : L(
-                      '같은 와이파이끼리 연결하려면 마이크 권한이 필요해요. 소리는 듣거나 녹음하지 않아요. 한 사람만 켜면 돼요',
+                      '같은 와이파이끼리 연결하려면 마이크 권한이 필요해요. 소리를 듣거나 녹음하지는 않아요. 한 사람만 켜면 돼요',
                       'Connecting on the same Wi-Fi needs microphone access. Nothing is heard or recorded. Only one of you needs to do this.'
                     )}
           </small>

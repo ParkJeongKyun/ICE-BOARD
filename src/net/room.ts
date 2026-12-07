@@ -63,11 +63,11 @@ function why(type: string) {
     );
   if (type === 'browser-incompatible')
     return L(
-      '이 브라우저는 P2P 연결을 지원하지 않아요. [서버로 연결]을 써 주세요',
+      '이 브라우저는 P2P 연결이 안 돼요. [서버로 연결]로 해 주세요',
       "This browser doesn't support P2P. Use [Via server]."
     );
   return L(
-    '연결 서버에 접속하지 못했어요. [서버로 연결]을 써 보세요',
+    '연결을 준비하지 못했어요. [서버로 연결]로 해 보세요',
     "Couldn't reach the connection server. Try [Via server]."
   );
 }

@@ -141,4 +141,4 @@ export function useLocalEmotes() {
 export const myTurnText = (kind: GameId, R: Rules, me: Side) =>
   R.sides[me] === '선공' || R.sides[me] === '후공'
     ? L('내 차례', 'Your turn')
-    : L(`내 차례 (${R.sides[me]})`, `Your turn (${sideName(kind, me)})`);
+    : L(`내 차례(${R.sides[me]})`, `Your turn (${sideName(kind, me)})`);

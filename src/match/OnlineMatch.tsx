@@ -177,10 +177,10 @@ export default function OnlineMatch({
         route.kind === 'lan'
           ? L('같은 와이파이', 'Same Wi-Fi')
           : route.kind === 'direct'
-            ? L('인터넷 직접', 'Direct')
+            ? L('직접 연결', 'Direct')
             : route.kind === 'server'
-              ? L('서버', 'Server')
-              : L('중계', 'Relayed')
+              ? L('서버 연결', 'Server')
+              : L('중계 연결', 'Relayed')
       }${route.rtt !== null ? ` ${route.rtt}ms` : ''}`
     : '';
   /** 지금 보낸 것이 상대에게 닿음 (끊긴 사이 보낸 것은 사라지니 단추를 막음) */
@@ -210,7 +210,7 @@ export default function OnlineMatch({
         ? { title: L('기권했어요', 'You resigned'), sub: '' }
         : {
             title: L('이겼어요', 'You won'),
-            sub: L('상대 기권', 'Opponent resigned'),
+            sub: L('상대가 기권했어요', 'Opponent resigned'),
           };
     if (winner === null || !g) return null;
     return {
@@ -233,7 +233,7 @@ export default function OnlineMatch({
         )
       : s.mismatch
         ? L(
-            '버전이 달라요. 새로 고침해 주세요',
+            '상대와 버전이 달라요. 새로고침해 주세요',
             'Version mismatch. Please refresh'
           )
         : !s.started || !g || !R
@@ -249,7 +249,7 @@ export default function OnlineMatch({
   const asking = s.ask?.by === 'me';
   /** 내가 게임 바꾸기를 청해 답을 기다리는 중 */
   const switching = asking && s.ask?.what === 'rematch' && !!s.ask.game;
-  const switchLabel = L('바꾸기 요청 중…', 'Switch requested…');
+  const switchLabel = L('게임 바꾸자고 하는 중…', 'Switch requested…');
   /** 상대의 요청: 가운데 창으로 (답할 때까지 판을 막음) */
   const request =
     // 연결이 끊긴 동안은 안 띄움 (답이 가지 않고, 다시 연결 단추를 가리지 않게)
@@ -291,7 +291,7 @@ export default function OnlineMatch({
         players={[
           {
             icon: s.kind ? UI.icon(me) : '',
-            name: L(`나 (${sideOf(me)})`, `You (${sideOf(me)})`),
+            name: L(`나(${sideOf(me)})`, `You (${sideOf(me)})`),
             active: s.started && !done && (!!UI.together || turn === me),
             bubble: said('me'),
             emote: emotePop(myEmote),
@@ -363,7 +363,7 @@ export default function OnlineMatch({
               onClick={() => send({ t: 'ask', what: 'undo' })}
             >
               {asking && s.ask?.what === 'undo'
-                ? L('무르기 요청 중…', 'Undo requested…')
+                ? L('대답 기다리는 중…', 'Undo requested…')
                 : L('무르기', 'Undo')}
             </Button>
           )
@@ -371,13 +371,13 @@ export default function OnlineMatch({
         newGame={{
           label:
             asking && s.ask?.what === 'rematch' && !switching
-              ? L('새 게임 요청 중…', 'New game requested…')
+              ? L('대답 기다리는 중…', 'New game requested…')
               : L('새 게임', 'New game'),
           enabled: live && !s.ask && s.started,
           ask: done
             ? null
             : L(
-                '새 게임을 요청할까요? 상대가 받으면 지금 게임은 끝나요',
+                '새 게임을 하자고 할까요? 상대가 받으면 지금 게임은 끝나요',
                 'Ask for a new game? If your opponent accepts, this game ends.'
               ),
           onNew: () => send({ t: 'ask', what: 'rematch' }),
@@ -417,8 +417,8 @@ export default function OnlineMatch({
                   label: switching
                     ? switchLabel
                     : asking
-                      ? L('새 게임 요청 중…', 'New game requested…')
-                      : L('한 게임 더 (순서 바꿔서)', 'Rematch (swap sides)'),
+                      ? L('대답 기다리는 중…', 'New game requested…')
+                      : L('한 게임 더(순서 바꿔서)', 'Rematch (swap sides)'),
                   disabled: !!s.ask,
                   onClick: () => send({ t: 'ask', what: 'rematch' }),
                 },

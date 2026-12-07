@@ -292,7 +292,7 @@ describe('장군·외통·빅장·한수쉼', () => {
     expect(a.result).toBeNull();
     const b = play(a, PASS)!;
     expect(b.result).toBe('h');
-    expect(b.reason).toBe('둘 다 쉼');
+    expect(b.reason).toBe('둘 다 한 수 쉼');
     expect(b.score).toEqual([72, 73.5]);
   });
   it('같은 판이 세 번이면 점수로', () => {
@@ -304,7 +304,7 @@ describe('장군·외통·빅장·한수쉼', () => {
       g = go(g, [2, 6], [0, 7]);
     }
     expect(g.result).toBe('h');
-    expect(g.reason).toBe('같은 수 반복');
+    expect(g.reason).toBe('같은 국면 3번');
   });
   it('점수와 잡힌 기물', () => {
     const g = board([

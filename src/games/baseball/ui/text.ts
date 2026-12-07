@@ -159,7 +159,7 @@ export const PITCH_NOTE: [string, string][] = [
   ['느리게 가라앉음', 'Slow and sinking'],
   ['끝에서 살짝', 'Late, small cut'],
   ['옆으로 훨씬 크게', 'Huge sweep'],
-  ['느리게 무지개', 'Slow rainbow lob'],
+  ['느리게 크게 포물선', 'Slow rainbow lob'],
   ['끝에서 뚝', 'Late, sharp drop'],
   ['팔 쪽으로 가라앉음', 'Runs and sinks'],
   ['이리저리 흔들림', 'Flutters unpredictably'],
@@ -218,11 +218,11 @@ export function hintText({
       : readyBat && bunt && !batting
         ? touch
           ? L(
-              '번트: 누르고 있으면 공이 올 때 대요 · 끌어서 높이 맞추기',
+              '번트: 누르고 있으면 공이 올 때 대요. 끌어서 높이를 맞춰요',
               'Bunt: hold and it squares as the ball arrives · drag to match height'
             )
           : L(
-              '번트: B를 누르고 있으면 공이 올 때 저절로 대요. 마우스·방향키로 배트 높이를 공에 맞춰요 (떼면 거둬들임)',
+              '번트: B를 누르고 있으면 공이 올 때 대요. 배트 높이는 마우스나 방향키로 맞춰요',
               'Bunt: hold B and the bat squares as the ball arrives. Move it to the ball with the mouse/arrows (let go to pull back)'
             )
         : rest && myTurn && pending === null
@@ -231,44 +231,44 @@ export function hintText({
             ? touch
               ? meter !== null
                 ? L(
-                    '막대가 가운데일 때 [멈춰 던지기]·경기장을 눌러요 (어긋날수록 빗나감)',
+                    '막대가 가운데 올 때 [멈춰 던지기]를 눌러요',
                     'Tap Release (or the field) when the bar is centered (off-center = wild)'
                   )
                 : L(
-                    '경기장을 눌러 코스 · 아래에서 구종 · [던지기]로 타이밍 막대',
+                    '경기장을 눌러 코스를, 아래에서 구종을 고르고 [던지기]',
                     'Tap the field for a spot · pick a pitch below · Pitch for the timing bar'
                   )
               : meter !== null
                 ? L(
-                    '막대가 가운데일 때 Space·클릭 (어긋날수록 빗나감)',
+                    '막대가 가운데 올 때 Space나 클릭',
                     'Space/click when the bar is centered (off-center = wild)'
                   )
                 : L(
-                    '코스: 클릭·방향키 · 구종: 1·2·3 · 던지기: 한 번 더 클릭·Space → 타이밍 막대',
+                    '클릭·방향키로 코스, 1·2·3으로 구종, 한 번 더 클릭하면 던져요',
                     'Spot: click/arrows · Pitch: 1·2·3 · Throw: click again/Space → timing bar'
                   )
             : batting
               ? touch
                 ? L(
                     bunt
-                      ? '번트: 누르고 있으면 공이 올 때 대요 · 끌어서 높이 맞추기'
-                      : '공이 올 때 경기장을 톡 (일찍 당겨치기 · 늦게 밀어치기) · 방향은 아래 단추',
+                      ? '번트: 누르고 있으면 공이 올 때 대요. 끌어서 높이를 맞춰요'
+                      : '공이 올 때 경기장을 톡(일찍 당겨치기 · 늦게 밀어치기) · 방향은 아래 단추',
                     bunt
                       ? 'Bunt: hold and it squares as the ball arrives · drag to match height'
                       : 'Tap the field as the ball arrives (early pulls, late goes oppo) · or use the buttons'
                   )
                 : bunt
                   ? L(
-                      '번트: B를 누르고 있으면 공이 올 때 저절로 대요. 마우스·방향키로 배트 높이를 공에 맞춰요 (떼면 거둬들임)',
+                      '번트: B를 누르고 있으면 공이 올 때 대요. 배트 높이는 마우스나 방향키로 맞춰요',
                       'Bunt: hold B and the bat squares as the ball arrives. Move it to the ball with the mouse/arrows (let go to pull back)'
                     )
                   : derby
                     ? L(
-                        '배트: 마우스·방향키 · 왼쪽 클릭 (Z)은 왼쪽, 오른쪽 클릭 (X)은 오른쪽으로 침 · Space 당겨치기',
+                        '마우스·방향키로 배트 이동 · 왼쪽 클릭(Z)은 왼쪽, 오른쪽 클릭(X)은 오른쪽으로 쳐요 · Space 당겨치기',
                         'Bat: mouse/arrows · Left click (Z) hits to the left, right click (X) to the right · Space pulls'
                       )
                     : L(
-                        '배트: 마우스·방향키 · 왼쪽 클릭 (Z)은 왼쪽, 오른쪽 클릭 (X)은 오른쪽으로 침 · Space 당겨치기 · B 누르는 동안 번트',
+                        '마우스·방향키로 배트 이동 · 왼쪽 클릭(Z)은 왼쪽, 오른쪽 클릭(X)은 오른쪽으로 쳐요 · Space 당겨치기 · B 꾹 눌러 번트',
                         'Bat: mouse/arrows · Left click (Z) hits to the left, right click (X) to the right · Space pulls · hold B to bunt'
                       )
               : result === null
@@ -276,13 +276,13 @@ export function hintText({
                   ? readyBat
                     ? derby
                       ? L(
-                          '배팅볼 투수가 준비 중… 배트 자리를 미리 맞춰 두세요',
+                          '배팅볼 투수가 준비 중… 배트를 미리 맞춰 둬요',
                           'BP pitcher is getting ready… set your bat'
                         )
                       : L(
                           touch
                             ? '투수가 고르는 중… 배트를 미리 맞춰요 · 경기장을 꾹 누르면 번트'
-                            : '투수가 공을 고르는 중… 배트 자리를 미리 맞춰 두세요',
+                            : '투수가 공을 고르는 중… 배트를 미리 맞춰 둬요',
                           touch
                             ? 'Pitcher is choosing… set your bat · hold the field to bunt'
                             : 'Pitcher is choosing… set your bat position'

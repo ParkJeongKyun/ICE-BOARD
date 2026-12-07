@@ -33,7 +33,6 @@ import { L } from '../../app/i18n';
 import { drawFx, ring, snow, type Fx } from '../../engine/iceFx';
 import { Button, C } from '../../app/theme';
 
-const sideLabel = (x: Side) => (x === 0 ? L('선공', '1st') : L('후공', '2nd'));
 /** 배 이름 (영어): SHIP_NAMES 차례대로 */
 const SHIP_EN = ['Carrier', 'Battleship', 'Cruiser', 'Submarine', 'Destroyer'];
 const FPS = 24;
@@ -260,7 +259,7 @@ export default function BattleBoard({
       game.fleets[target]![i].includes(m)
     );
     if (sunk !== undefined)
-      say(L(`격침! (${SHIP_NAMES[sunk]})`, `Sunk! (${SHIP_EN[sunk]})`), true);
+      say(L(`${SHIP_NAMES[sunk]} 격침!`, `${SHIP_EN[sunk]} sunk!`), true);
     else if (shotAt(game, shooter, m) === 'hit') say(L('명중!', 'Hit!'));
   }, [game, say, hush]);
 
@@ -303,10 +302,7 @@ export default function BattleBoard({
       return (
         <Wrap>
           <p className="note">
-            {L(
-              `${sideLabel(game.turn)}이 배를 놓는 중…`,
-              `${sideLabel(game.turn)} is placing ships…`
-            )}
+            {L('상대가 배를 놓는 중…', 'Opponent is placing ships…')}
           </p>
         </Wrap>
       );
@@ -315,7 +311,7 @@ export default function BattleBoard({
         <Sea state={preview} label={L('내 배 놓기', 'Place your ships')} />
         <div className="row">
           <Button onClick={() => setSeed(newSeed())}>
-            {L('다시 섞기', 'Shuffle')}
+            {L('다시 놓기', 'Shuffle')}
           </Button>
           <Button $tone="ice" onClick={() => onMove(PLACE + seed)}>
             {L('이대로 확정', 'Confirm')}
@@ -323,7 +319,7 @@ export default function BattleBoard({
         </div>
         <p className="note">
           {L(
-            '배 다섯 척 (5·4·3·3·2칸)은 서로 닿지 않게 놓여요',
+            '배 다섯 척(5·4·3·3·2칸)은 서로 닿지 않게 놓여요',
             'Five ships (5·4·3·3·2) are placed without touching'
           )}
         </p>

@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import type { GameId } from '../games/rules';
 import { gameIcon } from './gameIcon';
-import { GAME_ORDER, PICK_ORDER, gameName } from '../games/registry';
+import { PICK_ORDER, gameName } from '../games/registry';
 import { isFontReady, whenFontReady } from '../games/janggi/pixel';
 import { C } from '../app/theme';
 
@@ -42,7 +42,7 @@ export default function OgCard({ kind }: { kind: GameId | 'home' }) {
             ))}
           </div>
           <p className="sub">
-            {GAME_ORDER.map((k) => gameName(k)).join(' · ')} · 테트리스
+            {PICK_ORDER.map((k) => gameName(k)).join(' · ')}
           </p>
         </div>
       ) : (
@@ -53,7 +53,7 @@ export default function OgCard({ kind }: { kind: GameId | 'home' }) {
           <div className="text">
             <h1>ICE BOARD</h1>
             <p className="big">{gameName(kind)} 한 게임 어때요?</p>
-            <p className="sub">링크만 누르면 바로 대결 · 설치 없음</p>
+            <p className="sub">링크만 누르면 바로 시작, 설치 없이</p>
           </div>
         </div>
       )}

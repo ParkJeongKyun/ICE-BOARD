@@ -173,7 +173,7 @@ export default function CardBoard({
     else if (rankOf(c) === 7)
       say(
         L(
-          `${SUITS[suitChoice(m)]}로 바꿈`,
+          `${SUITS[suitChoice(m)]}로 바꿨어요`,
           `Suit changed to ${SUITS[suitChoice(m)]}`
         )
       );
@@ -277,7 +277,7 @@ export default function CardBoard({
               )}
               {forced !== null && (
                 <Chip data-red={forced === 1 || forced === 2}>
-                  {L(`${SUITS[forced]} 만`, `${SUITS[forced]} only`)}
+                  {L(`${SUITS[forced]}만`, `${SUITS[forced]} only`)}
                 </Chip>
               )}
               {game.free && game.attack === 0 && (
@@ -322,7 +322,7 @@ export default function CardBoard({
             onClick={() => onMove(DRAW)}
           >
             {game.attack > 0
-              ? L(`공격 받기 +${game.attack}`, `Take attack +${game.attack}`)
+              ? L(`${game.attack}장 받기`, `Draw ${game.attack}`)
               : L('카드 받기', 'Draw card')}
           </Button>
           <small>

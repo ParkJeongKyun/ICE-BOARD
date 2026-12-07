@@ -178,7 +178,7 @@ export function LastPitch({
     : kindOf(swing) === BUNT
       ? L('번트', 'Bunt')
       : t.grade === 0
-        ? L('정타 타이밍', 'On time')
+        ? L('타이밍 딱 맞음', 'On time')
         : t.late > 0
           ? L(`${Math.round(t.late)}ms 늦음`, `${Math.round(t.late)}ms late`)
           : L(
@@ -190,7 +190,7 @@ export function LastPitch({
     ? null
     : t && t.grade === 3
       ? L('헛스윙 · 타이밍이 빗나감', 'Miss · timing')
-      : L('헛스윙 · 자리가 빗나감', 'Miss · bat position');
+      : L('헛스윙 · 배트 위치가 빗나감', 'Miss · bat position');
   const label = why ? `${timing} · ${why}` : timing;
   // 큰 화면의 칸과 같은 비율 (실제 스트라이크존처럼 세로로 긴 칸): 칸 너비 10, 높이 CELL_H
   const cell = (z: number) => [(z % GRID) * 10, Math.floor(z / GRID) * CELL_H];

@@ -122,7 +122,7 @@ export default function AiMatch({
       players={[
         {
           icon: UI.icon(me),
-          name: L(`나 (${sideName(kind, me)})`, `You (${sideName(kind, me)})`),
+          name: L(`나(${sideName(kind, me)})`, `You (${sideName(kind, me)})`),
           active: myTurn,
           bubble: chat.bubble,
           emote: emote.mine,
@@ -131,7 +131,7 @@ export default function AiMatch({
         {
           icon: UI.icon(cpu),
           name: L(
-            `컴퓨터 (${sideName(kind, cpu)})`,
+            `컴퓨터(${sideName(kind, cpu)})`,
             `Computer (${sideName(kind, cpu)})`
           ),
           active: cpuTurn,

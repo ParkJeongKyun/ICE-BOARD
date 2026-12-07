@@ -148,7 +148,7 @@ export default function MatchView({
       online !== 'on' ||
       (await ask(
         L(
-          '대전에서 나갈까요? 연결이 끊겨요',
+          '나갈까요? 상대와 연결이 끊겨요',
           'Leave the match? You will be disconnected'
         ),
         L('나가기', 'Leave'),
@@ -274,7 +274,10 @@ export default function MatchView({
               disabled={!resign.enabled}
               onClick={async () =>
                 (await ask(
-                  L('기권할까요?', 'Resign?'),
+                  L(
+                    '기권할까요? 이 게임은 지게 돼요',
+                    'Resign? You will lose this game.'
+                  ),
                   L('기권', 'Resign'),
                   true
                 )) && resign.onResign()

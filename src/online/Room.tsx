@@ -282,8 +282,8 @@ export default function Room({
             </b>
             <small>
               {v === 'p2p'
-                ? L('브라우저끼리 직접 연결', 'Direct, browser to browser')
-                : L('막힌 네트워크에서도 연결', 'Works on restricted networks')}
+                ? L('브라우저끼리 바로 연결', 'Direct, browser to browser')
+                : L('직접 연결이 안 될 때', "When direct doesn't work")}
             </small>
           </button>
         ))}
@@ -305,7 +305,7 @@ export default function Room({
             <div className="row">
               <Button $tone="ice" disabled={!code} onClick={share}>
                 {copied
-                  ? L('링크 복사됨', 'Link copied')
+                  ? L('링크를 복사했어요', 'Link copied')
                   : L('공유하기', 'Share')}
               </Button>
               <Button

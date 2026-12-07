@@ -237,7 +237,7 @@ export default function OthelloBoard({
     }
     const last = game.moves.at(-1)!;
     if (last === PASS)
-      return say(L('둘 곳이 없어 넘겼어요', 'No moves — passed'));
+      return say(L('둘 곳이 없어 차례를 넘겼어요', 'No moves — passed'));
     live.current.placedAt = performance.now();
     live.current.fresh = true;
     if (game.flipped.length >= 5)

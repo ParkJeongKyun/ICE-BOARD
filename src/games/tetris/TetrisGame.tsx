@@ -115,7 +115,7 @@ export default function TetrisGame({ onExit }: { onExit: () => void }) {
         buzz(n === 4 ? 40 : 15);
         if (n === 4) say(L('테트리스!', 'Tetris!'), true);
         else if (g.combo > 0)
-          say(L(`연속 ${g.combo + 1}`, `Combo ${g.combo + 1}`));
+          say(L(`${g.combo + 1} 콤보`, `Combo ${g.combo + 1}`));
       }
       if (g.level > before.level) say(L(`레벨 ${g.level}`, `Level ${g.level}`));
       if (
@@ -427,7 +427,7 @@ export default function TetrisGame({ onExit }: { onExit: () => void }) {
             if (
               await ask(
                 L(
-                  '그만할까요? 이번 게임은 사라져요',
+                  '그만할까요? 지금 게임은 사라져요',
                   'Quit? This game will be lost'
                 ),
                 L('나가기', 'Quit'),
@@ -497,11 +497,13 @@ export default function TetrisGame({ onExit }: { onExit: () => void }) {
                 role="dialog"
                 data-pause
                 aria-label={
-                  g.over ? L('끝', 'Game over') : L('일시정지', 'Paused')
+                  g.over ? L('게임 오버', 'Game over') : L('일시정지', 'Paused')
                 }
               >
                 <h2>
-                  {g.over ? L('끝!', 'Game over') : L('일시정지', 'Paused')}
+                  {g.over
+                    ? L('게임 오버', 'Game over')
+                    : L('일시정지', 'Paused')}
                 </h2>
                 {g.over && (
                   <p>
@@ -554,7 +556,7 @@ export default function TetrisGame({ onExit }: { onExit: () => void }) {
                 {phone && !g.over && (
                   <p className="tip">
                     {L(
-                      '판 둘레 어디든 끌면 이동 · 톡 회전 · 아래로 쓸기 떨어뜨리기 · 위로 쓸기 보관',
+                      '끌기 이동 · 톡 회전 · 아래로 쓸기 떨어뜨리기 · 위로 쓸기 보관',
                       'Drag anywhere: move · tap: rotate · flick down: drop · flick up: hold'
                     )}
                   </p>
@@ -567,11 +569,11 @@ export default function TetrisGame({ onExit }: { onExit: () => void }) {
         <p className="keys">
           {phone
             ? L(
-                '끌기: 이동 · 톡: 회전 · ↓ 쓸기: 떨어뜨리기 · ↑ 쓸기: 보관',
+                '끌기 이동 · 톡 회전 · 아래로 쓸기 떨어뜨리기 · 위로 쓸기 보관',
                 'Drag: move · tap: rotate · flick ↓: drop · flick ↑: hold'
               )
             : L(
-                '←→ 이동 · ↓ 천천히 · Space 떨어뜨리기 · ↑·X 회전 · Z 반대 · C 보관 · P 멈춤',
+                '←→ 이동 · ↓ 천천히 · Space 떨어뜨리기 · ↑·X 회전 · Z 반대 · C 보관 · P 일시정지',
                 '←→ move · ↓ soft · Space drop · ↑/X rotate · Z back · C hold · P pause'
               )}
         </p>

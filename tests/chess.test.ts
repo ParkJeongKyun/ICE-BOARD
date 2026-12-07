@@ -93,13 +93,13 @@ describe('체스 규칙', () => {
     // e2e4 직후 (앙파상 칸 e3, 잡을 흑 폰 없음)와 말이 돌아온 뒤가 같은 판
     const g = line('e2e4 g8f6 g1f3 f6g8 f3g1 g8f6 g1f3 f6g8 f3g1');
     expect(g.result).toBe('draw');
-    expect(g.reason).toBe('3회 반복');
+    expect(g.reason).toBe('같은 국면 3번');
   });
 
   it('3회 반복은 무승부', () => {
     const g = line('g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8');
     expect(g.result).toBe('draw');
-    expect(g.reason).toBe('3회 반복');
+    expect(g.reason).toBe('같은 국면 3번');
   });
 
   it('체크를 못 피하는 수·남의 차례 수는 못 둠, 기록으로 같은 판', () => {
