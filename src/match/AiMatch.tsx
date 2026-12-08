@@ -29,6 +29,7 @@ import {
   useResultShow,
 } from './hooks';
 import Emotes from './Emotes';
+import { useGameTrack } from './gameTrack';
 import MatchView from './MatchView';
 
 export default function AiMatch({
@@ -56,6 +57,20 @@ export default function AiMatch({
   const [me, setMe] = useState<Side>(() => resume?.me ?? pickSide());
   const [flat, toggleFlat] = useFlat();
   const winner = R.winner(game);
+  useGameTrack({
+    game: kind,
+    play: 'ai',
+    level,
+    moves: game.moves.length,
+    result:
+      winner === null
+        ? null
+        : winner === 'draw'
+          ? 'draw'
+          : winner === me
+            ? 'win'
+            : 'lose',
+  });
   const [showResult, setShowResult] = useResultShow(
     `${winner}`,
     false,

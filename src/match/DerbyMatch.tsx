@@ -4,7 +4,7 @@
  * 라운드가 끝나면 결과 창에 순위·맞대결 기록, [다음 라운드]로 이어 감, 대회가 끝나면 우승자
  * 한 라운드 최다 홈런·가장 먼 홈런·우승 횟수는 이 브라우저에 저장 (첫 화면에 보임)
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import {
   newDerbyRound,
@@ -40,6 +40,7 @@ import { C } from '../app/theme';
 import { distText, useDistUnit } from '../app/units';
 import { useHold } from './hold';
 import { useResultShow } from './hooks';
+import { track } from '../net/telemetry';
 import MatchView from './MatchView';
 
 /** 타자 이름: 나는 온라인 이름 (없으면 '나'), 컴퓨터는 대회마다 정한 이름 */
@@ -125,6 +126,24 @@ export default function DerbyMatch({
     });
   }, [after, game.derby, tour.champ]);
 
+  // 애널리틱스: 대회 하나가 한 게임 (시작: 처음·새 대회, 끝: 내 대회가 끝난 라운드에서 한 번)
+  const tracked = useRef<number | null>(null);
+  useEffect(() => {
+    if (!after || myRound(after) || tracked.current === no) return;
+    tracked.current = no;
+    track('game_end', {
+      game: 'derby',
+      play: 'solo',
+      level,
+      result: after.champ === ME ? 'win' : 'lose',
+    });
+  }, [after, no, level]);
+  useEffect(() => {
+    track('game_start', { game: 'derby', play: 'solo', level });
+    // 처음 한 번 (새 대회는 아래 restart·next에서)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const [showResult, setShowResult] = useResultShow(
     `${no}:${over}`,
     false,
@@ -143,12 +162,15 @@ export default function DerbyMatch({
   );
 
   const next = () => {
-    const t = after && myRound(after) ? after : newTour(level, tour.bp);
+    const goOn = !!after && !!myRound(after);
+    const t = goOn ? after : newTour(level, tour.bp);
+    if (!goOn) track('game_start', { game: 'derby', play: 'solo', level });
     setTour(t);
     setGame(roundGame(myRound(t)));
     setNo((n) => n + 1);
   };
   const restart = () => {
+    track('game_start', { game: 'derby', play: 'solo', level });
     const t = newTour(level, tour.bp);
     setTour(t);
     setGame(roundGame(myRound(t)));

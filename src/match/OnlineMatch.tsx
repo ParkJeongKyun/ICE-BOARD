@@ -50,6 +50,7 @@ import {
 import MatchView from './MatchView';
 import RequestDialog from './RequestDialog';
 import { Prompt } from './matchStyles';
+import { useGameTrack } from './gameTrack';
 import { useRoute } from './route';
 
 export default function OnlineMatch({
@@ -198,6 +199,22 @@ export default function OnlineMatch({
   const k = s.kind ?? 'omok';
   const UI = GAMES[k];
   const winner = g && R ? R.winner(g) : null;
+  useGameTrack({
+    game: k,
+    play: 'online',
+    moves: s.started && g ? g.moves.length : -1,
+    result: s.resigned
+      ? s.resigned === 'me'
+        ? 'lose'
+        : 'win'
+      : winner === null
+        ? null
+        : winner === 'draw'
+          ? 'draw'
+          : winner === me
+            ? 'win'
+            : 'lose',
+  });
   const turn = g && R ? R.toMove(g) : 0;
   const playable = canMove(s) && !lost && !shaky;
   // 상대가 청한 걸 답하기 전에는 저절로 두지 않음 (두면 상대의 무르기 청을 거절한 셈이 됨)

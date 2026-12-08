@@ -17,6 +17,7 @@ import { josa, L } from '../app/i18n';
 import { loadLocal, saveLocal } from '../app/store';
 import { Button } from '../app/theme';
 import { useAutoMove, useFlat, useLocalChat, useResultShow } from './hooks';
+import { useGameTrack } from './gameTrack';
 import MatchView from './MatchView';
 
 export default function LocalMatch({
@@ -33,6 +34,12 @@ export default function LocalMatch({
   useEffect(() => saveLocal(kind, game), [kind, game]);
   const [flat, toggleFlat] = useFlat();
   const winner = R.winner(game);
+  useGameTrack({
+    game: kind,
+    play: 'local',
+    moves: game.moves.length,
+    result: winner === null ? null : winner === 'draw' ? 'draw' : 'done',
+  });
   const [showResult, setShowResult] = useResultShow(
     `${winner}`,
     false,

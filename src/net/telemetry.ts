@@ -1,6 +1,7 @@
 /*
  * 버그 추적 (Google Analytics 이벤트): 온라인 연결이 안 되거나 끊긴 이유, 화면 오류를 모음
  * 개인을 알 수 없는 값만 보냄: 정해 둔 이름 (KEYS)의 짧은 값 (종류·개수·시간·버전)만, 그 밖의 이름은 버림
+ * 연결 진단·화면 오류와 함께, 게임 시작·끝 (어떤 게임을 어떤 방식으로, 결과)도 셈
  *   보내지 않는 것: IP·포트, 연결 후보·SDP 원문, 방 번호, 이름, 채팅, 주소의 ?·# 뒤
  *   글 값은 주소처럼 보이는 것 (IP, 긴 숫자, 주소의 ?·# 뒤, 메일)을 지우고 100자까지
  * GA는 배포 주소 (board.ice-forensic.com)에서만 붙어서 (index.html) 로컬 개발·테스트에서는 아무것도 보내지 않음
@@ -22,7 +23,16 @@ export type Event =
   /** 판이 어긋나 맞추기를 청함 */
   | 'net_desync'
   /** 화면 오류 (불러오기 실패·잡히지 않은 오류) */
-  | 'app_error';
+  | 'app_error'
+  /** 게임 시작 (새 판): 게임 종류·방식·난이도 */
+  | 'game_start'
+  /** 게임 끝: 결과 (이김·짐·비김·끝)·수 개수 */
+  | 'game_end';
+
+/** 게임 방식: 컴퓨터와 · 한 화면 둘이 · 온라인 · 혼자 (홈런더비·테트리스) */
+export type Play = 'ai' | 'local' | 'online' | 'solo';
+/** 게임 결과 (내 쪽에서): 한 화면 둘이·혼자는 done */
+export type GameResult = 'win' | 'lose' | 'draw' | 'done';
 
 /** 보낼 수 있는 값의 이름 (GA 맞춤 측정기준으로 등록하는 이름) */
 const KEYS = new Set([
@@ -53,6 +63,11 @@ const KEYS = new Set([
   'msg', // 오류 글 (주소·숫자 지움)
   'app_v',
   'net_v',
+  'play', // 게임 방식: ai · local · online · solo
+  'level', // 난이도: easy · normal · hard
+  'result', // 게임 결과: win · lose · draw · done
+  'moves', // 둔 수 개수
+  'score', // 테트리스 점수
 ]);
 
 /** 글 값에서 개인을 알 수 있는 것을 지움: 주소의 ?·# 뒤, 메일, IPv4·IPv6, 5자리 넘는 숫자 (방 번호·포트·코드) */
@@ -74,7 +89,7 @@ type Gtag = (
 ) => void;
 
 let sent = 0;
-const MAX_EVENTS = 40;
+const MAX_EVENTS = 60;
 
 /** 이벤트 하나 (정해 둔 이름의 값만, 글은 지우고 줄여서) */
 export function track(name: Event, params: Record<string, Val> = {}) {
