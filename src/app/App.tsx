@@ -4,14 +4,25 @@
  * - 새로 고침: 컴퓨터와·한 화면 2인 판 안이었으면 그 판으로 바로, 온라인은 첫 화면에서 "다시 연결"
  * - 온라인 연결이 끊기면 판을 들고 연결 화면으로 (새 방으로 다시 이으면 방장 기록으로 이어 둠)
  */
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import {
+  Suspense,
+  startTransition,
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
 import type { Level } from '../games/omok/ai';
 import { isGameId, type AnyGame, type GameId, type Side } from '../games/rules';
 import type { Conn } from '../net/conn';
 import type { Role, Session } from '../net/session';
 import { roomFromHash } from '../online/links';
 import { GAMES, preloadBoards, type PickId } from '../games/registry';
-import { LoadFail, lazyLoad, whenIdle } from '../components/lazyLoad';
+import {
+  LoadFail,
+  Loading,
+  lazyLoad,
+  whenIdle,
+} from '../components/lazyLoad';
 import Home from '../screens/Home';
 import { AiMatch, LocalMatch, OnlineMatch } from '../match';
 import {
@@ -151,6 +162,15 @@ export default function App() {
     });
   }, []);
 
+  /**
+   * 첫 화면에서 고르면: 따로 받는 화면 (테트리스·홈런더비·방)은 다 받을 때까지 첫 화면을 그대로 둠 (빈 화면을 거치지 않게)
+   * 판 (컴퓨터와·한 화면 둘이)은 바로 바꿈: 판 틀은 이미 있고, 판을 받다 실패해 새로 고쳐도 그 판으로 돌아오게
+   */
+  const go = useCallback((s: Screen) => {
+    if (s.t === 'ai' || s.t === 'local') setScreen(s);
+    else startTransition(() => setScreen(s));
+  }, []);
+
   // 첫 화면이 뜬 뒤 쉬는 틈에 나머지 화면을 미리 받아 둠
   useEffect(
     () =>
@@ -166,7 +186,7 @@ export default function App() {
       {/* 바탕 글꼴·색은 화면을 받는 동안에도 그대로 (Suspense 밖) */}
       <Global />
       <LoadFail>
-        <Suspense fallback={null}>
+        <Suspense fallback={<Loading />}>
           {screen.t === 'home' && (
             <Home
               name={name}
@@ -191,14 +211,14 @@ export default function App() {
               }}
               onPick={(p) => {
                 // 테트리스 (혼자 하기)는 따로, 나머지는 1대1 게임
-                if (p === 'solo') return setScreen({ t: 'solo' });
-                if (p === 'derby') return setScreen({ t: 'derby', level });
+                if (p === 'solo') return go({ t: 'solo' });
+                if (p === 'derby') return go({ t: 'derby', level });
                 if (kind === 'tetris') return;
                 // 홈런더비 카드의 온라인 단추: 친구와 1대1 (duel)
                 if (kind === 'derby') {
                   if (p !== 'host' && p !== 'guest') return;
                   saveOnline(null);
-                  return setScreen({
+                  return go({
                     t: 'room',
                     role: p,
                     kind: p === 'host' ? 'duel' : null,
@@ -207,12 +227,12 @@ export default function App() {
                 if (p === 'ai') {
                   // 새로 시작 (이어하기는 onResume)
                   saveAi(null);
-                  setScreen({ t: 'ai', kind, level });
-                } else if (p === 'local') setScreen({ t: 'local', kind });
+                  go({ t: 'ai', kind, level });
+                } else if (p === 'local') go({ t: 'local', kind });
                 else {
                   // 새 온라인 대국: 전에 저장한 대국은 버림
                   saveOnline(null);
-                  setScreen({
+                  go({
                     t: 'room',
                     role: p,
                     kind: p === 'host' ? kind : null,
@@ -220,7 +240,7 @@ export default function App() {
                 }
               }}
               onResume={(r) =>
-                setScreen(
+                go(
                   r.t === 'ai'
                     ? {
                         t: 'ai',

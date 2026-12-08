@@ -8,6 +8,7 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameId } from '../games/rules';
 import { useConfirm } from '../components/Confirm';
+import { Loading } from '../components/lazyLoad';
 import { LeaveContext } from './leave';
 import { useEscape } from '../components/escape';
 import GamePicker from './GamePicker';
@@ -241,7 +242,7 @@ export default function MatchView({
         </section>
 
         <section className="stage">
-          <Suspense fallback={null}>{board}</Suspense>
+          <Suspense fallback={<Loading />}>{board}</Suspense>
         </section>
 
         <section className="bar">

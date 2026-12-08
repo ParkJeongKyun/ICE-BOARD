@@ -1,9 +1,17 @@
 /*
  * 화면 나눠 받기 (React.lazy): 첫 화면에 없는 화면은 열 때 받되
  * - 첫 화면이 뜬 뒤 쉬는 틈에 미리 받아 둠 (온라인 대전 중 게임을 바꿔도 기다리지 않고, 그사이 새 판본이 올라와도 옛 파일을 이미 가짐)
+ * - 이미 받아 둔 화면은 바로 그림 (React.lazy는 받아 둔 뒤에도 처음 한 번은 빈 화면을 거쳐 깜빡임)
  * - 받기에 실패하면 (새 판본 배포로 옛 파일이 사라짐·잠깐 끊김) 한 번 새로 고침, 그래도 안 되면 안내 화면
  */
-import { Component, lazy, type ComponentType, type ReactNode } from 'react';
+import {
+  Component,
+  lazy,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { trackError } from '../net/telemetry';
 import { L } from '../app/i18n';
 import { Button, C } from '../app/theme';
@@ -27,20 +35,48 @@ export function lazyLoad<T extends ComponentType<any>>(
   load: () => Promise<{ default: T }>
 ) {
   let got: Promise<{ default: T }> | null = null;
+  let done: T | null = null;
   // 실패하면 다음에 다시 받게 (잡아 둔 실패를 그대로 돌려주지 않음)
   const get = () =>
-    (got ??= load().catch((e) => {
-      got = null;
-      throw e;
-    }));
-  const C = lazy(() =>
+    (got ??= load().then(
+      (m) => ((done = m.default), m),
+      (e) => {
+        got = null;
+        throw e;
+      }
+    ));
+  const Lazy = lazy(() =>
     get().catch((e) => {
       // 새로 고침하는 동안은 끝나지 않게 기다림 (실패 화면이 번쩍이지 않게)
       if (reloadOnce()) return new Promise<never>(() => {});
       throw e;
     })
   );
-  return Object.assign(C, { preload: () => void get().catch(() => {}) });
+  function Load(props: ComponentProps<T>) {
+    // 처음 그릴 때 정해 그대로 (도중에 바꾸면 화면이 처음부터 다시 그려짐)
+    const [Comp] = useState<ComponentType<any>>(() => done ?? Lazy);
+    return <Comp {...props} />;
+  }
+  return Object.assign(Load, { preload: () => void get().catch(() => {}) });
+}
+
+/** 받는 동안 (Suspense fallback): 금방 끝나면 아무것도 안 보이고, 0.4초 넘게 걸릴 때만 글이 뜸 */
+export function Loading() {
+  return (
+    <p
+      role="status"
+      style={{
+        margin: 0,
+        padding: '3em 1em',
+        textAlign: 'center',
+        color: C.faint,
+        opacity: 0,
+        animation: 'screen-in 0.2s 0.4s forwards',
+      }}
+    >
+      {L('불러오는 중…', 'Loading…')}
+    </p>
+  );
 }
 
 /** 쉬는 틈에 미리 받기 */

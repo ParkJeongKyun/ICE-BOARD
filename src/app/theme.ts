@@ -51,6 +51,9 @@ export const Global = createGlobalStyle`
   /* 두 번 눌러 확대하지 않게 (단추·판), 입력칸은 글 고르기 가능 */
   button, canvas { touch-action: manipulation; }
   textarea, input { user-select: text; }
+  /* 화면이 바뀌면 새 화면이 살짝 나타남 (뚝 끊기지 않게) */
+  @keyframes screen-in { from { opacity: 0; } to { opacity: 1; } }
+  :where(#root) > * { animation: screen-in 0.18s ease-out; }
   :focus-visible { outline: 2px dashed ${C.accent}; outline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
