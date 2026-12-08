@@ -218,12 +218,12 @@ export function hintText({
       : readyBat && bunt && !batting
         ? touch
           ? L(
-              '번트: 누르고 있으면 공이 올 때 대요. 끌어서 높이를 맞춰요',
-              'Bunt: hold and it squares as the ball arrives · drag to match height'
+              '번트: 누르고 있으면 대요 · 끌어서 높이 맞추기',
+              'Bunt: hold to square · drag to set height'
             )
           : L(
-              '번트: B를 누르고 있으면 공이 올 때 대요. 배트 높이는 마우스나 방향키로 맞춰요',
-              'Bunt: hold B and the bat squares as the ball arrives. Move it to the ball with the mouse/arrows (let go to pull back)'
+              '번트: B를 누르고 있으면 대요 · 높이는 마우스·방향키',
+              'Bunt: hold B to square · mouse/arrows set height'
             )
         : rest && myTurn && pending === null
           ? L('다음 공 준비 중…', 'Getting ready…')
@@ -232,44 +232,44 @@ export function hintText({
               ? meter !== null
                 ? L(
                     '막대가 가운데 올 때 [멈춰 던지기]를 눌러요',
-                    'Tap Release (or the field) when the bar is centered (off-center = wild)'
+                    'Tap Release when the bar is centered'
                   )
                 : L(
-                    '경기장을 눌러 코스를, 아래에서 구종을 고르고 [던지기]',
-                    'Tap the field for a spot · pick a pitch below · Pitch for the timing bar'
+                    '경기장을 눌러 코스, 구종 고르고 [던지기]',
+                    'Tap a spot · pick a pitch · Pitch'
                   )
               : meter !== null
                 ? L(
                     '막대가 가운데 올 때 Space나 클릭',
-                    'Space/click when the bar is centered (off-center = wild)'
+                    'Space/click when the bar is centered'
                   )
                 : L(
-                    '클릭·방향키로 코스, 1·2·3으로 구종, 한 번 더 클릭하면 던져요',
-                    'Spot: click/arrows · Pitch: 1·2·3 · Throw: click again/Space → timing bar'
+                    '코스: 클릭·방향키 · 구종: 1·2·3 · 한 번 더 클릭해 던지기',
+                    'Spot: click/arrows · Pitch: 1·2·3 · click again to throw'
                   )
             : batting
               ? touch
                 ? L(
                     bunt
-                      ? '번트: 누르고 있으면 공이 올 때 대요. 끌어서 높이를 맞춰요'
-                      : '공이 올 때 경기장을 톡(일찍 당겨치기 · 늦게 밀어치기) · 방향은 아래 단추',
+                      ? '번트: 누르고 있으면 대요 · 끌어서 높이 맞추기'
+                      : '공이 올 때 경기장을 톡 · 방향은 아래 단추',
                     bunt
-                      ? 'Bunt: hold and it squares as the ball arrives · drag to match height'
-                      : 'Tap the field as the ball arrives (early pulls, late goes oppo) · or use the buttons'
+                      ? 'Bunt: hold to square · drag to set height'
+                      : 'Tap the field as the ball arrives · or use the buttons'
                   )
                 : bunt
                   ? L(
-                      '번트: B를 누르고 있으면 공이 올 때 대요. 배트 높이는 마우스나 방향키로 맞춰요',
-                      'Bunt: hold B and the bat squares as the ball arrives. Move it to the ball with the mouse/arrows (let go to pull back)'
+                      '번트: B를 누르고 있으면 대요 · 높이는 마우스·방향키',
+                      'Bunt: hold B to square · mouse/arrows set height'
                     )
                   : derby
                     ? L(
-                        '마우스·방향키로 배트 이동 · 왼쪽 클릭(Z)은 왼쪽, 오른쪽 클릭(X)은 오른쪽으로 쳐요 · Space 당겨치기',
-                        'Bat: mouse/arrows · Left click (Z) hits to the left, right click (X) to the right · Space pulls'
+                        '배트: 마우스·방향키 · 치기: 왼쪽/오른쪽 클릭(Z/X) · Space 당겨치기',
+                        'Bat: mouse/arrows · Hit: left/right click (Z/X) · Space pulls'
                       )
                     : L(
-                        '마우스·방향키로 배트 이동 · 왼쪽 클릭(Z)은 왼쪽, 오른쪽 클릭(X)은 오른쪽으로 쳐요 · Space 당겨치기 · B 꾹 눌러 번트',
-                        'Bat: mouse/arrows · Left click (Z) hits to the left, right click (X) to the right · Space pulls · hold B to bunt'
+                        '배트: 마우스·방향키 · 치기: 왼쪽/오른쪽 클릭(Z/X) · Space 당겨치기 · B 번트',
+                        'Bat: mouse/arrows · Hit: left/right click (Z/X) · Space pulls · B bunts'
                       )
               : result === null
                 ? pending === null

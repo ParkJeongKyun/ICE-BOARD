@@ -84,12 +84,12 @@ export function Why({
       {samePlace
         ? lan === 'button'
           ? L(
-              '둘 중 한 명만 아래 [같은 와이파이 연결 켜기]를 눌러 주세요. 그래도 안 되면 한 명이 모바일 데이터(LTE)로 바꾸거나 [서버로 연결]로 해 주세요.',
+              '한 명만 아래 [같은 와이파이 연결 켜기]를 눌러 주세요. 안 되면 한 명이 모바일 데이터(LTE)로 바꾸거나 [서버로 연결]로 해 주세요.',
               "On the same Wi-Fi, tap [Turn on same Wi-Fi mode] below (just one of you). If that doesn't work, have one of you switch to mobile data, or use [Via server]."
             )
           : lan === 'on'
             ? L(
-                '같은 와이파이 연결을 켰는데도 안 돼요. 공유기가 기기끼리 연결을 막고 있을 수 있어요. 한 명이 모바일 데이터(LTE)로 바꾸거나 [서버로 연결]로 해 주세요.',
+                '공유기가 기기끼리 연결을 막고 있을 수 있어요. 한 명이 모바일 데이터(LTE)로 바꾸거나 [서버로 연결]로 해 주세요.',
                 'Same Wi-Fi mode is on but it still failed. The router may be blocking devices from connecting. Have one of you switch to mobile data, or use [Via server].'
               )
             : L(

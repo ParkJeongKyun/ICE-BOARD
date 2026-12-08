@@ -178,47 +178,47 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
         items: [
           L(
             '투수와 타자의 승부만 하는 1이닝 야구예요. 수비와 주루는 알아서 돼요. 원정이 먼저 공격해요.',
-            'Pitcher vs batter only, one inning (no fielding or running). Home pitches first, Away bats first.'
+            'Pitcher vs batter, one inning. Fielding and running are automatic. Away bats first.'
           ),
           L(
-            '투수: 구종과 코스를 고르고, 좌우로 움직이는 타이밍 막대를 가운데에서 멈춰 던져요. 가운데에 가까울수록 빠르고 정확해요(포심 최고 154km/h). 많이 어긋나면 한가운데로 몰리는 실투가 나기도 해요. 2분 안에 안 던지면 볼이에요(피치 클락).',
-            'Pitcher: pick one of your 3 chosen pitches and a location (9×9: 5×5 zone + two rings of balls), then stop the timing bar in the middle. Good timing = faster and on target (four-seam up to 154 km/h); the further off, the slower and wilder, and a badly timed release sometimes hangs over the middle of the zone. No pitch within 2 minutes = a ball (pitch clock).'
+            '투수: 코스와 구종을 고르고, 움직이는 막대를 가운데에서 멈춰 던져요. 가운데에 가까울수록 빠르고 정확해요. 2분 안에 안 던지면 볼이에요.',
+            'Pitcher: pick a spot and a pitch, then stop the moving bar in the middle. Closer to the middle is faster and more accurate. No pitch in 2 minutes is a ball.'
           ),
           L(
-            '게임을 시작할 때 내 선수를 골라요. 던지는 손, 치는 손, 투구 폼, 구종을 정해요. 포심은 기본이고, 나머지 23가지 중 2가지를 더 골라요. 구종마다 빠르기와 휘는 모양이 달라요. 왼손 투수는 휘는 방향이 반대예요.',
-            'At the start of each game, pick your player: throwing and batting hand, arm slot and pitches. Everyone has the four-seam, plus 2 of the other 23 (six are curves: curve, knuckle curve, power curve, slow curve, 12-6 curve, yo-yo curve). Each pitch has its own speed and break. Lefties mirror left and right.'
+            '시작할 때 던지는 손, 치는 손, 투구 폼, 구종을 골라요. 포심은 기본이고 23가지 중 2가지를 더 골라요. 왼손 투수는 반대로 휘어요.',
+            'Before the game, pick your throwing and batting hand, arm slot and pitches: the four-seam plus 2 of 23 others. Lefties break the other way.'
           ),
           L(
-            '투구 폼마다 공이 달라요. 오버핸드는 가장 빠르고 위아래로 크게 휘어요. 스리쿼터는 빠르기와 휨이 고루 좋아요. 사이드암은 조금 느리지만 옆으로 크게 휘어요. 언더핸드는 느리지만 떠오르듯 들어와요.',
-            'Arm slot changes every pitch: overhand releases high, fastest with big vertical break; three-quarter is balanced; sidearm releases wide, a bit slower with big horizontal run; underhand releases low, slowest but seems to rise.'
+            '오버핸드는 빠르고 위아래로 크게 휘고, 사이드암은 옆으로 크게 휘어요. 스리쿼터는 그 중간이고, 언더핸드는 느리지만 떠오르듯 들어와요.',
+            'Overhand is fastest with big vertical break, sidearm breaks sideways, three-quarter is in between, underhand is slow but seems to rise.'
           ),
           L(
-            '타자: 배트를 공 높이와 코스에 맞춰 두고, 공이 존에 올 때 쳐요. PC는 왼쪽 클릭(Z)이 왼쪽(3루 쪽), 오른쪽 클릭(X)이 오른쪽(1루 쪽)이에요. 우타는 왼쪽, 좌타는 오른쪽이 당겨치기예요. 휴대폰은 경기장을 끌어 배트를 맞추고 아래 [◀ 당겨치기|밀어치기 ▶] 단추로 쳐요. 경기장을 톡 누르면 일찍은 당겨치기, 늦게는 밀어치기가 돼요. 번트는 B(휴대폰은 경기장을 꾹 누르거나 [꾹 눌러 번트])를 누르고 있으면 공이 올 때 알아서 대요. 안 휘두르면 지켜봐요.',
-            'Batter: move the bat up/down/left/right (even outside the zone) and hit toward a side as the ball reaches the zone. Left click (Z) hits to the left (third-base side), right click (X) to the right: for righties left is pulling, for lefties right is pulling. On phones, drag the field to place the bat and use the [◀ Pull|Opposite field ▶] buttons. Tapping the field as the ball arrives picks the side by timing (early pulls, late goes the other way). Hold B (on phones, press and hold the field or Hold to bunt) to square around; the bat meets the ball on its own as it arrives. You can still move the bat while holding, and letting go pulls it back. Do nothing to take it.'
+            '타자: 배트를 공 자리에 맞추고, 공이 올 때 쳐요. PC는 왼쪽·오른쪽 클릭(Z·X)으로 그쪽으로 치고, 휴대폰은 경기장을 끌어 배트를 맞춘 뒤 아래 단추로 쳐요. 안 치면 지켜봐요.',
+            'Batter: set the bat where the ball will be and hit as it arrives. On PC, left/right click (Z/X) hits to that side; on phones, drag the field and use the buttons below. Do nothing to take.'
           ),
           L(
-            '당겨치기는 조금 일찍 맞혀야 하고 타이밍이 빡빡하지만, 세게 날아가 장타와 홈런이 나와요. 밀어치기는 조금 늦게 맞혀도 되고 넉넉하지만, 덜 세서 단타가 많아요. 몸쪽 공은 당겨치기, 바깥쪽 공은 밀어치기가 잘 맞아요.',
-            'Pulling is power: meet the ball out front (a little early) with tighter timing and reach, but it flies hard for extra bases and homers. Going the other way is contact: a little late (let it travel) with looser timing and reach, but softer, mostly singles. Inside pitches suit pulling, outside pitches suit going the other way (the opposite edge gets you jammed or rolled over).'
+            '당겨치기는 일찍 맞혀야 하지만 멀리 날아가요. 밀어치기는 늦어도 되지만 단타가 많아요.',
+            'Pulling needs earlier timing but goes far. Going the other way is easier but mostly singles.'
           ),
           L(
-            '배트가 공과 같은 높이면 라인드라이브(대개 안타, 아주 세면 홈런), 공보다 한 줄 아래면 뜬공(세면 홈런, 약하면 아웃), 한 줄 위면 땅볼(대개 아웃), 두 줄 어긋나면 빗맞아요. 타이밍이 맞을수록, 배트 가운데에 맞을수록, 공이 빠를수록 멀리 날아가요. 볼을 치면 덜 날아가요.',
-            "Batted balls behave like the real thing: bat level with the ball makes a line drive (usually a hit, a homer if it is hard enough to clear the fence), one row under the ball a fly ball (hard ones clear the fence, soft ones are caught), one row over a grounder (hard ones get through, most are outs), two rows off a mishit (pop-up or weak roller). Better timing, the sweet spot and faster pitches make it fly harder; balls outside the zone come off softer. A small field in the bottom corner (opposite the batter: right for righties, left for lefties) shows the ball's path; the box above it shows where the last pitch came, your bat's reach and your timing; exit speed, launch angle and distance appear in a top corner. Buttons sit on the batter's side and the info on the other, so they swap for lefties."
+            '배트가 공과 같은 높이면 라인드라이브, 한 줄 아래면 뜬공, 한 줄 위면 땅볼이에요. 타이밍이 좋고 공이 빠를수록 멀리 날아가요.',
+            'Bat level with the ball: line drive. One row under: fly ball. One row over: grounder. Good timing and fast pitches go farther.'
           ),
           L(
-            '번트: 배트 높이를 공에 맞추면 앞으로 굴려요. 좌우로 두 칸 어긋나면 파울이 잘 나요. 주자가 있고 2아웃 전이면 희생번트(주자는 한 베이스씩, 타자는 아웃)예요. 주자가 없으면 가끔 번트 안타가 나요. 한 줄 어긋나면 파울이나 번트 뜬공이고, 2스트라이크에서 번트 파울은 삼진이에요.',
-            'Bunting: match the bat height to the ball to roll it in front. The bat is level, so it reaches two columns either side, but at two columns the ball comes off the end and often goes foul. With runners on and fewer than two outs it is a sacrifice (runners move up a base, the batter is out); with nobody on it is sometimes a bunt single. One row off fouls it or pops it up, and a foul bunt with two strikes is a strikeout.'
+            '번트: B(휴대폰은 경기장을 꾹)를 누르고 있으면 공이 올 때 대요. 주자가 있으면 희생번트, 없으면 가끔 번트 안타예요. 2스트라이크에서 번트 파울은 삼진이에요.',
+            'Bunt: hold B (on phones, press and hold the field). With runners on it is a sacrifice, otherwise sometimes a bunt single. A foul bunt with 2 strikes is a strikeout.'
           ),
           L(
-            '아깝게 빗나간 스윙은 배트에 스쳐 파울이 되기도 해요. 안 친 공은 존 안이면 스트라이크, 밖이면 볼이에요. 볼 4개면 볼넷, 스트라이크 3개면 삼진이고, 2스트라이크 뒤 파울은 그대로예요.',
-            'A swing that just misses (timing slightly off, or the bat one row or column too far) sometimes grazes the ball for a foul. Taken pitches: in the zone is a strike, outside a ball. 4 balls walk, 3 strikes out, fouls with 2 strikes do nothing.'
+            '안 친 공은 존 안이면 스트라이크, 밖이면 볼이에요. 볼 4개면 볼넷, 스트라이크 3개면 삼진이에요.',
+            'Taken pitches: in the zone is a strike, outside is a ball. 4 balls walk, 3 strikes out.'
           ),
           L(
-            '안타가 나면 그만큼 주자가 나가요. 2아웃 전 땅볼은 1루 주자가 있으면 병살이 될 수 있고, 멀리(70m 넘게) 뜬 공은 잡혀도 3루 주자가 들어와요(희생플라이). 가운데로 낮고 세게 간 타구는 투수가 잡아요. 가끔 실책이 나면 타자는 1루, 주자는 한 베이스씩 가요. 3아웃이면 공수 교대, 한 공격에 10점이 나면 그 공격은 끝나요(콜드).',
-            'Runners advance by the hit. On an out with fewer than 2 outs: a ground out with a runner on first can become a double play (more likely the harder it is hit; other runners move up one base), and a fly ball caught beyond 70 m scores a runner from third (sacrifice fly). Line outs and pop outs leave runners where they are. A low, hard ball up the middle is caught by the pitcher. Fielders sometimes drop the ball: on an error the batter reaches first and runners move up one base (most often on grounders). 3 outs switch sides; 10 runs in a half ends it (mercy rule).'
+            '2아웃 전에는 병살이나 희생플라이가 나와요. 가끔 실책도 나요. 한 공격에 10점이 나면 끝나요(콜드).',
+            'With fewer than 2 outs, double plays and sacrifice flies happen. Fielders sometimes make errors. 10 runs in a half ends it.'
           ),
           L(
-            '포수가 공을 놓치기도 해요. 존에서 멀리 빠진 공, 바닥에 꽂힌 공, 너클볼일수록 잦아요. 주자가 있으면 폭투(너클볼은 포일)로 주자가 한 베이스씩 가요. 3스트라이크를 놓치면 1루가 비었거나 2아웃일 때 타자가 1루로 가요(낫아웃).',
-            "The catcher sometimes can't hold a pitch that isn't hit (taken or swung through). It happens more on pitches far outside the zone, pitches in the dirt (the bottom row), pitches released in the red part of the timing bar (slowest speed), and especially knuckleballs. With runners on, a wild pitch (a passed ball on a knuckleball) moves every runner up one base (a runner on third scores); on a dropped third strike the batter runs to first if first base is empty or there are two outs. With nobody on and no third strike, nothing changes."
+            '포수가 공을 놓치면 주자가 한 베이스씩 가요(폭투). 3스트라이크를 놓치면 타자가 1루로 뛸 수 있어요(낫아웃).',
+            'If the catcher drops a pitch, runners move up a base (wild pitch). On a dropped third strike the batter can run to first.'
           ),
           L(
             '1회 말에 홈이 앞서면 바로 끝나요(끝내기). 동점이면 3회까지 연장하고, 그래도 같으면 비겨요.',
@@ -232,7 +232,7 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
         items: [
           L(
             '혼자 하는 홈런더비예요. 나와 컴퓨터 7명이 같은 배팅볼 투수의 공을 쳐요. 치는 법은 야구와 같고 번트는 없어요.',
-            'Solo Home Run Derby (MLB 2026 rules): you and 7 CPU hitters face the same batting practice pitcher (middle 9 cells of the zone, mostly the middle row). Hitting works like Baseball; no bunting.'
+            'Solo Home Run Derby: you and 7 CPU hitters face the same batting practice pitcher. Hitting works like Baseball, no bunting.'
           ),
           L(
             '배팅볼 구종(포심 약 113km/h 또는 이퓨스볼)과 투구 폼은 대회 전에 골라요. 컴퓨터 실력은 난이도에 따라 달라요.',
@@ -243,12 +243,12 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Round 1 is 20 swings and the top 4 in homers reach the semis (1 vs 4, 2 vs 3); semis and final are 15 swings.'
           ),
           L(
-            '휘두른 공만 스윙으로 세요. 홈런이 아니면 파울도 안타도 스윙 하나가 줄어요. 마지막 스윙이 홈런이면 홈런이 안 나올 때까지 계속 쳐요.',
-            'Only swings count (taking a pitch is free), and anything but a homer still uses a swing. If your last swing of a round is a homer, you keep swinging until you miss.'
+            '휘두른 공만 세요. 홈런이 아니면 스윙이 하나 줄어요. 마지막 스윙이 홈런이면 홈런이 안 나올 때까지 이어 쳐요.',
+            'Only swings count, and anything but a homer uses one. If your last swing is a homer, keep going until you miss.'
           ),
           L(
-            '순위가 낮은 쪽이 먼저 쳐요. 뒤에 치는 컴퓨터는 앞 기록을 넘는 순간 끝나요. 컴퓨터 기록은 내가 다 친 뒤에 나와서, 나는 늘 스윙을 다 써요.',
-            'In a matchup the lower seed hits first, and a CPU hitting second stops the moment it passes. CPU scores are shown only after your round, so you always use all your swings.'
+            '순위가 낮은 쪽이 먼저 쳐요. 컴퓨터 기록은 내가 다 친 뒤에 나와요.',
+            'The lower seed hits first. CPU scores show after your round.'
           ),
           L(
             '동점이면 1라운드는 가장 멀리 친 홈런으로 가려요. 준결승과 결승은 승부가 날 때까지 3스윙 승부를 해요.',
@@ -256,7 +256,7 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
           ),
           L(
             '홈런더비에서는 힘껏 올려 쳐서 야구보다 타구가 세고 잘 떠요. 공이 느려서 타이밍도 넉넉해요.',
-            'Derby hitters swing all out with an uppercut, so the ball comes off harder and higher than in a game, and slower pitches give more timing room.'
+            'Derby swings are all-out uppercuts, so the ball flies harder and higher. Slow pitches give more timing room.'
           ),
         ],
       };
@@ -269,8 +269,8 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Home Run Derby head-to-head with a friend online. Pick Home Run Derby on the home screen and Create online room; your friend uses Join room.'
           ),
           L(
-            '두 사람이 같은 공을 같은 순서로, 각자 화면에서 동시에 쳐요. 배팅볼 투수는 선공이 고른 대로예요. 상대 홈런 수는 치는 동안 바로 보여요.',
-            'You both hit the same pitches from the same BP pitcher (in the same order) at the same time, each on your own screen. The BP pitcher is the one the first player picked in Home Run Derby. You can see the other player’s homer count live.'
+            '둘이 같은 공을 각자 화면에서 동시에 쳐요. 상대 홈런 수는 바로 보여요.',
+            'You both hit the same pitches at the same time, each on your own screen. The other homer count shows live.'
           ),
           L(
             '스윙 15번, 마지막 스윙이 홈런이면 홈런이 아닐 때까지 이어 쳐요. 휘두른 공만 세요.',
