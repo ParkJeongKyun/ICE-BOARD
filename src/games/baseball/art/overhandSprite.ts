@@ -1,5 +1,5 @@
 /*
- * 오버핸드 투구 (시험용, 생성 파일: BASEBALL/yamamoto/work/y04_sheet.py · y05_to_game.py)
+ * 오버핸드 투구 (시험용, 생성 파일: BASEBALL/OLD/yamamoto/work/y04_sheet.py · y05_to_game.py)
  * 불펜 정면 영상 (30fps, 카메라 앞 그물을 걷어 냄) 79장의 도트 그림 (게임 팔레트로 다시 칠함): overhand-sheet.png
  * 키는 스리쿼터 투수 (193cm)와의 차이대로 (178cm), 세트 자세를 투수판 가운데에 두고 마무리도 가운데로 돌아오게 옆으로 옮김
  */

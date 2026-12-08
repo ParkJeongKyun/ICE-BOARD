@@ -1,5 +1,5 @@
 /*
- * 타자 타격 (FOX NLCS 4차전 하이라이트 YouTube R1Wai3agXUE 117.4 s~, 포수 뒤 높은 중계 카메라 16:9, 60fps, 카메라 고정) (생성 파일: BASEBALL/tools/batter_sheet.py, 설정 config.json)
+ * 타자 타격 (FOX NLCS 4차전 하이라이트 YouTube R1Wai3agXUE 117.4 s~, 포수 뒤 높은 중계 카메라 16:9, 60fps, 카메라 고정) (생성 파일: BASEBALL/OLD/tools/batter_sheet.py, 설정 config.json)
  * 세트 32 → 준비(32~112) → 스윙 112~150 (맞히는 장 128) → 마무리 150~158 (160부터 화면 전환). 예전 쇼츠(세로로 잘린 화면)는 스윙 때 배트가 화면 밖으로 나가 잘렸음 → 16:9 중계 화면으로 교체. 재생: 대기 시트 40~44, 마무리는 104(배트가 위로 선 장)에서 멈춤. 123~131은 배트가 머리 뒤거나 희미한 블러라 배트 마스크를 비우고. 손목 22px 안은 장갑 우선
  */
 export const BATTER_SHEET = {
