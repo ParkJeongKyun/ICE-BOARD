@@ -205,10 +205,16 @@ export const Types = styled.div`
     gap: 3px;
     button {
       flex: 1;
+      min-width: 0;
       justify-content: center;
       min-height: 26px;
-      padding: 0 0.3em;
+      padding: 0.15em 0.3em;
       font-size: 0.68em;
+      /* 긴 구종 이름 (자이로 슬라이더 등)은 띄어 쓴 자리에서 두 줄로 (칸을 넘지 않게) */
+      line-height: 1.15;
+      text-align: center;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
     }
     kbd {
       display: none;
@@ -254,7 +260,12 @@ export const PitchPad = styled.div`
       flex: 1;
       /* 세 개가 터치 단추 높이 안에 나눠 들어감 (투구 칸이 타격 칸보다 높아지지 않게) */
       min-height: 0;
+      padding: 0.2em 0.3em;
       font-size: 0.92em;
+      /* 긴 구종 이름은 띄어 쓴 자리에서 두 줄로 */
+      line-height: 1.15;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
     }
     button[data-on='true'] {
       color: ${C.ink};

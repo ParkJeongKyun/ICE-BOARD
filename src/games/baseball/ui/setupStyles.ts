@@ -223,6 +223,14 @@ export const Setup = styled.div`
       flex: 1 1 0;
       min-width: 0;
     }
+    /* 좁은 칸이라 긴 이름 (자이로 슬라이더 등)은 띄어 쓴 자리에서 두 줄로, ×와 겹치지 않게 */
+    .card-pitch b {
+      padding-right: 10px;
+      line-height: 1.2;
+      white-space: normal;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
   }
   .card-pitch {
     flex: 0 0 7.4em;
