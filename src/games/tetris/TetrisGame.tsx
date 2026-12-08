@@ -63,8 +63,13 @@ export default function TetrisGame({ onExit }: { onExit: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scale = useFitScale(lay.w, lay.h, wrap, true);
   const game = useRef<Tetris>(newTetris());
-  // 애널리틱스: 처음 시작 (다시 하기는 restart에서)
-  useEffect(() => track('game_start', { game: 'tetris', play: 'solo' }), []);
+  // 애널리틱스: 처음 시작 (다시 하기는 restart에서), 개발 모드에서 효과가 두 번 돌아도 한 번만
+  const startSent = useRef(false);
+  useEffect(() => {
+    if (startSent.current) return;
+    startSent.current = true;
+    track('game_start', { game: 'tetris', play: 'solo' });
+  }, []);
   /** 화면 글 (점수 등)을 다시 그리게 */
   const [, redraw] = useState(0);
   const [paused, setPaused] = useState(false);

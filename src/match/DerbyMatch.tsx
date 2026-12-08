@@ -138,7 +138,10 @@ export default function DerbyMatch({
       result: after.champ === ME ? 'win' : 'lose',
     });
   }, [after, no, level]);
+  const startSent = useRef(false);
   useEffect(() => {
+    if (startSent.current) return;
+    startSent.current = true;
     track('game_start', { game: 'derby', play: 'solo', level });
     // 처음 한 번 (새 대회는 아래 restart·next에서)
     // eslint-disable-next-line react-hooks/exhaustive-deps
