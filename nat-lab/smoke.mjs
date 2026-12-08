@@ -790,6 +790,8 @@ try {
   const cpuTag = await bb.getByText(/^타자 (우타|좌타)$/).textContent({ timeout: 5000 }).catch(() => '');
   // 투수: 키보드로 구종 (1·2·3)·코스 (방향키)·던지기 (Space)
   let thrown = 0;
+  /** 연속 투구 막기에서 더 던진 공 */
+  let extra = 0;
   let maxBanners = 0;
   const keys = [['1'], ['2', 'ArrowDown', 'ArrowRight'], ['3', 'ArrowUp', 'ArrowUp']];
   for (let k = 0; k < 3; k++) {
@@ -824,6 +826,7 @@ try {
     else {
     const n0 = await len();
     await throwKeys();
+    extra++;
     // 컴퓨터가 친 바로 그때
     await bb.waitForFunction((n) => (JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0) === n + 2, n0, { timeout: 10000, polling: 30 }).catch(() => {});
     const n1 = await len();
@@ -834,6 +837,7 @@ try {
     if (again) {
       await throwKeys();
       const n3 = await len();
+      if (n3 === n1 + 1) extra++;
       check(n1 === n0 + 2 && resting > 0 && n2 === n1 && n3 === n1 + 1,
         `야구: 승부 바로 뒤엔 못 던짐 (기록 ${n0} → 친 뒤 ${n1} → 바로 눌러도 ${n2}, 쉼 표시 ${resting}) · 쉼이 끝나면 던짐 (${n3})`);
     } else
@@ -843,7 +847,8 @@ try {
     }
   }
   // 기록은 페이지에서 꺼내고, 읽기는 여기서 (mv는 페이지 안에 없음)
-  const saved = await bb.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
+  // 내가 던진 공과 그 승부까지만 (그 뒤 3아웃으로 공수가 바뀌면 컴퓨터가 던진 공이 이어짐)
+  const saved = (await bb.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? [])).slice(0, (thrown + extra) * 2);
   const mine = saved.filter((m, i) => i % 2 === 0 && mv.kind(m) === 1).map((m) => [mv.slot(m), mv.hand(m), mv.type(m)]);
   // 컴퓨터가 친 손 = 처음에 보인 타석
   const cpuSwings = saved.filter((m, i) => i % 2 === 1 && mv.kind(m) === 2).map((m) => mv.batHand(m));

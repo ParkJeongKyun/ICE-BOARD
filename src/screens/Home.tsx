@@ -146,7 +146,7 @@ export default function Home({
       <header>
         {/* 제목은 아스키 로고 그림으로 보이고, 글은 검색 엔진·화면 읽기용 */}
         <h1>
-          <AsciiLogo className="logo" />
+          <AsciiLogo />
           <span className="sr">ICE BOARD</span>
         </h1>
         <div className="tools">
@@ -453,17 +453,11 @@ const Wrap = styled.main`
     gap: 0.6em;
     margin-bottom: 0.4em;
     h1 {
-      flex: 0 1 auto;
+      flex: 1 1 auto;
       min-width: 0;
       margin: 0;
       line-height: 0;
       color: ${C.ice};
-    }
-    .logo {
-      display: block;
-      width: auto;
-      max-width: 100%;
-      height: 2.9em;
     }
     .sr {
       position: absolute;
@@ -658,9 +652,6 @@ const Wrap = styled.main`
 
   ${PHONE} {
     justify-content: flex-start;
-    header .logo {
-      height: 2.3em;
-    }
     .game img {
       width: 60px;
       height: 45px;
