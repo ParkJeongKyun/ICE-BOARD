@@ -22,6 +22,7 @@ import { useConfirm } from '../components/Confirm';
 import { L, getLang } from '../app/i18n';
 import { distText, useDistUnit } from '../app/units';
 import { gameIcon } from './gameIcon';
+import AsciiLogo from './AsciiLogo';
 import { isFontReady, whenFontReady } from '../games/janggi/pixel';
 import Rules from './Rules';
 import Settings from './Settings';
@@ -143,7 +144,11 @@ export default function Home({
   return (
     <Wrap>
       <header>
-        <h1>ICE BOARD</h1>
+        {/* 제목은 아스키 로고 그림으로 보이고, 글은 검색 엔진·화면 읽기용 */}
+        <h1>
+          <AsciiLogo className="logo" />
+          <span className="sr">ICE BOARD</span>
+        </h1>
         <div className="tools">
           <Button onClick={() => setRules(true)}>{L('규칙', 'Rules')}</Button>
           <Button onClick={() => setSettings(true)}>
@@ -448,15 +453,25 @@ const Wrap = styled.main`
     gap: 0.6em;
     margin-bottom: 0.4em;
     h1 {
+      flex: 0 1 auto;
+      min-width: 0;
       margin: 0;
-      font-size: 3.2em;
-      font-weight: 400;
-      line-height: 1;
+      line-height: 0;
       color: ${C.ice};
-      /* 도트 글자 그림자: 아래로 두 칸 짙은 얼음색 (얼음 덩어리처럼) */
-      text-shadow:
-        0 3px 0 ${C.iceDeep},
-        0 6px 0 #2f6591;
+    }
+    .logo {
+      display: block;
+      width: auto;
+      max-width: 100%;
+      height: 2.9em;
+    }
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
     .tools {
       display: flex;
@@ -643,8 +658,8 @@ const Wrap = styled.main`
 
   ${PHONE} {
     justify-content: flex-start;
-    header h1 {
-      font-size: 2.4em;
+    header .logo {
+      height: 2.3em;
     }
     .game img {
       width: 60px;
