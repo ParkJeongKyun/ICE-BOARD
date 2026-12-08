@@ -2,7 +2,6 @@
  * 타자: 영상 도트 그림 (art/batter-sheet.png · bunt-sheet.png), 기다림·스윙 장 고르기
  */
 import batterSheet from '../art/batter-sheet.png';
-import batterBodySheet from '../art/batter-body-sheet.png';
 import { BATTER_SHEET } from '../art/batterSprite';
 import buntSheet from '../art/bunt-sheet.png';
 import { BUNT_SHEET } from '../art/buntSprite';
@@ -10,22 +9,21 @@ import { project } from './camera';
 import { cache } from './render';
 
 /*
- * 타자 그림 (기본 video, 주소에 ?batter=body 면 몸만 영상 + 게임 배트, ?batter=none 이면 원래 배트·장갑만)
+ * 타자 그림 (기본 video, 주소에 ?batter=none 이면 원래 배트·장갑만)
  * - video: 타자 연습 영상의 몸 + 배트 (게임 배트는 안 그림: 노리는 칸은 존 표시로)
- * - body: 몸만 영상, 배트는 원래 게임 배트 (노리는 칸을 따라 움직임)
  * 장: 세트 (기다림) → 공이 오는 동안 내딛음 → 휘두름 (k 0~1, 맞히는 장이 k 0.48) → 마무리 (k 1~1.8)
  */
-export const BATTER_MODE: 'none' | 'video' | 'body' = (() => {
+export const BATTER_MODE: 'none' | 'video' = (() => {
   const q = new URLSearchParams(globalThis.location?.search ?? '').get(
     'batter'
   );
-  return q === 'none' || q === 'body' ? q : 'video';
+  return q === 'none' ? q : 'video';
 })();
 
 export const batterImg: HTMLImageElement | null =
   BATTER_MODE !== 'none' && typeof Image !== 'undefined'
     ? Object.assign(new Image(), {
-        src: BATTER_MODE === 'video' ? batterSheet : batterBodySheet,
+        src: batterSheet,
       })
     : null;
 
