@@ -27,10 +27,11 @@ export const C = {
 };
 
 export const Global = createGlobalStyle`
+  /* block: 글꼴을 받는 잠깐 동안 다른 글꼴로 그렸다 바꾸지 않음 (새로 고칠 때 글자가 깜빡이지 않게, 받아 둔 뒤엔 바로) */
   @font-face {
     font-family: 'Galmuri11';
     src: url(${uiFont}) format('woff2');
-    font-display: swap;
+    font-display: block;
   }
   * { box-sizing: border-box; }
   html, body, #root { height: 100%; }

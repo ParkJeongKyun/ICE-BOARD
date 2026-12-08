@@ -60,8 +60,15 @@
       body {
         margin: 0;
       }
-      /* 화면이 뜨기 전 잠깐 보이는 글 (검색 엔진이 읽는 소개, 앱이 뜨면 바뀜) */
+      /* 검색 엔진이 읽는 소개 (앱이 뜨면 바뀜): 새로 고칠 때 깜빡이지 않게 처음엔 숨기고, 앱이 1.5초 넘게 안 뜰 때만 보임 */
+      @keyframes intro-in {
+        to {
+          opacity: 1;
+        }
+      }
       .intro {
+        opacity: 0;
+        animation: intro-in 0.3s 1.5s forwards;
         max-width: 36rem;
         margin: 0 auto;
         padding: 3rem 1rem;
