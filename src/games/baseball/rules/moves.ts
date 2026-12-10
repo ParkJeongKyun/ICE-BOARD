@@ -47,14 +47,14 @@ export const ZONES = GRID * GRID;
 const Z0 = 2;
 const Z1 = 6;
 /**
- * 타이밍 칸 수: 21칸 (0~20), 9번이 공이 존 가운데를 지나는 때 → −90ms ~ +110ms
- * 늦은 쪽이 더 긴 건 밀어치기 (정타 +20ms, 빗맞음까지 ±90ms)가 +110ms까지 맞힐 수 있어서
+ * 타이밍 칸 수: 23칸 (0~22), 가운데 11번이 공이 존 가운데를 지나는 때 → ±110ms
+ * (밀어치기는 정타 +20ms에 빗맞음까지 ±90ms라 +110ms까지, 당겨치기는 −90ms까지 맞힐 수 있음)
  */
-export const TIMES = 21;
+export const TIMES = 23;
 /** 타이밍 칸 한 칸 (ms) */
 export const STEP_MS = 10;
-/** 공이 존 가운데를 지나는 칸 */
-export const ON_TIME = 9;
+/** 공이 존 가운데를 지나는 칸 (가운데) */
+export const ON_TIME = (TIMES - 1) / 2;
 /** 기록할 수 있는 가장 늦은 스윙 (ms): 이보다 늦으면 공이 지나간 것 */
 export const LATEST_MS = (TIMES - 1 - ON_TIME) * STEP_MS;
 export const MAX_INNINGS = 3;

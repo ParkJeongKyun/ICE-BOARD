@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CLOCK,
   TAKE,
+  TIMES,
   batted,
   fenceAt,
   PULL,
@@ -29,7 +30,7 @@ const pa = (g: Baseball, type: number, zone: number, swing: number) => {
   return b!;
 };
 /** 딱 맞은 당겨치기 (한가운데 칸, 정타 때 20ms 일찍 = 타이밍 칸 7) */
-const perfectMid = swingMove(40, 7, PULL);
+const perfectMid = swingMove(40, 9, PULL);
 /** 여러 판 번호로 타구 평균 (같은 수라도 판 번호마다 조금씩 다름) */
 const avg = (
   pitch: number,
@@ -84,33 +85,33 @@ describe('야구 규칙', () => {
     const mid = pitchMove(0, 40);
     expect(batted(mid, perfectMid, 1)!.power).toBe(1);
     // 정타 때에서 멀어질수록 약함 (당겨치기: 15ms 안 정타 · 35ms 잘 맞음 · 70ms 빗맞음 · 그 밖 헛스윙)
-    expect(batted(mid, swingMove(40, 9, PULL), 1)!.power).toBeLessThan(1); // 20ms 늦음
-    expect(batted(mid, swingMove(40, 15, PULL), 1)).toBeNull(); // 정타 때보다 80ms 늦음
+    expect(batted(mid, swingMove(40, 11, PULL), 1)!.power).toBeLessThan(1); // 20ms 늦음
+    expect(batted(mid, swingMove(40, 17, PULL), 1)).toBeNull(); // 정타 때보다 80ms 늦음
     // 높이: 세 줄이면 헛스윙, 두 줄은 빗맞음 (약함)
-    expect(batted(mid, swingMove(13, 7, PULL), 1)).toBeNull();
-    expect(avg(mid, swingMove(22, 7, PULL), 'power')).toBeLessThan(0.7);
+    expect(batted(mid, swingMove(13, 9, PULL), 1)).toBeNull();
+    expect(avg(mid, swingMove(22, 9, PULL), 'power')).toBeLessThan(0.7);
     // 좌우: 세 칸이면 헛스윙
-    expect(batted(mid, swingMove(43, 7, PULL), 1)).toBeNull();
+    expect(batted(mid, swingMove(43, 9, PULL), 1)).toBeNull();
     // 볼 (존 밖)을 치면 약함
     const ball = pitchMove(0, 37); // 왼쪽 두 번째 칸 (존 밖)
-    expect(avg(ball, swingMove(37, 7, PULL), 'power')).toBeLessThan(1);
+    expect(avg(ball, swingMove(37, 9, PULL), 'power')).toBeLessThan(1);
     // 빠른 공일수록 맞으면 더 세게 (같은 포심, 구속 단계만 다름)
     expect(avg(pitchMove(0, 40, 4), perfectMid, 'ev')).toBeGreaterThan(
       avg(pitchMove(0, 40, 0), perfectMid, 'ev')
     );
-    expect(judge(mid, swingMove(40, 18, PULL), 5)).toBe('whiff');
+    expect(judge(mid, swingMove(40, 20, PULL), 5)).toBe('whiff');
   });
 
   it('발사각: 배트가 공보다 아래면 뜬공, 위면 땅볼, 같은 줄이면 그 사이 (라인드라이브 위주)', () => {
     const mid = pitchMove(0, 40);
-    const under = avg(mid, swingMove(49, 7, PULL), 'la'); // 배트가 한 줄 아래
-    const square = avg(mid, swingMove(40, 7, PULL), 'la');
-    const over = avg(mid, swingMove(31, 7, PULL), 'la'); // 한 줄 위
+    const under = avg(mid, swingMove(49, 9, PULL), 'la'); // 배트가 한 줄 아래
+    const square = avg(mid, swingMove(40, 9, PULL), 'la');
+    const over = avg(mid, swingMove(31, 9, PULL), 'la'); // 한 줄 위
     expect(under).toBeGreaterThan(square);
     expect(square).toBeGreaterThan(over);
     expect(over).toBeLessThan(5);
     // 가라앉는 공 (투심)은 같은 스윙에도 땅볼 쪽
-    expect(avg(pitchMove(8, 40), swingMove(40, 7, PULL), 'la')).toBeLessThan(
+    expect(avg(pitchMove(8, 40), swingMove(40, 9, PULL), 'la')).toBeLessThan(
       square
     );
   });
@@ -122,7 +123,7 @@ describe('야구 규칙', () => {
       for (let balls = 0; balls < 4; balls++)
         for (let strikes = 0; strikes < 3; strikes++)
           for (const speed of [3, 4])
-            for (const time of [6, 7, 8]) {
+            for (const time of [8, 9, 10]) {
               let g = newBaseball();
               for (let b = 0; b < balls; b++) g = pa(g, 0, 0, TAKE);
               for (let b = 0; b < strikes; b++) g = pa(g, 0, 40, TAKE);
@@ -222,7 +223,7 @@ describe('야구 규칙', () => {
   it('기록 → 같은 판', () => {
     let g = newBaseball();
     g = pa(g, 0, 40, perfectMid);
-    g = pa(g, 1, 48, swingMove(49, 12));
+    g = pa(g, 1, 48, swingMove(49, 14));
     g = pa(g, 2, 43, TAKE);
     expect(replay(g.moves)).toEqual(g);
   });
@@ -327,10 +328,11 @@ describe('야구 컴퓨터 타자의 타격 방식', () => {
 });
 
 describe('야구: 늦은 밀어치기도 기록됨', () => {
-  it('타이밍 칸은 −90~+110ms, +100ms 밀어치기는 빗맞아도 맞음 (당겨치기는 못 맞힘)', async () => {
+  it('타이밍 칸은 ±110ms, +100ms 밀어치기는 빗맞아도 맞음 (당겨치기는 못 맞힘)', async () => {
     const { TIMES, ON_TIME, STEP_MS, LATEST_MS, isSwing, batted, PUSH } =
       await import('../src/games/baseball/rules/baseball');
-    expect(TIMES).toBe(21);
+    expect(TIMES).toBe(23);
+    expect(ON_TIME).toBe(11);
     expect(LATEST_MS).toBe(110);
     const late = ON_TIME + 100 / STEP_MS;
     expect(isSwing(swingMove(40, late, PUSH))).toBe(true);
@@ -361,20 +363,20 @@ describe('야구: 투구 타이밍·타구 방향', () => {
 
   it('방향: 당겨치기는 당기는 쪽 (+), 밀어치기는 미는 쪽 (−), 일찍 칠수록·몸쪽일수록 당겨짐, 너무 당기면 파울', () => {
     const mid = pitchMove(0, 40);
-    expect(avg(mid, swingMove(40, 7, PULL), 'spray')).toBeGreaterThan(10);
-    expect(avg(mid, swingMove(40, 11, PUSH), 'spray')).toBeLessThan(-10);
+    expect(avg(mid, swingMove(40, 9, PULL), 'spray')).toBeGreaterThan(10);
+    expect(avg(mid, swingMove(40, 13, PUSH), 'spray')).toBeLessThan(-10);
     // 같은 당겨치기라도 일찍 칠수록 더 당겨짐
-    expect(avg(mid, swingMove(40, 5, PULL), 'spray')).toBeGreaterThan(
-      avg(mid, swingMove(40, 8, PULL), 'spray')
+    expect(avg(mid, swingMove(40, 7, PULL), 'spray')).toBeGreaterThan(
+      avg(mid, swingMove(40, 10, PULL), 'spray')
     );
     // 몸쪽 공 (우타는 왼쪽 칸)일수록 당겨짐
     expect(
-      avg(pitchMove(0, 38), swingMove(38, 7, PULL), 'spray')
-    ).toBeGreaterThan(avg(pitchMove(0, 42), swingMove(42, 7, PULL), 'spray'));
+      avg(pitchMove(0, 38), swingMove(38, 9, PULL), 'spray')
+    ).toBeGreaterThan(avg(pitchMove(0, 42), swingMove(42, 9, PULL), 'spray'));
     // 몸쪽 공을 아주 일찍 당기면 파울 라인 밖
     let fouls = 0;
     for (let n = 1; n <= 100; n++)
-      if (judge(pitchMove(0, 38), swingMove(38, 2, PULL), n) === 'foul')
+      if (judge(pitchMove(0, 38), swingMove(38, 4, PULL), n) === 'foul')
         fouls++;
     expect(fouls).toBeGreaterThan(50);
   });
@@ -382,31 +384,31 @@ describe('야구: 투구 타이밍·타구 방향', () => {
   it('당겨치기 (힘) 대 밀어치기 (맞히기): 밀어치기는 타이밍·좌우가 넉넉하지만 약하고, 코스가 맞는 쪽이 셈', () => {
     const mid = pitchMove(0, 40);
     // 타이밍 여유: 당겨치기는 정타 때 (−20ms)에서 70ms까지, 밀어치기는 정타 때 (+20ms)에서 90ms까지 맞음
-    expect(batted(mid, swingMove(40, 14, PULL), 1)).not.toBeNull(); // 70ms 늦음
-    expect(batted(mid, swingMove(40, 15, PULL), 1)).toBeNull(); // 80ms 늦음
-    expect(batted(mid, swingMove(40, 2, PUSH), 1)).not.toBeNull(); // 90ms 이름
-    expect(batted(mid, swingMove(40, 1, PUSH), 1)).toBeNull(); // 100ms 이름
+    expect(batted(mid, swingMove(40, 16, PULL), 1)).not.toBeNull(); // 70ms 늦음
+    expect(batted(mid, swingMove(40, 17, PULL), 1)).toBeNull(); // 80ms 늦음
+    expect(batted(mid, swingMove(40, 4, PUSH), 1)).not.toBeNull(); // 90ms 이름
+    expect(batted(mid, swingMove(40, 3, PUSH), 1)).toBeNull(); // 100ms 이름
     // 좌우 두 칸: 밀어치기는 거의 정타, 당겨치기는 배트 끝
-    expect(avg(mid, swingMove(42, 11, PUSH), 'power')).toBeGreaterThan(
-      avg(mid, swingMove(42, 7, PULL), 'power')
+    expect(avg(mid, swingMove(42, 13, PUSH), 'power')).toBeGreaterThan(
+      avg(mid, swingMove(42, 9, PULL), 'power')
     );
     // 정타끼리는 당겨치기가 셈 (장타)
-    expect(avg(mid, swingMove(40, 7, PULL), 'ev')).toBeGreaterThan(
-      avg(mid, swingMove(40, 11, PUSH), 'ev') + 10
+    expect(avg(mid, swingMove(40, 9, PULL), 'ev')).toBeGreaterThan(
+      avg(mid, swingMove(40, 13, PUSH), 'ev') + 10
     );
     // 코스: 바깥쪽 끝 (칸 6)은 밀어치기가, 몸쪽 끝 (칸 2)은 당겨치기가 잘 맞음 (반대면 빗맞음)
     const out = pitchMove(0, 42);
     const inn = pitchMove(0, 38);
-    expect(avg(out, swingMove(42, 11, PUSH), 'power')).toBeGreaterThan(
-      avg(out, swingMove(42, 7, PULL), 'power')
+    expect(avg(out, swingMove(42, 13, PUSH), 'power')).toBeGreaterThan(
+      avg(out, swingMove(42, 9, PULL), 'power')
     );
-    expect(avg(inn, swingMove(38, 7, PULL), 'power')).toBeGreaterThan(
-      avg(inn, swingMove(38, 11, PUSH), 'power')
+    expect(avg(inn, swingMove(38, 9, PULL), 'power')).toBeGreaterThan(
+      avg(inn, swingMove(38, 13, PUSH), 'power')
     );
     // 기록으로 같은 판 (방식이 수에 담김)
     let g = newBaseball();
-    g = pa(g, 0, 40, swingMove(40, 7, PULL));
-    g = pa(g, 0, 42, swingMove(42, 11, PUSH));
+    g = pa(g, 0, 40, swingMove(40, 9, PULL));
+    g = pa(g, 0, 42, swingMove(42, 13, PUSH));
     expect(replay(g.moves)).toEqual(g);
   });
 
@@ -419,7 +421,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     // 잘 댄 번트 (한가운데, 같은 줄): 희생번트가 나올 때까지 (가끔 번트 안타)
     let sac: Baseball | null = null;
     for (let n = 0; n < 40 && !sac; n++) {
-      const t = pa(g, 0, 40, swingMove(40, 9 + (n % 3), BUNT));
+      const t = pa(g, 0, 40, swingMove(40, 11 + (n % 3), BUNT));
       if (t.last!.outcome === 'sac') sac = t;
     }
     expect(sac).not.toBeNull();
@@ -427,17 +429,17 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     expect(sac!.bases).toEqual([false, true, true]);
     expect(sac!.last!.ball!.ev).toBeLessThan(70);
     // 번트는 배트가 두 줄 어긋나면 못 댐
-    expect(batted(pitchMove(0, 40), swingMove(22, 9, BUNT), 1)).toBeNull();
+    expect(batted(pitchMove(0, 40), swingMove(22, 11, BUNT), 1)).toBeNull();
     // 배트를 눕혀 대니 좌우는 두 칸까지 댐 (세 칸이면 못 댐)
-    expect(batted(pitchMove(0, 40), swingMove(42, 9, BUNT), 1)).not.toBeNull();
-    expect(batted(pitchMove(0, 40), swingMove(43, 9, BUNT), 1)).toBeNull();
+    expect(batted(pitchMove(0, 40), swingMove(42, 11, BUNT), 1)).not.toBeNull();
+    expect(batted(pitchMove(0, 40), swingMove(43, 11, BUNT), 1)).toBeNull();
     // 두 칸 (배트 끝)이면 옆으로 크게 빗나가 절반쯤 파울 라인 밖, 가운데면 늘 안쪽
     const wide = (aim: number) => {
       let out = 0;
       for (let n = 0; n < 200; n++)
         if (
           Math.abs(
-            batted(pitchMove(0, 40), swingMove(aim, 9, BUNT), n)!.spray
+            batted(pitchMove(0, 40), swingMove(aim, 11, BUNT), n)!.spray
           ) > 45
         )
           out++;
@@ -453,14 +455,14 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     k2 = pa(k2, 0, 40, TAKE);
     let out: Baseball | null = null;
     for (let n = 0; n < 60 && !out; n++) {
-      const t = pa(k2, 0, 40, swingMove(31 + (n % 2) * 18, 9, BUNT)); // 한 줄 어긋난 번트: 파울이 잘 남
+      const t = pa(k2, 0, 40, swingMove(31 + (n % 2) * 18, 11, BUNT)); // 한 줄 어긋난 번트: 파울이 잘 남
       if (t.last!.outcome === 'strikeout') out = t;
       expect(t.last!.outcome).not.toBe('foul');
     }
     expect(out!.outs).toBe(1);
     // 주자 없으면 번트 안타 아니면 아웃 (희생번트 없음)
     for (let n = 0; n < 30; n++) {
-      const t = pa(newBaseball(), 0, 40, swingMove(40, 9, BUNT));
+      const t = pa(newBaseball(), 0, 40, swingMove(40, 11, BUNT));
       expect(['single', 'out', 'foul']).toContain(t.last!.outcome);
     }
   });
@@ -479,7 +481,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
         const o = judgePitch(
           empty,
           pitchMove(0, 40),
-          swingMove(aim, 7, PULL),
+          swingMove(aim, 9, PULL),
           n
         ).outcome;
         if (o === 'out') out++;
@@ -499,7 +501,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     let e: Baseball | null = null;
     for (const zone of [38, 39, 40, 41, 42, 47, 48, 49, 50, 51])
       for (const type of [0, 1, 2])
-        for (const time of [7, 8, 9]) {
+        for (const time of [9, 10, 11]) {
           if (e) break;
           const t = pa(g, type, zone, swingMove(zone - 9, time, PULL));
           if (t.last!.outcome === 'error') e = t;
@@ -684,10 +686,10 @@ describe('야구: 투구 타이밍·타구 방향', () => {
         hand,
       ]);
     }
-    const s = swingMove(80, 18, 2, 1);
+    const s = swingMove(80, 20, 2, 1);
     expect(isSwing(s)).toBe(true);
     expect([aimOf(s), timeOf(s), kindOf(s), batHandOf(s)]).toEqual([
-      80, 18, 2, 1,
+      80, 20, 2, 1,
     ]);
     // 투구 폼: 수에 담기고, 팔을 낮출수록 느림
     const { slotOf, SWING } =
@@ -707,7 +709,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     // 통신 한도 안 (가장 큰 수 < MAX_MOVE), 둘 수 있는 수엔 두 손·네 폼 모두
     expect(Math.max(...legal(newBaseball()))).toBeLessThan(MAX_MOVE);
     expect(legal(newBaseball())).toContain(under);
-    expect(swingMove(80, 18, 2, 1)).toBeLessThan(MAX_MOVE);
+    expect(swingMove(80, 20, 2, 1)).toBeLessThan(MAX_MOVE);
     // 새 구종 (파워 커브부터): 따로 둔 번호, 구종·구속·손·폼·코스가 그대로 읽힘
     for (let t = 13; t < 24; t++) {
       const m = pitchMove(t, 41, 3, 1, 2);
@@ -744,38 +746,38 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     for (let hd = 0; hd < 2; hd++)
       for (let k = 0; k < 3; k++)
         for (let a = 0; a < 81; a++)
-          for (let tm = 0; tm < 19; tm++) {
+          for (let tm = 0; tm < TIMES; tm++) {
             const m = swingMove(a, tm, k, hd);
             expect(isSwing(m) && !isPitch(m) && !seen.has(m)).toBe(true);
           }
     // 비트 칸: 투구·타격·배팅볼·특수가 겹치지 않고, 종류 칸이 다름
     expect(pitchMove(0, 40) >>> 19).toBe(1);
-    expect(swingMove(40, 9) >>> 19).toBe(2);
-    expect(isPitch(swingMove(40, 9))).toBe(false);
+    expect(swingMove(40, 11) >>> 19).toBe(2);
+    expect(isPitch(swingMove(40, 11))).toBe(false);
     expect(isSwing(pitchMove(0, 40))).toBe(false);
     // 좌타: 오른쪽 칸 (42)이 몸쪽이라 당겨치기가 잘 맞고, 왼쪽 칸 (38)은 바깥쪽이라 당겨치면 빗맞음 (우타와 거울)
     expect(
-      avg(pitchMove(0, 42), swingMove(42, 7, PULL, 1), 'power')
+      avg(pitchMove(0, 42), swingMove(42, 9, PULL, 1), 'power')
     ).toBeGreaterThan(
-      avg(pitchMove(0, 38), swingMove(38, 7, PULL, 1), 'power')
+      avg(pitchMove(0, 38), swingMove(38, 9, PULL, 1), 'power')
     );
     expect(
-      avg(pitchMove(0, 38), swingMove(38, 7, PULL, 0), 'power')
+      avg(pitchMove(0, 38), swingMove(38, 9, PULL, 0), 'power')
     ).toBeGreaterThan(
-      avg(pitchMove(0, 38), swingMove(38, 7, PULL, 1), 'power')
+      avg(pitchMove(0, 38), swingMove(38, 9, PULL, 1), 'power')
     );
     // 좌타 몸쪽 공은 더 당겨짐
     expect(
-      avg(pitchMove(0, 42), swingMove(42, 7, PULL, 1), 'spray')
+      avg(pitchMove(0, 42), swingMove(42, 9, PULL, 1), 'spray')
     ).toBeGreaterThan(
-      avg(pitchMove(0, 38), swingMove(38, 7, PULL, 1), 'spray')
+      avg(pitchMove(0, 38), swingMove(38, 9, PULL, 1), 'spray')
     );
     // 기록 → 같은 판 (좌투 체인지업·좌타 커터)
     let g = newBaseball();
     g = play(g, pitchMove(3, 49, 1, 1))!;
-    g = play(g, swingMove(49, 9, 0, 1))!;
+    g = play(g, swingMove(49, 11, 0, 1))!;
     g = play(g, pitchMove(4, 31, 3, 1, 3))!;
-    g = play(g, swingMove(31, 10, 2, 0))!;
+    g = play(g, swingMove(31, 12, 2, 0))!;
     expect(replay(g.moves)).toEqual(g);
   });
 
@@ -805,13 +807,13 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     let g = newBaseball();
     for (let k = 0; k < 9; k++) {
       g = play(g, pitchMove(0, 40))!;
-      g = play(g, swingMove(40, 18, PULL, 1))!; // 아주 늦어서 헛스윙 (당겨치기 정타 때보다 110ms 늦게, 스치지도 않음)
+      g = play(g, swingMove(40, 20, PULL, 1))!; // 아주 늦어서 헛스윙 (당겨치기 정타 때보다 110ms 늦게, 스치지도 않음)
     }
     expect(g.half).toBe(1);
     expect(batter(g)).toBe(0);
     expect(battingHands(g)).toEqual([null, 1]);
     g = play(g, pitchMove(0, 40))!;
-    g = play(g, swingMove(40, 0, PUSH, 0))!;
+    g = play(g, swingMove(40, 2, PUSH, 0))!;
     expect(battingHands(g)).toEqual([0, 1]);
   });
 
@@ -825,25 +827,25 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       return n / 400;
     };
     // 타이밍만 조금 늦음 (당겨치기 정타보다 90ms: 범위 70ms + 20ms)
-    expect(batted(p, swingMove(40, 16, PULL), 1)).toBeNull();
-    expect(rate(swingMove(40, 16, PULL))).toBeGreaterThan(0.45);
-    expect(rate(swingMove(40, 16, PULL))).toBeLessThan(0.75);
+    expect(batted(p, swingMove(40, 18, PULL), 1)).toBeNull();
+    expect(rate(swingMove(40, 18, PULL))).toBeGreaterThan(0.45);
+    expect(rate(swingMove(40, 18, PULL))).toBeLessThan(0.75);
     // 높이만 세 줄, 좌우만 세 칸 (타이밍은 정타)
-    expect(rate(swingMove(67, 7, PULL))).toBeGreaterThan(0.45);
-    expect(rate(swingMove(43, 7, PULL))).toBeGreaterThan(0.45);
+    expect(rate(swingMove(67, 9, PULL))).toBeGreaterThan(0.45);
+    expect(rate(swingMove(43, 9, PULL))).toBeGreaterThan(0.45);
     // 많이 어긋남 (110ms 늦음, 네 줄) · 두 가지가 어긋남 (늦음 + 세 줄): 늘 헛스윙
-    expect(rate(swingMove(40, 18, PULL))).toBe(0);
-    expect(rate(swingMove(76, 7, PULL))).toBe(0);
-    expect(rate(swingMove(67, 16, PULL))).toBe(0);
+    expect(rate(swingMove(40, 20, PULL))).toBe(0);
+    expect(rate(swingMove(76, 9, PULL))).toBe(0);
+    expect(rate(swingMove(67, 18, PULL))).toBe(0);
     // 맞힌 공·번트는 따로
-    expect(rate(swingMove(40, 7, PULL))).toBe(0);
-    expect(rate(swingMove(43, 9, BUNT))).toBe(0);
+    expect(rate(swingMove(40, 9, PULL))).toBe(0);
+    expect(rate(swingMove(43, 11, BUNT))).toBe(0);
     // 스친 공은 파울 라인 밖으로 힘없이, 2스트라이크 뒤에도 파울 (삼진 아님)
     for (let i = 0; i < 100; i++) {
       const j = judgePitch(
         { bases: [false, false, false], outs: 0 },
         p,
-        swingMove(40, 16, PULL),
+        swingMove(40, 18, PULL),
         i
       );
       expect(['foul', 'whiff']).toContain(j.outcome);
@@ -901,7 +903,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     // 홈 (0)이 좌투 언더핸드로 던짐 → 원정이 치고, 쪽마다 따로
     let g = newBaseball();
     g = play(g, pitchMove(0, 40, 2, 1, 3))!;
-    g = play(g, swingMove(40, 9, 0, 0))!;
+    g = play(g, swingMove(40, 11, 0, 0))!;
     const seen = seenBySide(g);
     expect(seen.pitch[0]).toBe(pitchMove(0, 40, 2, 1, 3));
     expect(seen.pitch[1]).toBeNull();
@@ -1002,7 +1004,7 @@ describe('포수가 공을 놓침 (폭투·포일·낫아웃)', () => {
 
   /** 너클볼·빨간불로 바닥에 던져 놓칠 때까지 (기록 길이마다 정해진 수라 늘 같은 결과) */
   const LOW_KNUCKLE = () => pitchMove(9, 8 * 9 + 4, 0);
-  const MISS = swingMove(0, 9, PULL);
+  const MISS = swingMove(0, 11, PULL);
 
   it('주자가 있으면 한 베이스씩 (3루 주자는 들어옴), 볼카운트는 그대로', () => {
     let found = false;
@@ -1069,12 +1071,12 @@ describe('방금 공 타이밍 (화면 표시)', () => {
     const p = pitchMove(0, 40);
     expect(swingTiming(p, TAKE)).toBeNull();
     // 당겨치기 정타 때는 20ms 일찍 (타이밍 칸 7)
-    expect(swingTiming(p, swingMove(40, 7, PULL))).toEqual({
+    expect(swingTiming(p, swingMove(40, 9, PULL))).toEqual({
       late: 0,
       grade: 0,
     });
-    expect(swingTiming(p, swingMove(40, 12, PULL))!.late).toBe(50);
-    expect(swingTiming(p, swingMove(40, 0, PULL))!.late).toBe(-70);
+    expect(swingTiming(p, swingMove(40, 14, PULL))!.late).toBe(50);
+    expect(swingTiming(p, swingMove(40, 2, PULL))!.late).toBe(-70);
     // 등급이 판정과 같음: 못 맞히는 타이밍이면 배트 자리가 맞아도 헛스윙
     for (let t = 0; t < 19; t++) {
       const s = swingMove(40, t, PULL);

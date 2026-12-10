@@ -106,7 +106,7 @@ describe('홈런더비 투구 수', () => {
     const g = newDerbyRound(20);
     expect(play(g, pitchMove(0, MIDDLE))).toBeNull();
     const a = play(g, PITCH)!;
-    expect(play(a, swingMove(MIDDLE, 9, BUNT, 0))).toBeNull();
+    expect(play(a, swingMove(MIDDLE, 11, BUNT, 0))).toBeNull();
   });
   it('배팅볼은 고른 구종·폼으로, 존 가운데 9칸에만 (가운데 높이 줄이 가장 잦음), 구속은 조금씩', () => {
     const speeds = new Set<number>();
@@ -139,10 +139,10 @@ describe('홈런더비 투구 수', () => {
     expect(e).toBeLessThan(6);
   });
   it('이퓨스볼은 느려서 같은 정타라도 배팅볼보다 덜 날아감', () => {
-    const fast = batted(PITCH, swingMove(5 * 9 + 4, 7, PULL, 0), 1)!;
+    const fast = batted(PITCH, swingMove(5 * 9 + 4, 9, PULL, 0), 1)!;
     const slow = batted(
       derbyPitch(1, MIDDLE),
-      swingMove(5 * 9 + 4, 7, PULL, 0),
+      swingMove(5 * 9 + 4, 9, PULL, 0),
       1
     )!;
     expect(slow.ev).toBeLessThan(fast.ev);
