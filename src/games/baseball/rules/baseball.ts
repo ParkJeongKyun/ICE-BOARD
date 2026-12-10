@@ -85,9 +85,12 @@ export * from './moves';
 
 const HANG_FROM = 0.5;
 const HANG_RATE = 0.8;
+/** 타이밍 막대의 초록 구간 (가운데에서 벗어난 정도 0~1): 이 안에서 멈추면 노린 칸 그대로, 밖이면 빗나가기 시작 */
+export const GREEN = 0.06;
 
 /**
  * 투구가 빗나감: 노린 칸에서 투구 타이밍 어긋남 (0 딱 맞음 ~ 1 크게 어긋남)만큼 무작위로 벗어난 칸
+ * 초록 구간 (GREEN) 안에서 멈춰야 노린 칸 그대로, 초록을 조금만 벗어나도 한 칸쯤 빗나갈 수 있음 (잘 멈출수록 정확: 실력)
  * 휘는 공 (커브·슬라이더 등)은 조금 더, 너클볼은 가장 많이 벗어남 (타이밍이 딱 맞아도 늘 조금은 빗나감). rnd는 0~1 (던지는 쪽 화면이 한 번 정해 수에 담음: 두 쪽이 같은 결과)
  * 크게 어긋나면 가끔 실투: 노린 곳과 상관없이 존 한가운데 (조금 높게)로 몰림 (실제 야구에서 맞아 나가는 공)
  */
@@ -102,11 +105,12 @@ export function scatter(
     0,
     Math.min(1, type === KNUCKLE ? Math.max(miss, 0.4) : miss)
   );
-  if (m < 0.12) return zone;
+  if (m < GREEN) return zone;
   if (m > HANG_FROM && rnd() < (m - HANG_FROM) * HANG_RATE)
     return gridZone(rnd() < 0.6 ? 3 : 4, 3 + Math.floor(rnd() * 3));
   // 너클볼은 회전이 없어 던진 사람도 어디로 갈지 잘 모름: 가장 크게 빗나감
-  const reach = m * (type === 0 ? 2.6 : type === KNUCKLE ? 4.2 : 3.2);
+  const reach =
+    0.6 + (m - GREEN) * (type === 0 ? 2.6 : type === KNUCKLE ? 4.2 : 3.2);
   const ang = rnd() * Math.PI * 2;
   const dist = reach * (0.5 + 0.5 * rnd());
   return gridZone(

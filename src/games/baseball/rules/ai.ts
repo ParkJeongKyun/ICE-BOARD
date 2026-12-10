@@ -152,8 +152,8 @@ const away = (zone: number) => {
 /** 수준마다 투구 타이밍 어긋남 (0 정확 ~ 1): 노린 곳에서 빗나가는 정도 */
 const CONTROL: Record<Level, [number, number]> = {
   easy: [0.25, 0.75],
-  normal: [0.12, 0.5],
-  hard: [0.05, 0.32],
+  normal: [0.08, 0.45],
+  hard: [0.03, 0.3],
 };
 
 function pitchFor(g: Baseball, level: Level) {

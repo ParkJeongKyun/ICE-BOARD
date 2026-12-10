@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import {
+  GREEN,
   GRID,
   TAKE,
   aimOf,
@@ -133,8 +134,8 @@ export const Meter = styled.div`
     90deg,
     #ff6b78 0%,
     #ffd36b 28%,
-    #5fd39a 46%,
-    #5fd39a 54%,
+    #5fd39a ${50 - GREEN * 50}%,
+    #5fd39a ${50 + GREEN * 50}%,
     #ffd36b 72%,
     #ff6b78 100%
   );
