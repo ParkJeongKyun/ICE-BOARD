@@ -134,6 +134,8 @@ export function AimMark({
       // 쉴 때는 점 둘레에 띄워 두고, 움직이는 동안은 딱 맞을 때 점에 닿을 때까지 모임
       const d = miss === null ? rest : px + Math.round(miss * (rest + spread));
       el.style.setProperty('--d', `${d}px`);
+      // 점에 가까워지면 팔도 짧아져 겹치지 않음: 딱 맞으면 모서리가 점과 하나로 합쳐짐
+      el.style.setProperty('--arm', `${Math.min(px * 3, d)}px`);
       el.dataset.tone =
         miss === null
           ? 'rest'
@@ -160,7 +162,6 @@ export function AimMark({
         left: Math.round(x),
         top: Math.round(y),
         ['--px' as string]: `${px}px`,
-        ['--arm' as string]: `${px * 3}px`,
       }}
     >
       <i className="tl" />
