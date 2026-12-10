@@ -604,25 +604,30 @@ export const comebacker = (b: Batted) =>
   b.la >= 2 && b.la <= 6 && b.ev >= 120 && Math.abs(b.spray) <= 8;
 
 /**
- * 포수가 공을 놓칠 확률 (안 친 공·헛스윙만, 친 공은 없음)
- * - 존 밖일수록: 존 바로 바깥 줄 4% · 두 줄 바깥 10%, 바닥에 꽂히는 맨 아래 줄은 더
- * - 변화구일수록: 같은 폼 직구보다 많이 휠수록 (움직임 표 rules/breaks.ts), 존 밖이면 더
- * - 휘는 방향과 자리: 떨어지는 공 (커브·포크·스플리터)은 낮을수록, 떠오르는 공은 높을수록, 옆으로 휘는 공 (슬라이더·스위퍼)은 양 끝일수록
- * - 타이밍 막대 빨간 쪽 (가장 느린 구속 단계)에서 던진 공, 너클볼 (이리저리 흔들려 포수가 가장 많이 놓침, 실제 너클볼 투수의 포일처럼)
+ * 포수가 공을 놓칠 확률 (안 친 공·헛스윙만, 친 공은 없음): 메이저리그 포수 기준
+ * 실제: 주자가 있을 때 폭투·포일은 투구의 0.52%, 바닥에 꽂힌 공에서는 2.78% (2025, Inside Edge), 그 밖의 공은 약 0.2%,
+ * 존 안은 거의 없음. 많이 놓치는 건 바닥으로 떨어지는 변화구, 너클볼은 예외로 포일이 폭투보다 많음
+ * - 자리 (직구 기준): 존 안 0.05% · 존 바로 바깥 0.3% · 두 줄 바깥 0.6% · 바닥에 꽂힌 맨 아래 줄 0.8% (구석이면 더)
+ * - 변화구는 그 몇 배: 같은 폼 직구보다 많이 휠수록 (움직임 표 rules/breaks.ts), 휘는 쪽 끝일수록
+ *   (떨어지는 공은 낮을수록, 옆으로 휘는 공은 양 끝일수록, 떠오르는 공은 높을수록) → 바닥 변화구 3~6%
+ * - 타이밍 막대 빨간 쪽 (가장 느린 구속 단계)은 1.5배, 너클볼은 8배 (이리저리 흔들려 포수가 가장 많이 놓침)
  */
 export function wildChance(pitch: number) {
   const zone = zoneOf(pitch);
   const row = gridRow(zone);
   const col = gridCol(zone);
-  const out = Math.max(
-    Math.max(0, 2 - row, row - 6),
-    Math.max(0, 2 - col, col - 6)
-  );
+  const ring = (v: number) => Math.max(0, 2 - v, v - 6);
+  const out = Math.max(ring(row), ring(col));
+  // 자리 (직구 기준): 바닥 (맨 아래 줄)은 옆으로도 빠졌으면 더
+  const base =
+    row === GRID - 1
+      ? 0.008 + [0, 0.002, 0.006][ring(col)]
+      : [0.0005, 0.003, 0.006][out];
   const type = typeOf(pitch);
   const slot = slotOf(pitch);
   const [ax, ay] = ACC[slot][type];
   const [fx, fy] = ACC[slot][BASE_PITCH];
-  // 직구 대비 휨 (0~1): 옆 · 아래 · 위
+  // 직구 대비 휨 (0~1): 옆 · 아래 · 위 · 전체
   const side = Math.min(1, Math.abs(ax - fx) / 18);
   const drop = Math.min(1, Math.max(0, fy - ay) / 18);
   const rise = Math.min(1, Math.max(0, ay - fy) / 18);
@@ -631,17 +636,14 @@ export function wildChance(pitch: number) {
   const low = Math.max(0, row - 4) / 4;
   const high = Math.max(0, 4 - row) / 4;
   const edge = Math.abs(col - 4) / 4;
+  const breaking = 1 + 2 * bend + 2 * (drop * low + rise * high + side * edge);
   const speed = speedOf(pitch);
   const p =
-    [0.006, 0.04, 0.1][out] +
-    (row === GRID - 1 ? 0.06 : 0) +
-    bend * (0.03 + 0.05 * out) +
-    0.1 * drop * low +
-    0.06 * rise * high +
-    0.08 * side * edge +
-    (speed === 0 ? 0.06 : speed === 1 ? 0.02 : 0) +
-    (type === KNUCKLE ? 0.25 : 0);
-  return Math.min(0.5, p);
+    base *
+    breaking *
+    (speed === 0 ? 1.5 : speed === 1 ? 1.15 : 1) *
+    (type === KNUCKLE ? 8 : 1);
+  return Math.min(0.2, p);
 }
 
 /** 결과만 (규칙 약속·테스트용, 주자 없는 0아웃 기준) */
