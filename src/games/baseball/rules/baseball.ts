@@ -432,18 +432,25 @@ export function batted(pitch: number, swing: number, n: number): Batted | null {
   const w = windowOf(kind, pitch);
   const e = Math.abs(late);
   const tq = e <= w[0] ? 3 : e <= w[1] ? 2 : e <= w[2] ? 1 : 0;
-  if (tq === 0 || Math.abs(dy) >= 3 || dx >= 3) return null;
+  // 좌우: 휘두르면 두 칸까지, 번트는 배트를 눕혀 대서 세 칸까지
+  if (tq === 0 || Math.abs(dy) >= 3 || dx >= (kind === BUNT ? 4 : 3))
+    return null;
   const r = (salt: number) => roll(n, pitch, swing, salt);
   // 몸쪽이 몇 칸 (+ 몸쪽): 타자 손 기준
   const ins = insideness(zone, swing);
   if (kind === BUNT) {
-    // 번트는 높이 두 줄이면 못 댐 (좌우 세 칸은 위에서 이미 헛스윙)
+    // 번트는 높이 두 줄이면 못 댐 (좌우 네 칸은 위에서 이미 못 댐)
     if (Math.abs(dy) >= 2) return null;
     const ev = 35 + r(1) * 25;
     const la = dy === 0 ? -18 + r(2) * 10 : dy > 0 ? 45 + r(2) * 20 : -35;
-    // 좌우 두 칸 (배트 끝)에 맞으면 옆으로 크게 빗나감: 절반쯤은 파울 라인 밖 (45° 넘음)
+    // 좌우 한 칸까지는 앞으로 굴림, 두 칸이면 옆으로 흘러 30%쯤, 세 칸 (배트 끝)이면 65%쯤 파울 라인 밖 (45° 넘음)
+    const side = r(3) < 0.5 ? -1 : 1;
     const spray =
-      dx === 2 ? (r(3) < 0.5 ? -1 : 1) * (30 + r(7) * 30) : (r(3) - 0.5) * 50;
+      dx === 3
+        ? side * (35 + r(7) * 30)
+        : dx === 2
+          ? side * (20 + r(7) * 35)
+          : (r(3) - 0.5) * 50;
     return { ev, la, spray, dist: 0, power: 0.1 };
   }
   const timing = [0, 0.65, 0.88, 1][tq];

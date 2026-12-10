@@ -430,10 +430,12 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     expect(sac!.last!.ball!.ev).toBeLessThan(70);
     // 번트는 배트가 두 줄 어긋나면 못 댐
     expect(batted(pitchMove(0, 40), swingMove(22, 11, BUNT), 1)).toBeNull();
-    // 배트를 눕혀 대니 좌우는 두 칸까지 댐 (세 칸이면 못 댐)
+    // 배트를 눕혀 대니 좌우는 세 칸까지 댐 (네 칸이면 못 댐, 휘두르면 두 칸까지)
     expect(batted(pitchMove(0, 40), swingMove(42, 11, BUNT), 1)).not.toBeNull();
-    expect(batted(pitchMove(0, 40), swingMove(43, 11, BUNT), 1)).toBeNull();
-    // 두 칸 (배트 끝)이면 옆으로 크게 빗나가 절반쯤 파울 라인 밖, 가운데면 늘 안쪽
+    expect(batted(pitchMove(0, 40), swingMove(43, 11, BUNT), 1)).not.toBeNull();
+    expect(batted(pitchMove(0, 40), swingMove(44, 11, BUNT), 1)).toBeNull();
+    expect(batted(pitchMove(0, 40), swingMove(43, 11, PULL), 1)).toBeNull();
+    // 두 칸이면 30%쯤·세 칸 (배트 끝)이면 65%쯤 파울 라인 밖, 한 칸까지는 늘 안쪽
     const wide = (aim: number) => {
       let out = 0;
       for (let n = 0; n < 200; n++)
@@ -447,8 +449,10 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     };
     expect(wide(40)).toBe(0);
     expect(wide(41)).toBe(0);
-    expect(wide(42)).toBeGreaterThan(0.3);
-    expect(wide(42)).toBeLessThan(0.7);
+    expect(wide(42)).toBeGreaterThan(0.15);
+    expect(wide(42)).toBeLessThan(0.45);
+    expect(wide(43)).toBeGreaterThan(0.5);
+    expect(wide(43)).toBeLessThan(0.8);
     // 2스트라이크에서 번트 파울: 삼진
     let k2 = newBaseball();
     k2 = pa(k2, 0, 40, TAKE);

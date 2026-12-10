@@ -205,8 +205,8 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Bat level with the ball: line drive. One row under: fly ball. One row over: grounder. Good timing and fast pitches go farther.'
           ),
           L(
-            '번트: B(휴대폰은 경기장을 꾹)를 누르고 있으면 공이 올 때 대요. 주자가 있으면 희생번트, 없으면 가끔 번트 안타예요. 2스트라이크에서 번트 파울은 삼진이에요.',
-            'Bunt: hold B (on phones, press and hold the field). With runners on it is a sacrifice, otherwise sometimes a bunt single. A foul bunt with 2 strikes is a strikeout.'
+            '번트: B(휴대폰은 경기장을 꾹)를 누르고 있으면 공이 올 때 대요. 높이만 맞추면 좌우로는 세 칸까지 닿아요(끝일수록 파울). 주자가 있으면 희생번트, 없으면 가끔 번트 안타예요. 2스트라이크에서 번트 파울은 삼진이에요.',
+            'Bunt: hold B (on phones, press and hold the field). Match the height and it reaches three columns either side (fouls near the end). With runners on it is a sacrifice, otherwise sometimes a bunt single. A foul bunt with 2 strikes is a strikeout.'
           ),
           L(
             '안 친 공은 존 안이면 스트라이크, 밖이면 볼이에요. 볼 4개면 볼넷, 스트라이크 3개면 삼진이에요.',

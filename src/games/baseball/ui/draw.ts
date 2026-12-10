@@ -82,7 +82,9 @@ export function drawReach(
 export function drawZone(
   g: CanvasRenderingContext2D,
   pick: number,
-  aim: number
+  aim: number,
+  /** 번트 자세: 닿는 곳이 위아래 한 줄·좌우 세 칸 (배트를 눕혀 댐) */
+  bunt = false
 ) {
   const { xs, ys, rect } = gridLines();
   const all = rect(0, 0, GRID, GRID);
@@ -109,11 +111,17 @@ export function drawZone(
         Math.min(GRID, c + dc + 1),
         Math.min(GRID, r + dr + 1)
       );
-    for (const [dr, dc, a] of [
-      [2, 2, 0.06],
-      [1, 1, 0.12],
-      [0, 1, 0.32],
-    ]) {
+    for (const [dr, dc, a] of bunt
+      ? [
+          [1, 3, 0.06],
+          [0, 3, 0.14],
+          [0, 1, 0.32],
+        ]
+      : [
+          [2, 2, 0.06],
+          [1, 1, 0.12],
+          [0, 1, 0.32],
+        ]) {
       const b = box(dr, dc);
       g.fillStyle = `rgba(255, 226, 122, ${a})`;
       g.fillRect(b.x, b.y, b.w, b.h);
