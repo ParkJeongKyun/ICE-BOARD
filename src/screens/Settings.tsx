@@ -1,5 +1,5 @@
 /*
- * 설정 창 (첫 화면·대전 화면의 [설정]): 언어 (한국어·English), 야구 속도 단위 (km/h·mph)·거리 단위 (m·ft), 배경 음악 (켜고 끔·크기), 효과음 (야구 타격음), 온라인 이름 (첫 화면에서만), 진동 (지원하는 기기만)
+ * 설정 창 (첫 화면·대전 화면의 [설정]): 언어 (한국어·English), 야구 속도 단위 (km/h·mph)·거리 단위 (m·ft)·타이밍 보정 (직접·재기), 배경 음악 (켜고 끔·크기), 효과음 (야구 타격음), 온라인 이름 (첫 화면에서만), 진동 (지원하는 기기만)
  * 고른 값은 바로 이 브라우저에 저장, 바깥을 누르거나 Esc·X로 닫음
  */
 import { useEffect, useRef, useState } from 'react';
@@ -15,6 +15,8 @@ import {
   useSpeedUnit,
 } from '../app/units';
 import { L, setLang, useLang } from '../app/i18n';
+import { TIMING_MAX, setTimingOffset, useTimingOffset } from '../app/timing';
+import TimingCheck from './TimingCheck';
 import { IconButton } from '../components/icons';
 import { C, backdrop, dialogCard, pixelBox } from '../app/theme';
 
@@ -37,10 +39,12 @@ export default function Settings({
   const lang = useLang();
   const unit = useSpeedUnit();
   const dist = useDistUnit();
+  const timing = useTimingOffset();
+  const [checking, setChecking] = useState(false);
   const done = useRef(onClose);
   done.current = onClose;
   useEffect(() => close.current?.focus(), []);
-  useEscape(() => done.current());
+  useEscape(() => done.current(), !checking);
 
   return (
     <Back onClick={onClose}>
@@ -128,6 +132,30 @@ export default function Settings({
             ))}
           </div>
         </div>
+        <div className="row timing">
+          <span>{L('타이밍 보정(야구)', 'Timing offset (baseball)')}</span>
+          <input
+            className="vol"
+            type="range"
+            min={-TIMING_MAX}
+            max={TIMING_MAX}
+            step={5}
+            value={timing}
+            aria-label={L('타이밍 보정', 'Timing offset')}
+            aria-valuetext={`${timing}ms`}
+            onChange={(e) => setTimingOffset(Number(e.target.value))}
+          />
+          <b>{`${timing > 0 ? '+' : ''}${timing}ms`}</b>
+          <button className="mini" onClick={() => setChecking(true)}>
+            {L('재기', 'Measure')}
+          </button>
+        </div>
+        <small className="hint">
+          {L(
+            '늘 늦게 맞는다면 +쪽으로. [재기]로 기기에 맞게 재 줘요.',
+            'Hits always late? Move toward +. [Measure] finds it for your device.'
+          )}
+        </small>
         {onName && (
           <label className="row">
             <span>{L('온라인 이름', 'Online name')}</span>
@@ -216,6 +244,12 @@ export default function Settings({
           )}
         </div>
       </div>
+      {checking && (
+        <TimingCheck
+          onApply={setTimingOffset}
+          onClose={() => setChecking(false)}
+        />
+      )}
     </Back>
   );
 }
@@ -328,5 +362,26 @@ const Back = styled.div`
   }
   small {
     color: ${C.faint};
+  }
+  .timing b {
+    min-width: 3.6em;
+    font-weight: normal;
+    text-align: right;
+    color: ${C.ice};
+    font-variant-numeric: tabular-nums;
+  }
+  .mini {
+    min-height: 32px;
+    padding: 0 0.7em;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    color: ${C.ice};
+    background: ${C.panelDeep};
+    ${pixelBox(C.line)}
+  }
+  .hint {
+    margin-top: -0.6em;
+    font-size: 0.75em;
   }
 `;

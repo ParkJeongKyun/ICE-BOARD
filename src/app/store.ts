@@ -36,6 +36,7 @@ const KEY = {
   baseballPlayer: 'ice-board/baseball-player',
   units: 'ice-board/units',
   dist: 'ice-board/dist-unit',
+  timing: 'ice-board/timing-offset',
 };
 
 function read(key: string): unknown {
@@ -164,6 +165,14 @@ export const loadDerbyPitch = (): { kind: number; slot: number } => {
 export const saveDerbyPitch = (p: { kind: number; slot: number }) =>
   write(KEY.derbyPitch, { kind: p.kind, slot: p.slot });
 /** 진동 (처음에는 켜짐) */
+/** 타이밍 보정 (ms, + 늦게 누르는 기기·사람): 없거나 이상하면 0 */
+export const loadTimingOffset = () => {
+  const v = read(KEY.timing);
+  return typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 150
+    ? Math.round(v)
+    : 0;
+};
+export const saveTimingOffset = (ms: number) => write(KEY.timing, ms);
 /** 야구 속도 단위 (km/h·m 또는 mph·ft), 고른 적 없으면 null (말을 따름: units.ts) */
 export const loadUnits = (): 'kmh' | 'mph' | null => {
   const v = read(KEY.units);
