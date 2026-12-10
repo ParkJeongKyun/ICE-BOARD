@@ -217,8 +217,8 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'With fewer than 2 outs, double plays and sacrifice flies happen. Fielders sometimes make errors. 10 runs in a half ends it.'
           ),
           L(
-            '포수가 공을 놓치면 주자가 한 베이스씩 가요(폭투). 3스트라이크를 놓치면 타자가 1루로 뛸 수 있어요(낫아웃).',
-            'If the catcher drops a pitch, runners move up a base (wild pitch). On a dropped third strike the batter can run to first.'
+            '존 밖일수록, 변화구일수록, 너클볼은 특히 포수가 공을 놓쳐요. 그러면 주자가 한 베이스씩 가고(폭투), 3스트라이크면 타자가 1루로 뛸 수 있어요(낫아웃).',
+            'The catcher drops more pitches outside the zone, breaking balls, and especially knuckleballs. Runners move up a base (wild pitch), and on a dropped third strike the batter can run to first.'
           ),
           L(
             '1회 말에 홈이 앞서면 바로 끝나요(끝내기). 동점이면 3회까지 연장하고, 그래도 같으면 비겨요.',

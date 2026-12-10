@@ -35,8 +35,10 @@
  * - 투구 수: 쪽마다 던진 공 수 (화면 표시용)
  */
 
+import { ACC } from './breaks';
 import {
   aimOf,
+  BASE_PITCH,
   batHandOf,
   BP_KMH,
   BUNT,
@@ -62,6 +64,7 @@ import {
   pitchKmh,
   pitchMove,
   PULL,
+  slotOf,
   SLOTS,
   speedOf,
   SPEEDS,
@@ -601,8 +604,11 @@ export const comebacker = (b: Batted) =>
   b.la >= 2 && b.la <= 6 && b.ev >= 120 && Math.abs(b.spray) <= 8;
 
 /**
- * 포수가 공을 놓칠 확률 (안 친 공·헛스윙): 존에서 멀리 빠진 공, 바닥에 꽂히는 맨 아래 줄, 타이밍 막대 빨간 쪽에서 던진 공
- * (가장 느린 구속 단계: 막대 끝에서 멈추면 나옴)일수록 잦음, 너클볼은 흔들려서 포수가 자주 놓침 (실제 너클볼 투수의 포일처럼)
+ * 포수가 공을 놓칠 확률 (안 친 공·헛스윙만, 친 공은 없음)
+ * - 존 밖일수록: 존 바로 바깥 줄 4% · 두 줄 바깥 10%, 바닥에 꽂히는 맨 아래 줄은 더
+ * - 변화구일수록: 같은 폼 직구보다 많이 휠수록 (움직임 표 rules/breaks.ts), 존 밖이면 더
+ * - 휘는 방향과 자리: 떨어지는 공 (커브·포크·스플리터)은 낮을수록, 떠오르는 공은 높을수록, 옆으로 휘는 공 (슬라이더·스위퍼)은 양 끝일수록
+ * - 타이밍 막대 빨간 쪽 (가장 느린 구속 단계)에서 던진 공, 너클볼 (이리저리 흔들려 포수가 가장 많이 놓침, 실제 너클볼 투수의 포일처럼)
  */
 export function wildChance(pitch: number) {
   const zone = zoneOf(pitch);
@@ -612,13 +618,30 @@ export function wildChance(pitch: number) {
     Math.max(0, 2 - row, row - 6),
     Math.max(0, 2 - col, col - 6)
   );
+  const type = typeOf(pitch);
+  const slot = slotOf(pitch);
+  const [ax, ay] = ACC[slot][type];
+  const [fx, fy] = ACC[slot][BASE_PITCH];
+  // 직구 대비 휨 (0~1): 옆 · 아래 · 위
+  const side = Math.min(1, Math.abs(ax - fx) / 18);
+  const drop = Math.min(1, Math.max(0, fy - ay) / 18);
+  const rise = Math.min(1, Math.max(0, ay - fy) / 18);
+  const bend = Math.min(1, Math.hypot(ax - fx, ay - fy) / 20);
+  // 자리 (0~1): 낮음 · 높음 · 양 끝
+  const low = Math.max(0, row - 4) / 4;
+  const high = Math.max(0, 4 - row) / 4;
+  const edge = Math.abs(col - 4) / 4;
   const speed = speedOf(pitch);
   const p =
-    [0.004, 0.015, 0.05][out] +
-    (row === GRID - 1 ? 0.05 : 0) +
+    [0.006, 0.04, 0.1][out] +
+    (row === GRID - 1 ? 0.06 : 0) +
+    bend * (0.03 + 0.05 * out) +
+    0.1 * drop * low +
+    0.06 * rise * high +
+    0.08 * side * edge +
     (speed === 0 ? 0.06 : speed === 1 ? 0.02 : 0) +
-    (typeOf(pitch) === KNUCKLE ? 0.12 : 0);
-  return Math.min(0.3, p);
+    (type === KNUCKLE ? 0.25 : 0);
+  return Math.min(0.5, p);
 }
 
 /** 결과만 (규칙 약속·테스트용, 주자 없는 0아웃 기준) */

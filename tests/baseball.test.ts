@@ -951,14 +951,32 @@ describe('포수가 공을 놓침 (폭투·포일·낫아웃)', () => {
   it('멀리 빠진 공·바닥 공·빨간불 (가장 느린 구속)·너클볼일수록 잦음', async () => {
     const { wildChance, KNUCKLE } =
       await import('../src/games/baseball/rules/baseball');
-    const at = (row: number, col: number, speed = 2, type = 0) =>
-      wildChance(pitchMove(type, row * 9 + col, speed));
+    const at = (row: number, col: number, speed = 2, type = 0, slot = 0) =>
+      wildChance(pitchMove(type, row * 9 + col, speed, 0, slot));
     expect(at(4, 4)).toBeLessThan(at(4, 7));
     expect(at(4, 7)).toBeLessThan(at(4, 8));
     expect(at(4, 8)).toBeLessThan(at(8, 4));
     expect(at(4, 4, 0)).toBeGreaterThan(at(4, 4, 2));
     expect(at(4, 4, 2, KNUCKLE)).toBeGreaterThan(0.1);
-    expect(at(8, 8, 0, KNUCKLE)).toBeLessThanOrEqual(0.3);
+    expect(at(4, 4, 2, KNUCKLE)).toBeGreaterThan(at(8, 4));
+    expect(at(8, 8, 0, KNUCKLE)).toBeLessThanOrEqual(0.5);
+  });
+
+  it('변화구일수록, 휘는 쪽 끝일수록 잦음 (존 안은 조금만)', async () => {
+    const { wildChance } = await import('../src/games/baseball/rules/baseball');
+    const at = (type: number, row: number, col: number, slot = 0) =>
+      wildChance(pitchMove(type, row * 9 + col, 2, 0, slot));
+    const CURVE = 1;
+    const SWEEPER = 5;
+    // 같은 자리면 직구보다 변화구, 존 안에서는 그 차이가 작음
+    expect(at(CURVE, 4, 4)).toBeGreaterThan(at(0, 4, 4));
+    expect(at(CURVE, 4, 4)).toBeLessThan(0.05);
+    expect(at(CURVE, 7, 4) - at(0, 7, 4)).toBeGreaterThan(
+      at(CURVE, 4, 4) - at(0, 4, 4)
+    );
+    // 오버핸드 커브 (떨어짐): 높은 바깥보다 낮은 바깥, 사이드암 스위퍼 (옆으로): 낮은 바깥보다 옆 바깥
+    expect(at(CURVE, 7, 4)).toBeGreaterThan(at(CURVE, 1, 4));
+    expect(at(SWEEPER, 4, 7, 2)).toBeGreaterThan(at(SWEEPER, 1, 4, 2));
   });
 
   /** 너클볼·빨간불로 바닥에 던져 놓칠 때까지 (기록 길이마다 정해진 수라 늘 같은 결과) */

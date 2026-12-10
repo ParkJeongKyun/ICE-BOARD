@@ -17,12 +17,7 @@ import type { Conn } from '../net/conn';
 import type { Role, Session } from '../net/session';
 import { roomFromHash } from '../online/links';
 import { GAMES, preloadBoards, type PickId } from '../games/registry';
-import {
-  LoadFail,
-  Loading,
-  lazyLoad,
-  whenIdle,
-} from '../components/lazyLoad';
+import { LoadFail, Loading, lazyLoad, whenIdle } from '../components/lazyLoad';
 import Home from '../screens/Home';
 import { AiMatch, LocalMatch, OnlineMatch } from '../match';
 import {
