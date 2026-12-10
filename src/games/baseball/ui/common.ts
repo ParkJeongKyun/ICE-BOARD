@@ -91,6 +91,17 @@ export const nudge = (zone: number, dx: number, dy: number) => {
 /** 투구 타이밍 막대: 한 번 오가는 시간 (ms), 지금 자리 (0~1, 가운데 0.5가 딱 맞음) */
 export const METER_MS = 1100;
 
+/**
+ * 누른 순간 (ms, performance.now와 같은 시계): 이벤트에 담긴 실제 입력 시각
+ * 처리 코드가 도는 때 (performance.now)는 화면 그리기에 밀려 한 프레임 넘게 늦을 수 있어서, 막대·스윙 판정은 이 값으로
+ * 이상한 값 (옛 브라우저의 1970년 기준 시각 등)이면 지금
+ */
+export const inputAt = (e: { timeStamp: number }) => {
+  const now = performance.now();
+  const t = e.timeStamp;
+  return t > 0 && t <= now && now - t < 500 ? t : now;
+};
+
 export const meterAt = (t0: number, now: number) => {
   const p = ((((now - t0) % METER_MS) + METER_MS) % METER_MS) / METER_MS;
   return p < 0.5 ? p * 2 : 2 - p * 2;

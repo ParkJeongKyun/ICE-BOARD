@@ -86,6 +86,7 @@ import {
   flightMs,
   gridOf,
   isTouch,
+  inputAt,
   meterAt,
   nudge,
   zoneOfGrid,
@@ -421,12 +422,11 @@ export default function BaseballBoard({
    * 번트 자세면 어떤 단추·클릭이든 번트 (휘두르지 않고 댐)
    * AUTO (판을 톡 누름): 실제 타격처럼 치는 때로 방향을 정함, 공이 존에 닿기 전이면 당겨치기 · 뒤면 밀어치기
    */
-  const swing = (how: number = PULL) => {
+  const swing = (how: number = PULL, now = performance.now()) => {
     if (!readyBat) return;
     // 번트 자세에선 누르는 것으로 아무것도 안 함: 공이 홈에 닿을 때 저절로 댐 (아래 effect)
     if (bunt && how !== BUNT) return;
     const a = anim.current;
-    const now = performance.now();
     const kind = bunt
       ? BUNT
       : how !== AUTO
@@ -496,10 +496,10 @@ export default function BaseballBoard({
    * 던지기: 처음 누르면 타이밍 막대가 움직이기 시작, 한 번 더 누르면 그 자리에서 멈춰 던짐
    * 가운데에서 멀수록 노린 칸에서 무작위로 빗나감 (빗나간 실제 칸을 수에 담아 두 쪽이 같음)
    */
-  const throwIt = () => {
-    if (!pitching || performance.now() < restUntil.current) return;
-    if (meter === null) return setMeter(performance.now());
-    const miss = Math.abs(meterAt(meter, performance.now()) - 0.5) * 2;
+  const throwIt = (at = performance.now()) => {
+    if (!pitching || at < restUntil.current) return;
+    if (meter === null) return setMeter(at);
+    const miss = Math.abs(meterAt(meter, at) - 0.5) * 2;
     setMeter(null);
     // 잘 맞출수록 빠르고 정확하게, 어긋날수록 느리고 빗나감
     onMove(
@@ -548,12 +548,13 @@ export default function BaseballBoard({
     // 투수는 왼쪽 단추만, 타자는 왼쪽·오른쪽 (가운데 클릭으로는 던지거나 휘두르지 않게)
     if (e.button !== 0 && !(e.button === 2 && readyBat && !pitching)) return;
     const p = at(e);
+    const t = inputAt(e);
     if (pitching) {
       // 타이밍 막대가 움직이는 중이면 아무 데나 눌러 멈춤
-      if (meter !== null) return throwIt();
+      if (meter !== null) return throwIt(t);
       const z = zoneAt(p.x, p.y);
       if (z === null) return;
-      if (z === zone) throwIt();
+      if (z === zone) throwIt(t);
       else setZone(z);
       return;
     }
@@ -561,15 +562,15 @@ export default function BaseballBoard({
     // 마우스: 누른 자리로, 누른 단추 쪽으로 스윙 (왼쪽 클릭은 왼쪽 · 오른쪽 클릭은 오른쪽으로)
     if (e.pointerType === 'mouse') {
       placeBat(...cellPosAt(p.x, p.y));
-      return swing(kindToward(e.button === 2 ? 'R' : 'L', prefs.bats));
+      return swing(kindToward(e.button === 2 ? 'R' : 'L', prefs.bats), t);
     }
     // 손가락: 다른 손가락이 배트를 잡고 있으면 지금 배트 자리로 스윙 (두 손으로)
     if (batFinger.current && batFinger.current.id !== e.pointerId)
-      return swing(AUTO);
+      return swing(AUTO, t);
     // 누른 자리로 배트
     placeBat(...cellPosAt(p.x, p.y));
     // 공이 날아오는 중이면 그 자리로 바로 스윙 (마우스 클릭처럼), 아니면 끄는 대로 배트가 따라옴
-    if (ballLive()) return swing(AUTO);
+    if (ballLive(t)) return swing(AUTO, t);
     const finger: NonNullable<typeof batFinger.current> = {
       id: e.pointerId,
       t: performance.now(),
@@ -619,7 +620,7 @@ export default function BaseballBoard({
       e.type === 'pointerup' &&
       performance.now() - h.t < 250 &&
       Math.hypot(e.clientX - h.x, e.clientY - h.y) < 10;
-    if (tap) swing(AUTO);
+    if (tap) swing(AUTO, inputAt(e));
   };
 
   // 키보드: 투수 (1·2·3 구종, 방향키 코스, Space/Enter 던지기·멈추기), 타자 (방향키·WASD 배트 자리, Space/Enter 스윙)
@@ -666,15 +667,17 @@ export default function BaseballBoard({
           const [gx, gy] = gridOf(zone);
           const z = zoneOfGrid(gx + d[0], gy + d[1]);
           if (z !== null) setZone(z);
-        } else if (k === ' ' || k === 'Enter') throwIt();
+        } else if (k === ' ' || k === 'Enter') throwIt(inputAt(e));
         else return;
       } else {
         if (d) placeCell(nudge(aim, d[0], d[1]));
         // Z 왼쪽으로 · X 오른쪽으로 (우타는 Z가 당겨치기), Space·Enter 당겨치기, B 누르는 동안 번트 자세
-        else if (k === 'z' || k === 'Z') swing(kindToward('L', prefs.bats));
-        else if (k === 'x' || k === 'X') swing(kindToward('R', prefs.bats));
+        else if (k === 'z' || k === 'Z')
+          swing(kindToward('L', prefs.bats), inputAt(e));
+        else if (k === 'x' || k === 'X')
+          swing(kindToward('R', prefs.bats), inputAt(e));
         else if ((k === 'b' || k === 'B') && !derby) setBunt(true);
-        else if (k === ' ' || k === 'Enter') swing(PULL);
+        else if (k === ' ' || k === 'Enter') swing(PULL, inputAt(e));
         else return;
       }
       e.preventDefault();
@@ -776,8 +779,12 @@ export default function BaseballBoard({
               ))}
               <button
                 className="throw"
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={throwIt}
+                // 누르는 순간에 던짐 (click은 뗄 때라 누르고 있던 만큼 늦음), 키보드로 누른 click (detail 0)만 따로
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  if (e.button === 0) throwIt(inputAt(e));
+                }}
+                onClick={(e) => e.detail === 0 && throwIt()}
               >
                 {meter !== null
                   ? L('멈춰 던지기', 'Release')
@@ -886,7 +893,7 @@ export default function BaseballBoard({
             disabled={!pitching}
             onPointerDown={(e) => {
               e.preventDefault();
-              throwIt();
+              throwIt(inputAt(e));
             }}
             onContextMenu={(e) => e.preventDefault()}
           >
@@ -919,7 +926,7 @@ export default function BaseballBoard({
                     aria-label={`${L('스윙', 'Swing')}: ${kindName(kind)}`}
                     onPointerDown={(e) => {
                       e.preventDefault();
-                      swing(kind);
+                      swing(kind, inputAt(e));
                     }}
                     onContextMenu={(e) => e.preventDefault()}
                   >
