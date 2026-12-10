@@ -122,7 +122,8 @@ export function AimMark({
   t0: number | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const px = Math.max(2, Math.round(unit));
+  // 선 굵기: 도트 한 점보다 조금 굵게 (밝은 흙·잔디 위에서도 또렷하게)
+  const px = Math.max(3, Math.round(unit * 1.4));
   // 쉴 때 모서리 반폭 (점 가운데에서 모서리까지, 도트 4점쯤), 벌어지는 최대 (도트 24점)
   const rest = px * 4;
   const spread = unit * 24;
@@ -172,7 +173,7 @@ export function AimMark({
 
 const Aim = styled.div`
   --d: 0px;
-  --c: #ffd36b;
+  --c: #ffe27a;
   position: absolute;
   width: 0;
   height: 0;
@@ -181,7 +182,7 @@ const Aim = styled.div`
     --c: #ffffff;
   }
   &[data-tone='near'] {
-    --c: #ffd36b;
+    --c: #ffe27a;
   }
   &[data-tone='far'] {
     --c: #ff6b78;
