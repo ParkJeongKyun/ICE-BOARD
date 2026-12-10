@@ -124,15 +124,16 @@ export function AimMark({
   const box = useRef<HTMLDivElement>(null);
   // 선 굵기: 도트 한 점보다 조금 굵게 (밝은 흙·잔디 위에서도 또렷하게)
   const px = Math.max(3, Math.round(unit * 1.4));
-  // 쉴 때 모서리 반폭 (점 가운데에서 모서리까지, 도트 4점쯤), 벌어지는 최대 (도트 12점)
+  // 쉴 때 모서리 반폭 (점 가운데에서 모서리까지, 도트 4점쯤), 움직일 때 더 벌어지는 만큼 (도트 8점)
   const rest = px * 4;
-  const spread = unit * 12;
+  const spread = unit * 8;
   useEffect(() => {
     const el = box.current;
     if (!el) return;
     const set = (miss: number | null) => {
-      const d = miss === null ? 0 : Math.round(miss * spread);
-      el.style.setProperty('--d', `${rest + d}px`);
+      // 쉴 때는 점 둘레에 띄워 두고, 움직이는 동안은 딱 맞을 때 점에 닿을 때까지 모임
+      const d = miss === null ? rest : px + Math.round(miss * (rest + spread));
+      el.style.setProperty('--d', `${d}px`);
       el.dataset.tone =
         miss === null
           ? 'rest'
