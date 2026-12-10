@@ -66,7 +66,7 @@ export type View = {
   derby: boolean;
   /** 타구 지도를 왼쪽에 */
   mapLeft: boolean;
-  /** 투구 타이밍 (조준 모서리)가 움직이기 시작한 때 (null: 없음) */
+  /** 조준 모서리가 움직이기 시작한 때 (null: 없음) */
   meter: number | null;
 };
 
@@ -163,7 +163,7 @@ export function useDrawLoop(
         g.restore();
       } else g.drawImage(p.c, p.x, p.y);
       drawZone(g, pickZone, bat ? aim : -1, view.current.bunt);
-      // 투구 타이밍 (조준 모서리)가 움직이는 동안: 지금 멈추면 공이 갈 수 있는 이웃 칸
+      // 조준 모서리가 움직이는 동안: 지금 멈추면 공이 갈 수 있는 이웃 칸
       const meter = view.current.meter;
       if (meter !== null)
         drawReach(g, pickZone, Math.abs(meterAt(meter, now) - 0.5) * 2);
