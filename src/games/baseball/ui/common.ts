@@ -92,14 +92,21 @@ export const nudge = (zone: number, dx: number, dy: number) => {
 export const METER_MS = 1100;
 
 /**
- * 누른 순간 (ms, performance.now와 같은 시계): 이벤트에 담긴 실제 입력 시각
+ * 화면 표시 지연 (ms): 그린 장면이 실제로 눈에 보이기까지 (그리기 → 다음 화면 갱신 → 패널) 보통 한 프레임 남짓
+ * 사람은 눈에 보인 막대·공에 맞춰 누르므로, 판정에서는 누른 시각을 이만큼 당겨 "그때 보고 있던 장면"으로 맞춤
+ * (보정이 없으면 막대 한가운데를 보고 정확히 눌러도 늘 조금 지나친 자리로 판정돼 초록을 놓침)
+ */
+export const DISPLAY_LAG_MS = 20;
+
+/**
+ * 누른 순간 (ms, performance.now와 같은 시계): 이벤트에 담긴 실제 입력 시각에서 화면 표시 지연을 뺀 때
  * 처리 코드가 도는 때 (performance.now)는 화면 그리기에 밀려 한 프레임 넘게 늦을 수 있어서, 막대·스윙 판정은 이 값으로
  * 이상한 값 (옛 브라우저의 1970년 기준 시각 등)이면 지금
  */
 export const inputAt = (e: { timeStamp: number }) => {
   const now = performance.now();
   const t = e.timeStamp;
-  return t > 0 && t <= now && now - t < 500 ? t : now;
+  return (t > 0 && t <= now && now - t < 500 ? t : now) - DISPLAY_LAG_MS;
 };
 
 export const meterAt = (t0: number, now: number) => {

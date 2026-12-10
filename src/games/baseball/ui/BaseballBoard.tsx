@@ -573,7 +573,7 @@ export default function BaseballBoard({
     if (ballLive(t)) return swing(AUTO, t);
     const finger: NonNullable<typeof batFinger.current> = {
       id: e.pointerId,
-      t: performance.now(),
+      t,
       x: e.clientX,
       y: e.clientY,
     };
@@ -618,9 +618,11 @@ export default function BaseballBoard({
     if (h.bunt) return setBunt(false);
     const tap =
       e.type === 'pointerup' &&
-      performance.now() - h.t < 250 &&
+      inputAt(e) - h.t < 250 &&
       Math.hypot(e.clientX - h.x, e.clientY - h.y) < 10;
-    if (tap) swing(AUTO, inputAt(e));
+    // 톡 누른 스윙은 누른 순간으로 (뗀 때로 재면 누르고 있던 만큼 늦음: 공이 오기 전에 댄 손가락을 떼다가
+    // 공이 이미 날아오는 중이면 아주 이른 헛스윙이 됐음, 누른 때 공이 없었으면 연습 스윙)
+    if (tap) swing(AUTO, h.t);
   };
 
   // 키보드: 투수 (1·2·3 구종, 방향키 코스, Space/Enter 던지기·멈추기), 타자 (방향키·WASD 배트 자리, Space/Enter 스윙)
@@ -784,7 +786,7 @@ export default function BaseballBoard({
                   e.preventDefault();
                   if (e.button === 0) throwIt(inputAt(e));
                 }}
-                onClick={(e) => e.detail === 0 && throwIt()}
+                onClick={(e) => e.detail === 0 && throwIt(inputAt(e))}
               >
                 {meter !== null
                   ? L('멈춰 던지기', 'Release')
