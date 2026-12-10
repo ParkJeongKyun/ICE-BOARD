@@ -486,8 +486,9 @@ export function batted(pitch: number, swing: number, n: number): Batted | null {
     SINK[typeOf(pitch)] +
     (r(2) - 0.5) * LAUNCH_SPREAD[dy];
   // 방향: 당겨치면 당기는 쪽, 밀면 미는 쪽, 정타 때보다 일찍 칠수록 당겨지고 늦을수록 밀림, 몸쪽 공일수록 당겨짐
+  // (많이 일찍이면 당기는 쪽 파울, 많이 늦으면 반대쪽 파울: 실제처럼 맞힌 공의 절반쯤이 파울이 되어 타석이 길어짐)
   const spray =
-    (kind === PULL ? 20 : -18) - late * 0.4 + ins * 3 + (r(3) - 0.5) * 8;
+    (kind === PULL ? 20 : -18) - late * 0.6 + ins * 3 + (r(3) - 0.5) * 8;
   return { ev, la, spray, dist: carryOf(ev, la), power };
 }
 
