@@ -1,6 +1,6 @@
 /*
  * 실제 구장 먼 배경 (외야 펜스 + 외야 관중석): FOX 하이라이트 영상 (YouTube R1Wai3agXUE)에서 딴 도트 그림
- * (생성 파일: BASEBALL/OLD/dodger/d01_backdrop.py). 펜스는 포수 뒤 중계 카메라 장면, 관중석은 외야 파빌리온 장면
+ * 펜스는 포수 뒤 중계 카메라 장면, 관중석은 외야 파빌리온 장면
  * 팔레트 색 번호를 base64로 (가로 → 세로 순), stadium()이 방위각·높이각으로 골라 씀
  */
 export const STADIUM_PALETTE = [
