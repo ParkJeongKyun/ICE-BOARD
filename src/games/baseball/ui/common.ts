@@ -1,5 +1,5 @@
 /*
- * 야구 판 여러 파일이 같이 쓰는 값·타입: 시간 (쉼·스윙·타이밍 막대), 칸 계산, 승부 그림 (Anim) 등
+ * 야구 판 여러 파일이 같이 쓰는 값·타입: 시간 (쉼·스윙·투구 타이밍), 칸 계산, 승부 그림 (Anim) 등
  */
 import { GRID, type Batted, type Outcome } from '../rules/baseball';
 import {
@@ -88,8 +88,8 @@ export const nudge = (zone: number, dx: number, dy: number) => {
   return k(y + dy) * GRID + k(x + dx);
 };
 
-/** 투구 타이밍 막대: 한 번 오가는 시간 (ms), 지금 자리 (0~1, 가운데 0.5가 딱 맞음) */
-export const METER_MS = 1100;
+/** 투구 타이밍 (조준 모서리): 한 번 오가는 시간 (ms), 지금 자리 (0~1, 가운데 0.5가 딱 맞음) */
+export const METER_MS = 1600;
 
 // 누른 순간 (실제 입력 시각·화면 지연·타이밍 보정)은 app/timing.ts
 export { inputAt } from '../../../app/timing';

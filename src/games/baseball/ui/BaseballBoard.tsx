@@ -1,6 +1,6 @@
 /*
  * 야구 판 (캔버스 도트, 포수 뒤에서 본 모습, 3D 장면은 scene/): 화면만으로 (휴대폰은 판 아래 단추도: 투수 구종·던지기, 타자 터치패드·스윙)
- * - 투수 차례: 경기장의 코스 (9×9: 존 5×5 + 둘레 볼 두 겹)를 눌러 고르고, 같은 곳을 한 번 더 누르면 타이밍 막대
+ * - 투수 차례: 경기장의 코스 (9×9: 존 5×5 + 둘레 볼 두 겹)를 눌러 고르고, 같은 곳을 한 번 더 누르면 조준 모서리가 움직임
  *   → 막대를 가운데에서 멈출수록 빠르고 정확하게, 어긋날수록 느리고 빗나감 (구속·빗나감은 던진 쪽이 정해 수에 담음)
  *   구종은 판을 시작할 때 고른 셋 (화면 왼쪽 위 칩, 휴대폰은 판 아래), 키보드: 1·2·3 구종 · 방향키·WASD 코스 · Space/Enter 던지기·멈추기
  *   2분 피치 클락 (넘기면 볼 하나)
@@ -22,6 +22,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReplay } from './replay';
 import { useDrawLoop, type View } from './drawLoop';
+import { cellRect } from './draw';
 import ScoreBoard from './ScoreBoard';
 import {
   CLOCK,
@@ -34,6 +35,7 @@ import {
   TIMES,
   STEP_MS,
   ON_TIME,
+  GREEN,
   LATEST_MS,
   batHandOf,
   batter,
@@ -93,7 +95,7 @@ import {
   nudge,
   zoneOfGrid,
 } from './common';
-import { LastPitch, PitchMeter, TouchPad } from './parts';
+import { AimMark, LastPitch, TouchPad } from './parts';
 import { BatPad, BatterTag, PitchPad, SpeedTag, Types, Wrap } from './styles';
 import { TYPE_EN, kindName, kindToward, pitchName, hintText } from './text';
 
@@ -279,7 +281,7 @@ export default function BaseballBoard({
    * 공이 홈에 닿을 때까지 누르고 있으면 저절로 대고, 그 전에 떼면 번트를 거둬들인 것 (지켜봄)
    */
   const [bunt, setBunt] = useState(false);
-  /** 투구 타이밍 막대가 움직이기 시작한 때 (null: 아직 안 누름) */
+  /** 투구 타이밍 (조준 모서리)가 움직이기 시작한 때 (null: 아직 안 누름) */
   const [meter, setMeter] = useState<number | null>(null);
   // 차례가 바뀌거나 (피치 클락 위반·무르기로 같은 투수 차례가 다시 와도) 막대는 처음부터
   useEffect(() => setMeter(null), [pitching, len]);
@@ -300,6 +302,7 @@ export default function BaseballBoard({
     pitcherSlot: 0,
     derby: false,
     mapLeft: false,
+    meter: null,
   });
   // 기다리는 투수 그림의 손·폼: 지금 던지는 쪽 (나면 내 선수, 상대면 상대가 알린 것·상대가 던진 공), 공수가 바뀌어도 쪽마다 따로
   const myMound = pitcher(game) === me;
@@ -318,6 +321,7 @@ export default function BaseballBoard({
     pitcherSlot: myMound ? prefs.slot : oppSlot,
     derby: !!derby,
     mapLeft: boxLeft,
+    meter: pitching ? meter : null,
   };
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
@@ -495,14 +499,26 @@ export default function BaseballBoard({
     return () => cancelAnimationFrame(raf);
   }, [batting, bunt]);
   /**
-   * 던지기: 처음 누르면 타이밍 막대가 움직이기 시작, 한 번 더 누르면 그 자리에서 멈춰 던짐
+   * 던지기: 처음 누르면 조준 모서리가 움직이기 시작, 한 번 더 누르면 그때 던짐
    * 가운데에서 멀수록 노린 칸에서 무작위로 빗나감 (빗나간 실제 칸을 수에 담아 두 쪽이 같음)
    */
+  /** 방금 던진 공의 타이밍 결과 (노린 칸 위에 잠깐: 완벽·좋음·아쉬움·빗나감) */
+  const [grade, setGrade] = useState<{
+    miss: number;
+    zone: number;
+    key: number;
+  } | null>(null);
+  useEffect(() => {
+    if (!grade) return;
+    const t = setTimeout(() => setGrade(null), 900);
+    return () => clearTimeout(t);
+  }, [grade]);
   const throwIt = (at = performance.now()) => {
     if (!pitching || at < restUntil.current) return;
     if (meter === null) return setMeter(at);
     const miss = Math.abs(meterAt(meter, at) - 0.5) * 2;
     setMeter(null);
+    setGrade({ miss, zone, key: at });
     // 잘 맞출수록 빠르고 정확하게, 어긋날수록 느리고 빗나감
     onMove(
       pitchMove(
@@ -552,7 +568,7 @@ export default function BaseballBoard({
     const p = at(e);
     const t = inputAt(e);
     if (pitching) {
-      // 타이밍 막대가 움직이는 중이면 아무 데나 눌러 멈춤
+      // 조준 모서리가 움직이는 중이면 아무 데나 눌러 멈춤
       if (meter !== null) return throwIt(t);
       const z = zoneAt(p.x, p.y);
       if (z === null) return;
@@ -796,7 +812,44 @@ export default function BaseballBoard({
               </button>
             </Types>
           )}
-          {pitching && meter !== null && <PitchMeter t0={meter} />}
+          {grade &&
+            (() => {
+              const r = cellRect(grade.zone);
+              const [text, tone] =
+                grade.miss < GREEN
+                  ? [L('완벽!', 'Perfect!'), '#5fd39a']
+                  : grade.miss < 0.25
+                    ? [L('좋음', 'Good'), '#ffd36b']
+                    : grade.miss < 0.5
+                      ? [L('아쉬움', 'Close'), '#ffb36b']
+                      : [L('빗나감', 'Wild'), '#ff6b78'];
+              return (
+                <span
+                  key={grade.key}
+                  className="grade"
+                  style={{
+                    left: (r.x + r.w / 2) * scale,
+                    top: (r.y - 4) * scale,
+                    color: tone,
+                  }}
+                >
+                  {text}
+                </span>
+              );
+            })()}
+          {pitching &&
+            (() => {
+              // 노린 칸 가운데 (칸 경계 선 안쪽의 가운데, 화면 px)
+              const r = cellRect(zone);
+              return (
+                <AimMark
+                  x={(r.x + (r.w + 1) / 2) * scale}
+                  y={(r.y + (r.h + 1) / 2) * scale}
+                  unit={scale}
+                  t0={meter}
+                />
+              );
+            })()}
           {/* PC: 클릭한 쪽으로 침 (우타는 왼쪽 클릭이 당겨치기), B를 누르는 동안 번트 (휴대폰은 아래 단추) */}
           {readyBat && !touch && (
             <Types

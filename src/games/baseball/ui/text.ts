@@ -206,7 +206,7 @@ export function hintText({
   /** 던졌지만 아직 안 친 공 (없으면 null) */
   pending: number | null;
   pitching: boolean;
-  /** 타이밍 막대가 움직이기 시작한 때 (null: 아직) */
+  /** 조준 모서리가 움직이기 시작한 때 (null: 아직) */
   meter: number | null;
   derby: boolean;
   result: unknown;
@@ -231,8 +231,8 @@ export function hintText({
             ? touch
               ? meter !== null
                 ? L(
-                    '막대가 가운데 올 때 [멈춰 던지기]를 눌러요',
-                    'Tap Release when the bar is centered'
+                    '모서리가 점에 붙을 때 [멈춰 던지기]',
+                    'Tap Release when the corners close on the dot'
                   )
                 : L(
                     '경기장을 눌러 코스, 구종 고르고 [던지기]',
@@ -240,8 +240,8 @@ export function hintText({
                   )
               : meter !== null
                 ? L(
-                    '막대가 가운데 올 때 Space나 클릭',
-                    'Space/click when the bar is centered'
+                    '모서리가 점에 붙을 때 Space나 클릭',
+                    'Space/click when the corners close on the dot'
                   )
                 : L(
                     '코스: 클릭·방향키 · 구종: 1·2·3 · 한 번 더 클릭해 던지기',

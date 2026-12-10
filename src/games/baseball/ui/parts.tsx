@@ -1,5 +1,5 @@
 /*
- * 야구 판 작은 부품: 터치패드 (배트 자리), 투구 타이밍 막대, 방금 공 칸, 볼카운트 점
+ * 야구 판 작은 부품: 터치패드 (배트 자리), 조준점, 방금 공 칸, 볼카운트 점
  */
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
@@ -103,54 +103,124 @@ export function TouchPad({
   );
 }
 
-/** 투구 타이밍 막대: 표시가 좌우로 오가고 가운데 (초록)에서 멈추면 노린 곳 그대로 */
-export function PitchMeter({ t0 }: { t0: number }) {
-  const mark = useRef<HTMLElement>(null);
+/**
+ * 조준점 (투수): 노린 칸 가운데 점 + 네 귀퉁이 ㄱ자
+ * 고를 때는 모서리가 점 둘레에 붙어 있고, 던지기를 누르면 (t0) 모서리가 벌어졌다 모임 (예전 타이밍 막대와 같은 시간표):
+ * 점에 꼭 붙을 때 (초록 구간) 누르면 노린 칸 그대로, 색은 초록 근처 흰색 · 노랑 · 빨강
+ * 경기장 캔버스 (도트)는 소수 배율로 늘어나 1점 선의 굵기가 들쭉날쭉해서, 화면 픽셀 단위로 덧그림 (늘 대칭·같은 크기)
+ * x·y: 노린 칸 가운데 (화면 px), unit: 도트 한 점의 화면 크기 (px)
+ */
+export function AimMark({
+  x,
+  y,
+  unit,
+  t0,
+}: {
+  x: number;
+  y: number;
+  unit: number;
+  t0: number | null;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const px = Math.max(2, Math.round(unit));
+  // 쉴 때 모서리 반폭 (점 가운데에서 모서리까지, 도트 4점쯤), 벌어지는 최대 (도트 24점)
+  const rest = px * 4;
+  const spread = unit * 24;
   useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const set = (miss: number | null) => {
+      const d = miss === null ? 0 : Math.round(miss * spread);
+      el.style.setProperty('--d', `${rest + d}px`);
+      el.dataset.tone =
+        miss === null
+          ? 'rest'
+          : miss < GREEN
+            ? 'hit'
+            : miss < 0.35
+              ? 'near'
+              : 'far';
+    };
+    if (t0 === null) return set(null);
     let raf = 0;
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      if (mark.current)
-        mark.current.style.left = `${meterAt(t0, performance.now()) * 100}%`;
+      set(Math.abs(meterAt(t0, performance.now()) - 0.5) * 2);
     };
-    raf = requestAnimationFrame(tick);
+    tick();
     return () => cancelAnimationFrame(raf);
-  }, [t0]);
+  }, [t0, rest, spread]);
   return (
-    <Meter aria-hidden>
-      <span className="sweet" />
-      <i ref={mark} />
-    </Meter>
+    <Aim
+      ref={box}
+      aria-hidden
+      style={{
+        left: Math.round(x),
+        top: Math.round(y),
+        ['--px' as string]: `${px}px`,
+        ['--arm' as string]: `${px * 3}px`,
+      }}
+    >
+      <i className="tl" />
+      <i className="tr" />
+      <i className="bl" />
+      <i className="br" />
+      <b />
+    </Aim>
   );
 }
 
-export const Meter = styled.div`
+const Aim = styled.div`
+  --d: 0px;
+  --c: #ffd36b;
   position: absolute;
-  left: 12%;
-  right: 12%;
-  bottom: 9%;
-  height: 14px;
-  background: linear-gradient(
-    90deg,
-    #ff6b78 0%,
-    #ffd36b 28%,
-    #5fd39a ${50 - GREEN * 50}%,
-    #5fd39a ${50 + GREEN * 50}%,
-    #ffd36b 72%,
-    #ff6b78 100%
-  );
-  box-shadow:
-    0 0 0 2px #0b1f3a,
-    0 0 0 4px #c4ebff;
+  width: 0;
+  height: 0;
   pointer-events: none;
+  &[data-tone='hit'] {
+    --c: #ffffff;
+  }
+  &[data-tone='near'] {
+    --c: #ffd36b;
+  }
+  &[data-tone='far'] {
+    --c: #ff6b78;
+  }
+  /* 가운데 점 (도트 두 점 크기: 짝수라 가운데에 정확히) */
+  b {
+    position: absolute;
+    left: calc(var(--px) * -1);
+    top: calc(var(--px) * -1);
+    width: calc(var(--px) * 2);
+    height: calc(var(--px) * 2);
+    background: var(--c);
+  }
+  /* 모서리: 가운데에서 같은 거리 (--d)에, 두께 한 점·팔 세 점 */
   i {
     position: absolute;
-    top: -6px;
-    width: 4px;
-    height: 26px;
-    margin-left: -2px;
-    background: #ffffff;
-    box-shadow: 0 0 0 2px #0b1f3a;
+    width: var(--arm);
+    height: var(--arm);
+    border: 0 solid var(--c);
+  }
+  .tl {
+    left: calc(var(--d) * -1);
+    top: calc(var(--d) * -1);
+    border-width: var(--px) 0 0 var(--px);
+  }
+  .tr {
+    left: calc(var(--d) - var(--arm));
+    top: calc(var(--d) * -1);
+    border-width: var(--px) var(--px) 0 0;
+  }
+  .bl {
+    left: calc(var(--d) * -1);
+    top: calc(var(--d) - var(--arm));
+    border-width: 0 0 var(--px) var(--px);
+  }
+  .br {
+    left: calc(var(--d) - var(--arm));
+    top: calc(var(--d) - var(--arm));
+    border-width: 0 var(--px) var(--px) 0;
   }
 `;
 

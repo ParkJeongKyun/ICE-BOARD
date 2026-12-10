@@ -116,6 +116,35 @@ export const Wrap = styled.div`
     /* 큰 글 (홈런!·안타 이름)이 판 너비에 맞춰 줄어들게 (Banner가 cqw로 크기를 정함) */
     container-type: inline-size;
   }
+  /* 방금 던진 공의 타이밍 결과: 노린 칸 바로 위에 잠깐 떴다가 올라가며 사라짐 */
+  .grade {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    font-size: 0.85em;
+    white-space: nowrap;
+    pointer-events: none;
+    text-shadow:
+      0 2px 0 #0b1f3a,
+      2px 0 0 #0b1f3a,
+      -2px 0 0 #0b1f3a,
+      0 -2px 0 #0b1f3a;
+    animation: grade 0.9s steps(6) forwards;
+  }
+  @keyframes grade {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, -80%);
+    }
+    20%,
+    70% {
+      opacity: 1;
+      transform: translate(-50%, -100%);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -150%);
+    }
+  }
   .hint {
     margin: 0;
     max-width: 100%;

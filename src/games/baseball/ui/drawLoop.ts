@@ -44,9 +44,10 @@ import {
   SWING_LEN,
   SWING_PRE,
   SwingShot,
+  meterAt,
   windupPhase,
 } from './common';
-import { drawPlay, drawPlayMap, drawZone } from './draw';
+import { drawPlay, drawPlayMap, drawReach, drawZone } from './draw';
 
 /** 그리기 고리가 읽는 지금 판 모습 (렌더마다 새로 채움) */
 export type View = {
@@ -65,6 +66,8 @@ export type View = {
   derby: boolean;
   /** 타구 지도를 왼쪽에 */
   mapLeft: boolean;
+  /** 투구 타이밍 (조준 모서리)가 움직이기 시작한 때 (null: 없음) */
+  meter: number | null;
 };
 
 /**
@@ -160,6 +163,10 @@ export function useDrawLoop(
         g.restore();
       } else g.drawImage(p.c, p.x, p.y);
       drawZone(g, pickZone, bat ? aim : -1);
+      // 투구 타이밍 (조준 모서리)가 움직이는 동안: 지금 멈추면 공이 갈 수 있는 이웃 칸
+      const meter = view.current.meter;
+      if (meter !== null)
+        drawReach(g, pickZone, Math.abs(meterAt(meter, now) - 0.5) * 2);
       if (a) drawPlay(g, a, now);
       // 배트: 칠 차례이거나 스윙을 보여 주는 중
       // 진짜 스윙 (공에 대고)이 보이는 중이 아니면 연습 스윙

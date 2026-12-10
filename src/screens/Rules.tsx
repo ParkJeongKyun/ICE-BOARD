@@ -181,8 +181,8 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Pitcher vs batter, one inning. Fielding and running are automatic. Away bats first.'
           ),
           L(
-            '투수: 코스와 구종을 고르고, 움직이는 막대를 가운데에서 멈춰 던져요. 가운데에 가까울수록 빠르고 정확해요. 2분 안에 안 던지면 볼이에요.',
-            'Pitcher: pick a spot and a pitch, then stop the moving bar in the middle. Closer to the middle is faster and more accurate. No pitch in 2 minutes is a ball.'
+            '투수: 코스와 구종을 고르고 던지기를 누르면 조준점 둘레 모서리가 벌어졌다 모여요. 모서리가 점에 붙을 때 누를수록 빠르고 정확해요. 2분 안에 안 던지면 볼이에요.',
+            'Pitcher: pick a spot and a pitch, then press Pitch: the corners around the aim dot open and close. Press as they close on the dot for a faster, more accurate pitch. No pitch in 2 minutes is a ball.'
           ),
           L(
             '시작할 때 던지는 손, 치는 손, 투구 폼, 구종을 골라요. 포심은 기본이고 23가지 중 2가지를 더 골라요. 왼손 투수는 반대로 휘어요.',

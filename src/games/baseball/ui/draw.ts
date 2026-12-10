@@ -2,6 +2,7 @@
  * 야구 판 캔버스 그리기: 존·날아오는 공·타구, 오른쪽 아래 작은 구장 지도
  */
 import {
+  GREEN,
   GRID,
   fenceAt,
   slotOf,
@@ -26,12 +27,8 @@ import {
 } from '../scene';
 import { Anim, MAP, Mark, SPIN, SPIN_MS } from './common';
 
-export function drawZone(
-  g: CanvasRenderingContext2D,
-  pick: number,
-  aim: number
-) {
-  /** 칸 경계 (9×9): x는 칸 0 왼쪽 ~ 칸 8 오른쪽 끝, y는 줄 0 위 ~ 줄 8 아래 끝 */
+/** 9×9 칸 경계 (화면 점): x는 칸 0 왼쪽 ~ 칸 8 오른쪽 끝, y는 줄 0 위 ~ 줄 8 아래 끝 */
+function gridLines() {
   const cw = cellX(1) - cellX(0);
   const ch = cellY(0) - cellY(1);
   const xs = Array.from({ length: GRID + 1 }, (_, i) =>
@@ -46,6 +43,48 @@ export function drawZone(
     w: xs[c1] - xs[c0],
     h: ys[r1] - ys[r0],
   });
+  return { xs, ys, rect };
+}
+
+/** 칸 하나의 화면 자리 (캔버스 점) */
+export function cellRect(zone: number) {
+  const c = zone % GRID;
+  const r = Math.floor(zone / GRID);
+  return gridLines().rect(c, r, c + 1, r + 1);
+}
+
+/**
+ * 빗나갈 범위 (투구 타이밍 (조준 모서리)가 움직이는 동안): 초록 근처 (노란 단계)에서만, 지금 멈추면 공이 갈 수 있는
+ * 노린 칸의 이웃 칸을 옅게 (scatter와 같은 거리, 최대 한 칸 반)
+ */
+export function drawReach(
+  g: CanvasRenderingContext2D,
+  pick: number,
+  miss: number
+) {
+  if (pick < 0 || miss < GREEN || miss >= 0.35) return;
+  const { rect } = gridLines();
+  const c = pick % GRID;
+  const r = Math.floor(pick / GRID);
+  const reach = Math.min(1.5, 0.6 + (miss - GREEN) * 3.2);
+  g.fillStyle = 'rgba(255, 211, 107, 0.16)';
+  for (let dr = -1; dr <= 1; dr++)
+    for (let dc = -1; dc <= 1; dc++) {
+      if ((dr === 0 && dc === 0) || Math.hypot(dr, dc) > reach + 0.3) continue;
+      const rr = r + dr;
+      const cc = c + dc;
+      if (rr < 0 || cc < 0 || rr >= GRID || cc >= GRID) continue;
+      const box = rect(cc, rr, cc + 1, rr + 1);
+      g.fillRect(box.x + 1, box.y + 1, box.w - 1, box.h - 1);
+    }
+}
+
+export function drawZone(
+  g: CanvasRenderingContext2D,
+  pick: number,
+  aim: number
+) {
+  const { xs, ys, rect } = gridLines();
   const all = rect(0, 0, GRID, GRID);
   const zone = rect(2, 2, 7, 7);
   // 바깥 볼 칸까지 옅은 칸 줄 (던지거나 칠 때만)
@@ -91,25 +130,7 @@ export function drawZone(
     g.fillRect(xs[k], zone.y, 1, zone.h);
     g.fillRect(zone.x, ys[k], zone.w, 1);
   }
-  if (pick >= 0) {
-    const cell = rect(
-      pick % GRID,
-      Math.floor(pick / GRID),
-      (pick % GRID) + 1,
-      Math.floor(pick / GRID) + 1
-    );
-    g.fillStyle = '#0b1f3a';
-    g.fillRect(cell.x - 1, cell.y - 1, cell.w + 3, cell.h + 3);
-    g.fillStyle = '#ffd36b';
-    g.fillRect(cell.x, cell.y, cell.w + 1, cell.h + 1);
-    g.fillStyle = '#0b1f3a';
-    g.fillRect(
-      cell.x + 2,
-      cell.y + 2,
-      Math.max(1, cell.w - 3),
-      Math.max(1, cell.h - 3)
-    );
-  }
+  // 노린 칸 표시 (조준점·모서리)는 화면 위에 따로 (parts.tsx AimMark)
 }
 
 /** 지금 승부 그리기: 날아오는 공 (그림자·잔상·회전하는 실밥) · 결과 (날아가는 공·미트) */
