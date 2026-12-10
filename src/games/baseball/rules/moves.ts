@@ -46,9 +46,17 @@ export const GRID = 9;
 export const ZONES = GRID * GRID;
 const Z0 = 2;
 const Z1 = 6;
-export const TIMES = 19;
-/** 타이밍 칸 한 칸 (ms): 19칸이라 ±90ms까지 (그보다 빠르거나 늦으면 못 맞힘) */
+/**
+ * 타이밍 칸 수: 21칸 (0~20), 9번이 공이 존 가운데를 지나는 때 → −90ms ~ +110ms
+ * 늦은 쪽이 더 긴 건 밀어치기 (정타 +20ms, 빗맞음까지 ±90ms)가 +110ms까지 맞힐 수 있어서
+ */
+export const TIMES = 21;
+/** 타이밍 칸 한 칸 (ms) */
 export const STEP_MS = 10;
+/** 공이 존 가운데를 지나는 칸 */
+export const ON_TIME = 9;
+/** 기록할 수 있는 가장 늦은 스윙 (ms): 이보다 늦으면 공이 지나간 것 */
+export const LATEST_MS = (TIMES - 1 - ON_TIME) * STEP_MS;
 export const MAX_INNINGS = 3;
 export const MERCY = 10;
 /** 판 전체 수 한도 (2스트라이크 뒤 파울이 끝없이 이어져도 통신 한도 안에서 끝나게): 넘으면 점수로, 같으면 무승부 */
@@ -208,7 +216,7 @@ export const insideness = (zone: number, swing: number) => {
   return batHandOf(swing) === 1 ? -d : d;
 };
 /** 타이밍 칸 → 늦은 ms (빠르면 음수, 0이 공이 존 가운데를 지나는 때) */
-export const offsetMs = (time: number) => (time - 9) * STEP_MS;
+export const offsetMs = (time: number) => (time - ON_TIME) * STEP_MS;
 export const inZone = (zone: number) => {
   const r = gridRow(zone);
   const c = gridCol(zone);

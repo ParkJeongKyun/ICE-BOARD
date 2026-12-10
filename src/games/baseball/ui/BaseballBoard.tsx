@@ -33,6 +33,8 @@ import {
   TAKE,
   TIMES,
   STEP_MS,
+  ON_TIME,
+  LATEST_MS,
   batHandOf,
   batter,
   BUNT,
@@ -395,7 +397,7 @@ export default function BaseballBoard({
       () => {
         if (anim.current === a && !a.swing) moveRef.current(TAKE);
       },
-      a.release - now + flightMs(a.pitch) + 9 * STEP_MS + 40
+      a.release - now + flightMs(a.pitch) + LATEST_MS + 40
     );
     return () => clearTimeout(t);
   }, [batting, game.pending, len, last]);
@@ -414,7 +416,7 @@ export default function BaseballBoard({
       // 던지기 전엔 연습 스윙
       now >= a.release &&
       // 공이 이미 지나갔으면 (가장 늦은 칸보다 늦게) 연습 스윙: 볼을 늦은 헛스윙 스트라이크로 바꾸지 않게
-      now - (a.release + flightMs(a.pitch)) <= 9 * STEP_MS
+      now - (a.release + flightMs(a.pitch)) <= LATEST_MS
     );
   };
   /**
@@ -453,7 +455,7 @@ export default function BaseballBoard({
     const off = now - (a.release + flightMs(a.pitch));
     const time = Math.max(
       0,
-      Math.min(TIMES - 1, Math.round(off / STEP_MS) + 9)
+      Math.min(TIMES - 1, Math.round(off / STEP_MS) + ON_TIME)
     );
     onMove(swingMove(h, time, kind, prefs.bats));
   };

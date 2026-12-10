@@ -15,6 +15,7 @@ import {
   derbyPitch,
   PULL,
   PUSH,
+  ON_TIME,
   STEP_MS,
   TIMES,
   batted,
@@ -182,7 +183,10 @@ export function cpuSwing(
   let z = 0;
   for (let i = 0; i < 6; i++) z += rnd();
   const ms = (kind === PULL ? -20 : 20) + ((z - 3) / Math.sqrt(0.5)) * sd;
-  const time = Math.max(0, Math.min(TIMES - 1, Math.round(9 + ms / STEP_MS)));
+  const time = Math.max(
+    0,
+    Math.min(TIMES - 1, Math.round(ON_TIME + ms / STEP_MS))
+  );
   const swing = swingMove(aim, time, kind, 0);
   const n = Math.floor(rnd() * 1e9);
   if (judge(pitch, swing, n) !== 'homer') return null;

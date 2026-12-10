@@ -326,6 +326,21 @@ describe('야구 컴퓨터 타자의 타격 방식', () => {
   });
 });
 
+describe('야구: 늦은 밀어치기도 기록됨', () => {
+  it('타이밍 칸은 −90~+110ms, +100ms 밀어치기는 빗맞아도 맞음 (당겨치기는 못 맞힘)', async () => {
+    const { TIMES, ON_TIME, STEP_MS, LATEST_MS, isSwing, batted, PUSH } =
+      await import('../src/games/baseball/rules/baseball');
+    expect(TIMES).toBe(21);
+    expect(LATEST_MS).toBe(110);
+    const late = ON_TIME + 100 / STEP_MS;
+    expect(isSwing(swingMove(40, late, PUSH))).toBe(true);
+    expect(isSwing(swingMove(40, TIMES, PUSH))).toBe(false);
+    const pitch = pitchMove(0, 40);
+    expect(batted(pitch, swingMove(40, late, PUSH), 1)).not.toBeNull();
+    expect(batted(pitch, swingMove(40, late, PULL), 1)).toBeNull();
+  });
+});
+
 describe('야구: 투구 타이밍·타구 방향', () => {
   it('타이밍이 딱 맞으면 노린 칸 그대로, 어긋날수록 멀리 빗나감 (9×9 안)', () => {
     expect(scatter(40, 0, 0)).toBe(40);

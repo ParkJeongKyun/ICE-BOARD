@@ -28,6 +28,7 @@ import {
   TAKE,
   TIMES,
   STEP_MS,
+  ON_TIME,
   TYPES,
   gridCol,
   gridRow,
@@ -305,7 +306,7 @@ function swingFor(g: Baseball, level: Level) {
   ][type];
   // 빠른 공일수록 타이밍이 더 흔들림
   const sd = eye.sd * (breaking ? 1.3 : 1) * (1 + (speedOf(pitch) - 2) * 0.12);
-  const time = Math.round(9 + (ideal + bias + wobble(sd)) / STEP_MS);
+  const time = Math.round(ON_TIME + (ideal + bias + wobble(sd)) / STEP_MS);
   return swingMove(
     gridZone(r, c),
     Math.max(0, Math.min(TIMES - 1, time)),
