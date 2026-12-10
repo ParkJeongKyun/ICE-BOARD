@@ -44,7 +44,7 @@ export default function Settings({
   const done = useRef(onClose);
   done.current = onClose;
   useEffect(() => close.current?.focus(), []);
-  useEscape(() => done.current(), !checking);
+  useEscape(() => done.current());
 
   return (
     <Back onClick={onClose}>
