@@ -89,7 +89,7 @@ export const nudge = (zone: number, dx: number, dy: number) => {
 };
 
 /** 투구 타이밍 (조준 모서리): 한 번 오가는 시간 (ms), 지금 자리 (0~1, 가운데 0.5가 딱 맞음) */
-export const METER_MS = 1600;
+export const METER_MS = 2000;
 
 // 누른 순간 (실제 입력 시각·화면 지연·타이밍 보정)은 app/timing.ts
 export { inputAt } from '../../../app/timing';

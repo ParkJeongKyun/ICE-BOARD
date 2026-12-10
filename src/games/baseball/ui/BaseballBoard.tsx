@@ -817,7 +817,7 @@ export default function BaseballBoard({
               const r = cellRect(grade.zone);
               const [text, tone] =
                 grade.miss < GREEN
-                  ? [L('완벽!', 'Perfect!'), '#5fd39a']
+                  ? [L('완벽!', 'Perfect!'), '#6fe9ff']
                   : grade.miss < 0.25
                     ? [L('좋음', 'Good'), '#ffd36b']
                     : grade.miss < 0.5

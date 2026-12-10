@@ -106,7 +106,7 @@ export function TouchPad({
 /**
  * 조준점 (투수): 노린 칸 가운데 점 + 네 귀퉁이 ㄱ자
  * 고를 때는 모서리가 점 둘레에 붙어 있고, 던지기를 누르면 (t0) 모서리가 벌어졌다 모임 (예전 타이밍 막대와 같은 시간표):
- * 점에 꼭 붙을 때 (초록 구간) 누르면 노린 칸 그대로, 색은 초록 근처 흰색 · 노랑 · 빨강
+ * 점에 꼭 붙을 때 (초록 구간) 누르면 노린 칸 그대로, 색은 딱 맞음 하늘색 · 가까움 노랑 · 멂 빨강
  * 경기장 캔버스 (도트)는 소수 배율로 늘어나 1점 선의 굵기가 들쭉날쭉해서, 화면 픽셀 단위로 덧그림 (늘 대칭·같은 크기)
  * x·y: 노린 칸 가운데 (화면 px), unit: 도트 한 점의 화면 크기 (px)
  */
@@ -124,9 +124,9 @@ export function AimMark({
   const box = useRef<HTMLDivElement>(null);
   // 선 굵기: 도트 한 점보다 조금 굵게 (밝은 흙·잔디 위에서도 또렷하게)
   const px = Math.max(3, Math.round(unit * 1.4));
-  // 쉴 때 모서리 반폭 (점 가운데에서 모서리까지, 도트 4점쯤), 벌어지는 최대 (도트 24점)
+  // 쉴 때 모서리 반폭 (점 가운데에서 모서리까지, 도트 4점쯤), 벌어지는 최대 (도트 12점)
   const rest = px * 4;
-  const spread = unit * 24;
+  const spread = unit * 12;
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -178,8 +178,9 @@ const Aim = styled.div`
   width: 0;
   height: 0;
   pointer-events: none;
+  /* 딱 맞음: 얼음빛 하늘색 (흰 스트라이크존 선·흙·잔디 어디서나 구별) */
   &[data-tone='hit'] {
-    --c: #ffffff;
+    --c: #6fe9ff;
   }
   &[data-tone='near'] {
     --c: #ffe27a;

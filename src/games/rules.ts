@@ -233,8 +233,9 @@ export const isGameId = (x: unknown): x is GameId =>
  * - 야구 9: 구종 24가지, 수 번호를 비트 칸으로
  * - 야구 10: 포수가 놓칠 확률이 존 밖·변화구 (휘는 크기·방향과 자리)·너클볼일수록 오름, 타이밍이 많이 어긋난 타구는 파울
  * - 야구 11: 번트가 좌우 세 칸까지 닿음 (배트 끝일수록 파울)
+ * - 야구 12: 번트가 위아래 두 줄까지 닿음 (한 줄 어긋나도 대개 굴림)
  */
-const RULE_VER: Partial<Record<GameId, number>> = { baseball: 11 };
+const RULE_VER: Partial<Record<GameId, number>> = { baseball: 12 };
 export const ruleVer = (kind: GameId) => RULE_VER[kind] ?? 0;
 
 /** 마지막 n수 무르기 (무를 수 없는 앞 수는 남김) */

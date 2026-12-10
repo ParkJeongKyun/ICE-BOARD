@@ -83,7 +83,7 @@ export function drawZone(
   g: CanvasRenderingContext2D,
   pick: number,
   aim: number,
-  /** 번트 자세: 닿는 곳이 위아래 한 줄·좌우 세 칸 (배트를 눕혀 댐) */
+  /** 번트 자세: 닿는 곳이 위아래 두 줄 (한 줄까지 잘 굴림)·좌우 세 칸 (배트를 눕혀 댐) */
   bunt = false
 ) {
   const { xs, ys, rect } = gridLines();
@@ -113,8 +113,8 @@ export function drawZone(
       );
     for (const [dr, dc, a] of bunt
       ? [
-          [1, 3, 0.06],
-          [0, 3, 0.14],
+          [2, 3, 0.06],
+          [1, 3, 0.14],
           [0, 1, 0.32],
         ]
       : [

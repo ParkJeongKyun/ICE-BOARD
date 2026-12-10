@@ -439,10 +439,16 @@ export function batted(pitch: number, swing: number, n: number): Batted | null {
   // 몸쪽이 몇 칸 (+ 몸쪽): 타자 손 기준
   const ins = insideness(zone, swing);
   if (kind === BUNT) {
-    // 번트는 높이 두 줄이면 못 댐 (좌우 네 칸은 위에서 이미 못 댐)
-    if (Math.abs(dy) >= 2) return null;
+    // 번트 높이: 같은 줄이면 잘 굴림, 한 줄 어긋나도 대개 굴림 (가끔 뜨거나 바로 앞에 꽂힘),
+    // 두 줄이면 뜬공 (배트가 공 아래)이나 발 앞에 꽂힘 (공 위), 세 줄이면 못 댐 (위에서 이미)
+    const ady = Math.abs(dy);
     const ev = 35 + r(1) * 25;
-    const la = dy === 0 ? -18 + r(2) * 10 : dy > 0 ? 45 + r(2) * 20 : -35;
+    const la =
+      ady === 0 || (ady === 1 && r(2) < 0.75)
+        ? -18 + r(5) * 10 + ady * 4
+        : dy > 0
+          ? 45 + r(5) * 20
+          : -35;
     // 좌우 한 칸까지는 앞으로 굴림, 두 칸이면 옆으로 흘러 30%쯤, 세 칸 (배트 끝)이면 65%쯤 파울 라인 밖 (45° 넘음)
     const side = r(3) < 0.5 ? -1 : 1;
     const spray =
@@ -568,7 +574,7 @@ export function judgePitch(
   }
   const rr = (salt: number) => roll(n, pitch, swing, salt);
   if (kindOf(swing) === BUNT) {
-    // 높이가 한 줄 어긋나면 파울이나 번트 뜬공
+    // 높이가 많이 어긋나면 (두 줄, 한 줄도 가끔) 파울이나 번트 뜬공
     if (b.la > 30) return { outcome: rr(4) < 0.5 ? 'out' : 'foul', ball: b };
     if (b.la < -30) return { outcome: 'foul', ball: b };
     // 배트 끝에 맞아 파울 라인 밖으로

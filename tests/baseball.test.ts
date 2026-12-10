@@ -428,8 +428,15 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     expect(sac!.outs).toBe(1);
     expect(sac!.bases).toEqual([false, true, true]);
     expect(sac!.last!.ball!.ev).toBeLessThan(70);
-    // 번트는 배트가 두 줄 어긋나면 못 댐
-    expect(batted(pitchMove(0, 40), swingMove(22, 11, BUNT), 1)).toBeNull();
+    // 번트는 배트가 두 줄 어긋나도 닿고 (뜬공·파울), 세 줄이면 못 댐
+    expect(batted(pitchMove(0, 40), swingMove(22, 11, BUNT), 1)).not.toBeNull();
+    expect(batted(pitchMove(0, 40), swingMove(13, 11, BUNT), 1)).toBeNull();
+    // 한 줄 어긋나도 대개 앞으로 굴림 (발사각 0° 아래)
+    let rolled = 0;
+    for (let n = 0; n < 200; n++)
+      if (batted(pitchMove(0, 40), swingMove(31, 11, BUNT), n)!.la < 0)
+        rolled++;
+    expect(rolled / 200).toBeGreaterThan(0.6);
     // 배트를 눕혀 대니 좌우는 세 칸까지 댐 (네 칸이면 못 댐, 휘두르면 두 칸까지)
     expect(batted(pitchMove(0, 40), swingMove(42, 11, BUNT), 1)).not.toBeNull();
     expect(batted(pitchMove(0, 40), swingMove(43, 11, BUNT), 1)).not.toBeNull();
@@ -459,7 +466,7 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     k2 = pa(k2, 0, 40, TAKE);
     let out: Baseball | null = null;
     for (let n = 0; n < 60 && !out; n++) {
-      const t = pa(k2, 0, 40, swingMove(31 + (n % 2) * 18, 11, BUNT)); // 한 줄 어긋난 번트: 파울이 잘 남
+      const t = pa(k2, 0, 40, swingMove(22 + (n % 2) * 36, 11, BUNT)); // 두 줄 어긋난 번트: 파울이 잘 남
       if (t.last!.outcome === 'strikeout') out = t;
       expect(t.last!.outcome).not.toBe('foul');
     }
