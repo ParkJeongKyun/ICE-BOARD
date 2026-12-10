@@ -79,6 +79,11 @@ describe('홈런더비 투구 수', () => {
     expect(isSwing(last)).toBe(false);
     expect(isDerbyPitch(last)).toBe(true);
     expect(isDerbyPitch(last + 1)).toBe(false);
+    // 투구와 같은 칸: 구종은 실제 번호 (이퓨스볼 6), 그 밖의 구종·왼손은 배팅볼이 아님
+    expect(typeOf(last)).toBe(6);
+    expect(derbyPitch(0, 40) - DERBY).toBe(pitchMove(0, 40) - (1 << 19));
+    expect(isDerbyPitch(DERBY | (1 << 7) | 40)).toBe(false);
+    expect(isDerbyPitch(derbyPitch(0, 40) | (1 << 16))).toBe(false);
     expect(DERBY).toBeGreaterThan(swingMove(ZONES - 1, TIMES - 1, BUNT, 1));
     expect(play(newBaseball(), PITCH)).toBeNull();
     // 보통 투구는 모두 그대로 투구

@@ -4,7 +4,7 @@
  *   종류 (19~20): 0 특수 · 1 투구 · 2 타격 · 3 홈런더비 배팅볼
  *   투구:   코스 0~6 (7) · 구종 7~12 (6, 64가지까지) · 구속 13~15 (3) · 손 16 (1) · 폼 17~18 (2)
  *   타격:   타이밍 0~4 (5) · 배트 자리 5~11 (7) · 방식 12~13 (2) · 손 14 (1)
- *   배팅볼: 코스 0~6 (7) · 구종 7 (1: 0 포심 배팅볼 · 1 이퓨스볼) · 구속 8~10 (3) · 폼 11~12 (2)
+ *   배팅볼: 투구와 같은 칸 (구종은 포심 0·이퓨스볼 6만, 손은 늘 오른손 0)
  *   특수:   0 안 침 (TAKE) · 1 피치 클락 위반 (CLOCK)
  */
 
@@ -119,22 +119,24 @@ export const pitchMove = (
   slot = 0
 ) => PITCH | (slot << 17) | (hand << 16) | (speed << 13) | (type << 7) | zone;
 /**
- * 홈런더비 투구 (배팅볼 투수, 오른손): 구종 (0 포심 배팅볼 · 1 이퓨스볼)·투구 폼·구속 단계·코스
+ * 홈런더비 투구 (배팅볼 투수, 오른손): 투구와 같은 칸, 종류만 배팅볼
+ * kind: 배팅볼 구종 (0 포심 배팅볼 · 1 이퓨스볼, 고르기 화면·저장 값), 수에는 실제 구종 번호로 담음
  * 홈런더비에서만 받고 통신으로는 보내지 않음
  */
 /** 홈런더비 구종 → 구종 번호 (포심 · 이퓨스볼) */
 export const DERBY_TYPES = [0, 6] as const;
 export const derbyPitch = (kind: number, zone: number, speed = 2, slot = 0) =>
-  DERBY | (slot << 11) | (speed << 8) | (kind << 7) | zone;
+  DERBY | (slot << 17) | (speed << 13) | (DERBY_TYPES[kind] << 7) | zone;
 export const isDerbyPitch = (m: number) =>
   Number.isInteger(m) &&
   kindBits(m) === 3 &&
-  m < 1 << MOVE_BITS &&
-  bitsOf(m, 0, 7) < ZONES &&
-  bitsOf(m, 8, 3) < SPEEDS &&
-  m >>> 13 === DERBY >>> 13;
+  zoneOf(m) < ZONES &&
+  (DERBY_TYPES as readonly number[]).includes(bitsOf(m, 7, 6)) &&
+  bitsOf(m, 13, 3) < SPEEDS &&
+  bitsOf(m, 16, 1) === 0;
 /** 홈런더비 구종 (0 포심 배팅볼 · 1 이퓨스볼) */
-export const derbyKind = (m: number) => bitsOf(m, 7, 1);
+export const derbyKind = (m: number) =>
+  (DERBY_TYPES as readonly number[]).indexOf(bitsOf(m, 7, 6));
 /** 배팅볼 포심 가운데 구속 (km/h): 실제 홈런더비 배팅볼 투수처럼 약 70mph, 한 단계 2km/h, 팔을 낮출수록 느림 */
 export const BP_KMH = 113;
 /**
@@ -147,16 +149,13 @@ export const DERBY_EV = 14;
  * 정타가 라인드라이브 대신 홈런이 잘 나오는 각도 (25~30°)로
  */
 export const DERBY_LAUNCH = 26;
-export const typeOf = (m: number) =>
-  (isDerbyPitch(m) ? DERBY_TYPES[derbyKind(m)] : bitsOf(m, 7, 6)) as PitchType;
-export const speedOf = (m: number) =>
-  isDerbyPitch(m) ? bitsOf(m, 8, 3) : bitsOf(m, 13, 3);
+/** 투구·배팅볼 칸 읽기 (둘이 같은 칸) */
+export const typeOf = (m: number) => bitsOf(m, 7, 6) as PitchType;
+export const speedOf = (m: number) => bitsOf(m, 13, 3);
 /** 던진 손 (0 우투 · 1 좌투) */
-export const throwHandOf = (m: number) =>
-  (isDerbyPitch(m) ? 0 : bitsOf(m, 16, 1)) as Hand;
+export const throwHandOf = (m: number) => bitsOf(m, 16, 1) as Hand;
 /** 투구 폼 (0 오버핸드 · 1 스리쿼터 · 2 사이드암 · 3 언더핸드) */
-export const slotOf = (m: number) =>
-  (isDerbyPitch(m) ? bitsOf(m, 11, 2) : bitsOf(m, 17, 2)) as Slot;
+export const slotOf = (m: number) => bitsOf(m, 17, 2) as Slot;
 /** 홈런더비 구속: 배팅볼 포심은 BP_KMH 둘레, 이퓨스볼은 경기의 이퓨스볼과 같음 */
 const derbyKmh = (m: number) =>
   derbyKind(m) === 0
