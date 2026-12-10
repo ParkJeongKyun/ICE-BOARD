@@ -603,13 +603,19 @@ const errorRate = (b: Batted) =>
 export const comebacker = (b: Batted) =>
   b.la >= 2 && b.la <= 6 && b.ev >= 120 && Math.abs(b.spray) <= 8;
 
+/** 포크볼 · 스플리터 (구종 번호) */
+const FORK = 7;
+const SPLITTER = 10;
+
 /**
  * 포수가 공을 놓칠 확률 (안 친 공·헛스윙만, 친 공은 없음): 메이저리그 포수 기준
  * 실제: 주자가 있을 때 폭투·포일은 투구의 0.52%, 바닥에 꽂힌 공에서는 2.78% (2025, Inside Edge), 그 밖의 공은 약 0.2%,
  * 존 안은 거의 없음. 많이 놓치는 건 바닥으로 떨어지는 변화구, 너클볼은 예외로 포일이 폭투보다 많음
- * - 자리 (직구 기준): 존 안 0.05% · 존 바로 바깥 0.3% · 두 줄 바깥 0.6% · 바닥에 꽂힌 맨 아래 줄 0.8% (구석이면 더)
+ * - 자리 (직구 기준): 존 안 0.05% · 존 바로 바깥 0.3% · 두 줄 바깥 1.2% · 바닥에 꽂힌 맨 아래 줄 1.6% (구석이면 더)
+ *   (존을 많이 벗어난 공은 실제 평균보다 조금 높게: 투수가 마음 놓고 멀리 빼지 못하게)
  * - 변화구는 그 몇 배: 같은 폼 직구보다 많이 휠수록 (움직임 표 rules/breaks.ts), 휘는 쪽 끝일수록
  *   (떨어지는 공은 낮을수록, 옆으로 휘는 공은 양 끝일수록, 떠오르는 공은 높을수록) → 바닥 변화구 3~6%
+ * - 존 밖 포크볼은 2배·스플리터는 1.4배 (회전이 적어 뚝 떨어지며 흔들림)
  * - 타이밍 막대 빨간 쪽 (가장 느린 구속 단계)은 1.5배, 너클볼은 8배 (이리저리 흔들려 포수가 가장 많이 놓침)
  */
 export function wildChance(pitch: number) {
@@ -621,8 +627,8 @@ export function wildChance(pitch: number) {
   // 자리 (직구 기준): 바닥 (맨 아래 줄)은 옆으로도 빠졌으면 더
   const base =
     row === GRID - 1
-      ? 0.008 + [0, 0.002, 0.006][ring(col)]
-      : [0.0005, 0.003, 0.006][out];
+      ? 0.016 + [0, 0.003, 0.01][ring(col)]
+      : [0.0005, 0.003, 0.012][out];
   const type = typeOf(pitch);
   const slot = slotOf(pitch);
   const [ax, ay] = ACC[slot][type];
@@ -638,12 +644,15 @@ export function wildChance(pitch: number) {
   const edge = Math.abs(col - 4) / 4;
   const breaking = 1 + 2 * bend + 2 * (drop * low + rise * high + side * edge);
   const speed = speedOf(pitch);
+  // 포크볼 (회전이 거의 없어 뚝 떨어지며 흔들림)·스플리터는 존을 벗어나면 더 못 잡음
+  const fork = out > 0 ? ({ [FORK]: 2, [SPLITTER]: 1.4 }[type] ?? 1) : 1;
   const p =
     base *
     breaking *
+    fork *
     (speed === 0 ? 1.5 : speed === 1 ? 1.15 : 1) *
     (type === KNUCKLE ? 8 : 1);
-  return Math.min(0.2, p);
+  return Math.min(0.25, p);
 }
 
 /** 결과만 (규칙 약속·테스트용, 주자 없는 0아웃 기준) */

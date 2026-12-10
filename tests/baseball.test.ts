@@ -958,7 +958,7 @@ describe('포수가 공을 놓침 (폭투·포일·낫아웃)', () => {
     expect(at(4, 8)).toBeLessThan(at(8, 4));
     expect(at(4, 4, 0)).toBeGreaterThan(at(4, 4, 2));
     expect(at(4, 4, 2, KNUCKLE)).toBeGreaterThan(at(4, 4) * 5);
-    expect(at(8, 8, 0, KNUCKLE)).toBeLessThanOrEqual(0.2);
+    expect(at(8, 8, 0, KNUCKLE)).toBeLessThanOrEqual(0.25);
   });
 
   it('변화구일수록, 휘는 쪽 끝일수록 잦음 (존 안은 조금만)', async () => {
@@ -974,6 +974,9 @@ describe('포수가 공을 놓침 (폭투·포일·낫아웃)', () => {
     expect(at(CURVE, 4, 4)).toBeLessThan(0.005);
     expect(at(CURVE, 8, 4)).toBeGreaterThan(0.02);
     expect(at(CURVE, 8, 4)).toBeLessThan(0.08);
+    // 존 밖 포크볼은 커브보다도 더, 존 안은 그대로
+    expect(at(7, 8, 4)).toBeGreaterThan(at(CURVE, 8, 4) * 1.5);
+    expect(at(7, 4, 4)).toBeLessThan(0.005);
     expect(at(CURVE, 7, 4) - at(0, 7, 4)).toBeGreaterThan(
       at(CURVE, 4, 4) - at(0, 4, 4)
     );
