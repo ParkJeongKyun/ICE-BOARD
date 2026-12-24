@@ -211,6 +211,15 @@ describe('대회', () => {
         { hr: 5, long: 130 },
       ])
     ).toEqual([1, 2, 0]);
+    // 완전히 같으면 (둘 다 0개) 대회마다 제비뽑기: 0번 (나)이 늘 이기지 않음
+    const zero = [{ hr: 0, long: 0 }, null];
+    const wins = Array.from({ length: 40 }, (_, k) =>
+      ranking(zero, [-1, k, k + 3]).indexOf(0)
+    ).filter((x) => x === 0).length;
+    expect(wins).toBeGreaterThan(5);
+    expect(wins).toBeLessThan(35);
+    // 같은 대회면 볼 때마다 같은 순서
+    expect(ranking(zero, [-1, 4, 9])).toEqual(ranking(zero, [-1, 4, 9]));
   });
   it('컴퓨터 7명은 먼저 치고, 내 1라운드부터', () => {
     const t = newTour('normal');

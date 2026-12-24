@@ -20,8 +20,6 @@ const bitsOf = (m: number, shift: number, bits: number) =>
 export const PITCH = 1 << KIND_SHIFT;
 export const SWING = 2 << KIND_SHIFT;
 export const DERBY = 3 << KIND_SHIFT;
-/** 수의 상한 (통신 한도): 21비트 */
-export const MOVE_BITS = 21;
 export const TAKE = 0;
 /** 구속 단계 (0 느림 ~ 4 빠름) */
 export const SPEEDS = 5;
@@ -145,7 +143,7 @@ export const BP_KMH = 113;
  */
 export const DERBY_EV = 14;
 /**
- * 홈런더비에서 배트가 공과 같은 높이일 때 발사각 (도, 경기는 16°): 홈런더비 타자는 띄우려고 올려 침 (어퍼 스윙),
+ * 홈런더비에서 배트가 공과 같은 높이일 때 발사각 (도, 경기는 14° 둘레로 넓게): 홈런더비 타자는 띄우려고 올려 침 (어퍼 스윙),
  * 정타가 라인드라이브 대신 홈런이 잘 나오는 각도 (25~30°)로
  */
 export const DERBY_LAUNCH = 26;
@@ -214,8 +212,25 @@ export const insideness = (zone: number, swing: number) => {
   const d = (Z0 + Z1) / 2 - gridCol(zone);
   return batHandOf(swing) === 1 ? -d : d;
 };
+/**
+ * 공이 배트 자리에서 배트 끝 쪽 (바깥쪽)으로 몇 칸 (+ 배트 끝 · − 손잡이 쪽): 우타는 오른쪽 칸, 좌타는 왼쪽 칸이 +
+ * 배트는 손잡이에서 끝까지 바깥쪽으로 뻗으니 좌우 범위가 바깥쪽으로 한 칸 더 김 (BAT_IN ~ BAT_OUT)
+ */
+export const barrelOffset = (zone: number, swing: number) => {
+  const d = gridCol(zone) - gridCol(aimOf(swing));
+  return batHandOf(swing) === 1 ? -d : d;
+};
+/**
+ * 휘두를 때 잘 맞는 좌우 범위 (barrelOffset, 판정 칸 기준): 손잡이 쪽 한 칸 ~ 배트 끝 쪽 두 칸 = 가로 4칸, 그 바깥 한 칸씩은 빗맞음
+ * (화면의 노란 막대는 이 4칸이고, 막대 가운데가 손가락 자리: ui/common의 barShift)
+ */
+export const BAT_IN = -1;
+export const BAT_OUT = 2;
 /** 타이밍 칸 → 늦은 ms (빠르면 음수, 0이 공이 존 가운데를 지나는 때) */
 export const offsetMs = (time: number) => (time - ON_TIME) * STEP_MS;
+/** 늦은 ms → 타이밍 칸 (offsetMs를 거꾸로, 기록 범위 밖은 끝 칸: 경기에서는 헛스윙) */
+export const timeAt = (ms: number) =>
+  Math.max(0, Math.min(TIMES - 1, Math.round(ms / STEP_MS) + ON_TIME));
 export const inZone = (zone: number) => {
   const r = gridRow(zone);
   const c = gridCol(zone);

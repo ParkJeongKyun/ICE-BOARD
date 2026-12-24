@@ -10,14 +10,13 @@
  * 내 라운드는 화면에서 직접 (baseball.ts의 홈런더비 라운드), 그 밖은 여기서 바로 계산
  */
 import {
+  clampG,
+  IDEAL,
+  timeAt,
   zoneOf,
-  GRID,
   derbyPitch,
   PULL,
   PUSH,
-  ON_TIME,
-  STEP_MS,
-  TIMES,
   batted,
   gridCol,
   gridRow,
@@ -120,7 +119,7 @@ export type Tour = {
 
 /** 수준마다 컴퓨터 타자 솜씨 범위 */
 const SKILL: Record<Level, [number, number]> = {
-  // 1라운드 (스윙 20번) 평균 홈런: 쉬움 3~5개 · 보통 5~8개 · 어려움 8~12개
+  // 1라운드 (스윙 20번) 평균 홈런: 쉬움 3~5개 · 보통 5~8개 · 어려움 8~13개
   easy: [0, 0.35],
   normal: [0.35, 0.7],
   hard: [0.65, 1],
@@ -172,22 +171,17 @@ export function cpuSwing(
   const zone = zoneOf(pitch);
   const miss = 0.5 - 0.38 * skill;
   const off = () => (rnd() < miss ? (rnd() < 0.5 ? -1 : 1) : 0);
-  const clamp = (v: number) => Math.max(0, Math.min(GRID - 1, v));
   const aim = gridZone(
-    clamp(gridRow(zone) + (rnd() < 0.5 ? 1 : 0) + off()),
-    clamp(gridCol(zone) + off())
+    clampG(gridRow(zone) + (rnd() < 0.5 ? 1 : 0) + off()),
+    clampG(gridCol(zone) + off())
   );
   const kind = rnd() < 0.85 ? PULL : PUSH;
   const sd = (90 - 70 * skill) * (bp.kind === 1 ? 1.3 : 1);
   // 정규분포 비슷한 흔들림
   let z = 0;
   for (let i = 0; i < 6; i++) z += rnd();
-  const ms = (kind === PULL ? -20 : 20) + ((z - 3) / Math.sqrt(0.5)) * sd;
-  const time = Math.max(
-    0,
-    Math.min(TIMES - 1, Math.round(ON_TIME + ms / STEP_MS))
-  );
-  const swing = swingMove(aim, time, kind, 0);
+  const ms = IDEAL[kind] + ((z - 3) / Math.sqrt(0.5)) * sd;
+  const swing = swingMove(aim, timeAt(ms), kind, 0);
   const n = Math.floor(rnd() * 1e9);
   if (judge(pitch, swing, n) !== 'homer') return null;
   return batted(pitch, swing, n)?.dist ?? null;
@@ -214,11 +208,22 @@ export function cpuRound(
   }
 }
 
-/** 1라운드 순위 (홈런 수, 같으면 가장 먼 홈런, 그것도 같으면 번호 차례) */
-export function ranking(r1: (Score | null)[]) {
+/**
+ * 1라운드 순위 (홈런 수, 같으면 가장 먼 홈런): 그것도 같으면 (대개 둘 다 홈런 0개) 대회마다 정해진 제비뽑기 순서
+ * (번호 차례로 하면 0번인 내가 늘 이김), 제비는 대회의 컴퓨터 이름 (무작위로 뽑힘)에서 만들어 볼 때마다 같음
+ */
+export function ranking(r1: (Score | null)[], names: number[] = []) {
+  const salt = names.reduce((a, n) => (a * 31 + n + 7) >>> 0, 17);
+  const lot = (i: number) => {
+    let h = Math.imul(salt ^ (i + 1), 2654435761);
+    h = Math.imul(h ^ (h >>> 15), 2246822519);
+    return (h ^ (h >>> 13)) >>> 0;
+  };
   return r1
     .map((s, i) => ({ i, s: s ?? { hr: 0, long: 0 } }))
-    .sort((x, y) => y.s.hr - x.s.hr || y.s.long - x.s.long || x.i - y.i)
+    .sort(
+      (x, y) => y.s.hr - x.s.hr || y.s.long - x.s.long || lot(x.i) - lot(y.i)
+    )
     .map((x) => x.i);
 }
 
@@ -301,7 +306,7 @@ function runDuel(t: Tour, d: Duel, rnd: Rnd) {
 function advance(t: Tour, rnd: Rnd) {
   if (t.r1[ME] === null) return;
   if (!t.seeds) {
-    t.seeds = ranking(t.r1).slice(0, 4);
+    t.seeds = ranking(t.r1, t.names).slice(0, 4);
     const s = t.seeds;
     t.semi = [newDuel(s[0], s[3]), newDuel(s[1], s[2])];
   }

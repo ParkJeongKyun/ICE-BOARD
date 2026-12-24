@@ -588,6 +588,4 @@ export function replay(moves: number[]): Janggi {
   return g;
 }
 
-/** 자리 이름 (시험·확인용): 줄 0~9 (위부터), 열 0~8 */
-export const squareName = (sq: number) => `${rowOf(sq)}${colOf(sq)}`;
 export const sq = (r: number, c: number) => r * COLS + c;

@@ -503,6 +503,3 @@ export function tick(g: Tetris, ms: number, soft = false): Tetris {
   }
   return { ...s, lock: 0 };
 }
-
-/** 보이는 판 (숨은 줄 뺌): 칸마다 종류 */
-export const visible = (g: Tetris) => g.board.slice(HIDDEN * COLS);

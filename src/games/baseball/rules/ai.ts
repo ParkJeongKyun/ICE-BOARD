@@ -7,8 +7,8 @@
  *   슬라이더·스위퍼·슬러브는 바깥쪽으로 흘러가는 자리에,
  *   이퓨스볼은 유리한 볼카운트에서 가끔
  *   사람처럼 투구 타이밍이 조금씩 어긋나 노린 곳에서 빗나감 (어려움일수록 정확)
- * - 타자: 사람처럼 공이 실제로 어디로 올지 모른 채 휘기 전 모습으로 짐작 (메이저리그 타자 기록에 맞춤: 보통끼리면
- *   투구 수 3.7·존 안 스윙 69%·존 밖 스윙 30%·맞힘 80%·삼진 22%·볼넷 5%·타율 .244)
+ * - 타자: 사람처럼 공이 실제로 어디로 올지 모른 채 휘기 전 모습으로 짐작 (메이저리그 타자 기록에 맞춤: 보통끼리 1500판이면
+ *   타석당 투구 3.3·맞힘 68%·삼진 21%·볼넷 4%·타율 .249·홈런 3.7%·2루타 2.9%)
  *   손이 나갈지는 존 안팎·볼카운트 (3-0은 거의 기다림, 2스트라이크면 존 근처를 커트), 존 바로 옆·휘는 공·같은 손 투수의 사이드암·언더핸드엔 더 속음
  *   배트는 끝에서 휘는 만큼을 덜 봐서 떨어지는 공엔 위로, 옆으로 휘는 공엔 휘기 전 쪽으로 (수준마다 속는 정도·손 흔들림이 다름), 타이밍은 휘는 공에 늦거나 빠르게 흔들림
  *   (느린 커브·체인지업·포크볼·슬러브·너클 커브엔 일찍 나가고 이퓨스볼·너클볼엔 더 일찍, 늦게 꺾이는 커터·스위퍼엔 조금 늦음,
@@ -18,6 +18,10 @@
  *   타이밍은 방식마다 정타 때 (당겨치기는 조금 일찍, 밀어치기는 조금 늦게)에 맞추려 함
  */
 import {
+  clampG,
+  IDEAL,
+  timeAt,
+  pitchKmh,
   BASE_PITCH,
   BUNT,
   CLOCK,
@@ -26,9 +30,6 @@ import {
   PUSH,
   MIDDLE,
   TAKE,
-  TIMES,
-  STEP_MS,
-  ON_TIME,
   TYPES,
   gridCol,
   gridRow,
@@ -56,11 +57,13 @@ import {
 import { ACC } from './breaks';
 import type { Level } from '../../omok/ai';
 
+/** 휘는 거리 가운데 타자가 속는 몫 (끝에서 꺾여 미처 못 따라가는 만큼) */
+const FOOLED_PART = 0.092;
+
 const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 /** 정규분포 비슷한 흔들림 (평균 0, 대략 표준편차 sd) */
 const wobble = (sd: number) =>
   ((Math.random() + Math.random() + Math.random()) / 3 - 0.5) * sd * 3.4;
-const clampG = (v: number) => Math.max(0, Math.min(GRID - 1, v));
 
 /** 컴퓨터 선수 (투구·타격 손, 구종 3가지): 판마다 새로, 한 판 안에선 그대로 */
 type Player = { throws: number; slot: number; bats: number; pitches: number[] };
@@ -227,9 +230,9 @@ const EYE: Record<
   Level,
   { zSwing: number; oSwing: number; fool: number; spread: number; sd: number }
 > = {
-  easy: { zSwing: 0.62, oSwing: 0.3, fool: 3.8, spread: 1.3, sd: 160 },
-  normal: { zSwing: 0.66, oSwing: 0.24, fool: 3.2, spread: 1.1, sd: 125 },
-  hard: { zSwing: 0.7, oSwing: 0.19, fool: 2.9, spread: 1, sd: 110 },
+  easy: { zSwing: 0.62, oSwing: 0.3, fool: 3.8, spread: 1.3, sd: 145 },
+  normal: { zSwing: 0.66, oSwing: 0.24, fool: 3.2, spread: 1.1, sd: 112 },
+  hard: { zSwing: 0.7, oSwing: 0.19, fool: 2.9, spread: 1, sd: 100 },
 };
 
 function swingFor(g: Baseball, level: Level) {
@@ -292,24 +295,28 @@ function swingFor(g: Baseball, level: Level) {
     (kind === BUNT ? 0.4 : 1) *
     (type === 9 ? 1.6 : 1);
   // 칸: 아래로 휘면 (ay가 더 작음) 줄 번호가 커짐 → 배트는 그만큼 위 (줄 번호 작게)
-  const dropCells = ((fy - ay) / 18) * fooled;
-  const sideCells = (((ax - fx) * flip) / 18) * fooled;
+  // 직구와 다르게 휘는 거리 (½ × 가속 차이 × 날아오는 시간², 홈에서 16.5m 앞에서 놓음)를 칸 (가로 8.6cm·세로 12.2cm)으로,
+  // 그중 끝에서 보이는 만큼 (FOOLED_PART)만 속음
+  // (평균 빠르기는 공기 저항으로 놓을 때보다 4% 느림: scene/flight의 PITCH_SLOW)
+  const t = 16.5 / ((pitchKmh(pitch) / 3.6) * 0.96);
+  const bend = 0.5 * t * t * FOOLED_PART * fooled;
+  const dropCells = ((fy - ay) * bend) / 0.122;
+  const sideCells = ((ax - fx) * flip * bend) / 0.086;
   const spread = eye.spread * (kind === BUNT ? 0.6 : 1);
   const r = clampG(Math.round(gridRow(zone) - dropCells + wobble(spread)));
   const c = clampG(Math.round(gridCol(zone) - sideCells + wobble(spread)));
   // 타이밍: 방식마다 정타 때 (당겨치기 −20ms·밀어치기 +20ms)를 노리되, 느린 커브·체인지업엔 일찍 (앞으로 쏠림),
   // 늦게 꺾이는 커터엔 조금 늦음, 슬라이더엔 흔들림이 큼
-  const ideal = kind === PULL ? -20 : kind === PUSH ? 20 : 0;
+  const ideal = IDEAL[kind];
   const bias = [
     0, -18, 0, -16, 8, 4, -26, -10, 0, -16, -6, -12, -10, -12, -24, -16, -16,
     -17, 0, 0, -4, -14, -20, -14,
   ][type];
   // 빠른 공일수록 타이밍이 더 흔들림
   const sd = eye.sd * (breaking ? 1.3 : 1) * (1 + (speedOf(pitch) - 2) * 0.12);
-  const time = Math.round(ON_TIME + (ideal + bias + wobble(sd)) / STEP_MS);
   return swingMove(
     gridZone(r, c),
-    Math.max(0, Math.min(TIMES - 1, time)),
+    timeAt(ideal + bias + wobble(sd)),
     kind,
     me.bats
   );

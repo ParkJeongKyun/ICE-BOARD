@@ -4,7 +4,10 @@ import {
   TAKE,
   TIMES,
   batted,
+  carryOf,
   fenceAt,
+  fielding,
+  judgePitch,
   PULL,
   PUSH,
   BUNT,
@@ -90,8 +93,16 @@ describe('야구 규칙', () => {
     // 높이: 세 줄이면 헛스윙, 두 줄은 빗맞음 (약함)
     expect(batted(mid, swingMove(13, 9, PULL), 1)).toBeNull();
     expect(avg(mid, swingMove(22, 9, PULL), 'power')).toBeLessThan(0.7);
-    // 좌우: 세 칸이면 헛스윙
+    // 좌우: 손잡이 쪽 (우타는 왼쪽 칸이 공)으로 세 칸이면 헛스윙
     expect(batted(mid, swingMove(43, 9, PULL), 1)).toBeNull();
+    // 배트 끝 쪽은 한 칸 더 김 (가로 4칸): 우타가 공보다 두 칸 왼쪽을 노리면 (공이 배트 끝 쪽 두 칸) 잘 맞고,
+    // 세 칸이면 빗맞음 (약함), 네 칸이면 헛스윙. 좌타는 거울처럼 반대 (두 칸이 손잡이 쪽이라 빗맞음)
+    expect(avg(mid, swingMove(38, 9, PULL), 'power')).toBeGreaterThan(0.85);
+    expect(avg(mid, swingMove(37, 9, PULL), 'power')).toBeLessThan(0.6);
+    expect(batted(mid, swingMove(36, 9, PULL), 1)).toBeNull();
+    expect(avg(mid, swingMove(38, 9, PULL, 1), 'power')).toBeLessThan(0.6);
+    expect(avg(mid, swingMove(42, 9, PULL, 1), 'power')).toBeGreaterThan(0.85);
+    expect(batted(mid, swingMove(37, 9, PULL, 1), 1)).toBeNull();
     // 볼 (존 밖)을 치면 약함
     const ball = pitchMove(0, 37); // 왼쪽 두 번째 칸 (존 밖)
     expect(avg(ball, swingMove(37, 9, PULL), 'power')).toBeLessThan(1);
@@ -139,8 +150,8 @@ describe('야구 규칙', () => {
             }
       return (o: string) => c[o] ?? 0;
     };
-    // 정타 뜬공 (배트를 한 줄 아래로 당겨치기): 홈런이 많음 (72번 중 4분의 1 넘게)
-    expect(count(49)('homer')).toBeGreaterThan(18);
+    // 정타 뜬공 (배트를 한 줄 아래로 당겨치기): 홈런이 꽤 나옴 (72번 중 8분의 1 넘게)
+    expect(count(49)('homer')).toBeGreaterThan(9);
     // 두 줄 아래 (팝플라이): 안타 없음
     const pop = count(58);
     expect(pop('single') + pop('homer')).toBe(0);
@@ -148,6 +159,68 @@ describe('야구 규칙', () => {
     const ground = count(31);
     expect(ground('homer')).toBe(0);
     expect(ground('out')).toBeGreaterThan(24);
+  });
+
+  it('아웃은 수비 자리로: 같은 타구라도 수비 정면은 아웃, 사이로 가면 안타 (좌타는 거울처럼 반대)', () => {
+    const rr = () => 0.99;
+    const ground = (spray: number, ev = 140) => ({
+      ev,
+      la: 0,
+      spray,
+      dist: 0,
+      power: 1,
+    });
+    // 우타가 13° 당긴 땅볼 = 유격수 정면 → 아웃 (공은 유격수 자리에서 멈춤), 24° = 3루수·유격수 사이 → 안타
+    expect(fielding(ground(13), 0, rr)).toEqual({ outcome: 'out', at: 44 });
+    expect(fielding(ground(24), 0, rr).outcome).toBe('single');
+    // 좌타는 거울: 24° 당기면 1루수·2루수 사이, 13° 밀면 유격수 정면
+    expect(fielding(ground(24), 1, rr).outcome).toBe('single');
+    expect(fielding(ground(-13), 1, rr).outcome).toBe('out');
+    // 가운데로 높이 멀리 뜬 공은 중견수가 잡고, 중견수 앞에 짧게 떨어지는 직선타는 안타
+    const fly = { ev: 150, la: 30, spray: 0, dist: carryOf(150, 30), power: 1 };
+    expect(fielding(fly, 0, rr).outcome).toBe('out');
+    const bloop = {
+      ev: 110,
+      la: 15,
+      spray: 0,
+      dist: carryOf(110, 15),
+      power: 1,
+    };
+    expect(fielding(bloop, 0, rr).outcome).toBe('single');
+    // 펜스를 넘으면 수비와 상관없이 홈런
+    const deep = {
+      ev: 175,
+      la: 28,
+      spray: 0,
+      dist: carryOf(175, 28),
+      power: 1,
+    };
+    expect(fielding(deep, 0, rr).outcome).toBe('homer');
+  });
+
+  it('파울 뜬공: 파울 지역 (관중석 벽 안)에 높이 뜨면 포수·1루수·3루수가 잡아 아웃, 관중석으로 가거나 낮은 파울은 파울', () => {
+    const rr = () => 0.99;
+    // 우타가 50° 당긴 (3루 쪽 파울 지역) 높은 뜬공, 40m쯤: 3루수가 잡음
+    const pop = {
+      ev: 110,
+      la: 60,
+      spray: 50,
+      dist: carryOf(110, 60),
+      power: 0.3,
+    };
+    expect(fielding(pop, 0, rr)).toMatchObject({ outcome: 'out' });
+    // 파울 라인에서 멀리 (관중석) 가면 파울
+    const stands = { ...pop, spray: 80, dist: 60 };
+    expect(fielding(stands, 0, rr).outcome).toBe('foul');
+    // 낮게 파울 라인 밖으로 간 타구는 파울
+    const liner = {
+      ev: 150,
+      la: 10,
+      spray: 50,
+      dist: carryOf(150, 10),
+      power: 1,
+    };
+    expect(fielding(liner, 0, rr).outcome).toBe('foul');
   });
 
   it('2스트라이크 뒤 파울은 그대로', () => {
@@ -412,16 +485,39 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     expect(replay(g.moves)).toEqual(g);
   });
 
+  it('번트 결과 비율 (실제처럼): 주자가 있으면 희생번트 75% 안팎 · 번트 안타 · 실패 · 실책이 고루', () => {
+    const c: Record<string, number> = {};
+    let fair = 0;
+    for (let n = 0; n < 4000; n++) {
+      const o = judgePitch(
+        { bases: [true, false, false], outs: 0 },
+        pitchMove(0, 40),
+        swingMove(40, 11, BUNT),
+        n
+      ).outcome;
+      if (o === 'foul') continue;
+      fair++;
+      c[o] = (c[o] ?? 0) + 1;
+    }
+    const rate = (o: string) => (c[o] ?? 0) / fair;
+    expect(rate('sac')).toBeGreaterThan(0.65);
+    expect(rate('sac')).toBeLessThan(0.85);
+    expect(rate('single')).toBeGreaterThan(0.05);
+    expect(rate('out')).toBeGreaterThan(0.05);
+    expect(rate('error')).toBeGreaterThan(0.01);
+  });
+
   it('번트: 높이가 맞으면 앞에 굴림, 주자가 있고 2아웃 전이면 희생번트 (주자만 한 베이스씩), 2스트라이크 번트 파울은 삼진', () => {
     // 볼넷으로 1·2루
     let g = newBaseball();
     for (let k = 0; k < 2; k++)
       for (let b = 0; b < 4; b++) g = pa(g, 0, 13, TAKE);
     expect(g.bases).toEqual([true, true, false]);
-    // 잘 댄 번트 (한가운데, 같은 줄): 희생번트가 나올 때까지 (가끔 번트 안타)
+    // 잘 댄 번트 (존 안, 같은 줄): 희생번트가 나올 때까지 (가끔 번트 안타·실패·실책, 코스·타이밍을 바꿔 가며)
     let sac: Baseball | null = null;
     for (let n = 0; n < 40 && !sac; n++) {
-      const t = pa(g, 0, 40, swingMove(40, 11 + (n % 3), BUNT));
+      const z = [40, 39, 41, 31, 49][n % 5];
+      const t = pa(g, 0, z, swingMove(z, 11 + (n % 3), BUNT));
       if (t.last!.outcome === 'sac') sac = t;
     }
     expect(sac).not.toBeNull();
@@ -484,24 +580,26 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       bases: [false, false, false] as [boolean, boolean, boolean],
       outs: 0,
     };
-    // 공 위를 친 땅볼 (한 줄 위) · 같은 줄 (라인드라이브·뜬공 위주)
-    const rate = (aim: number) => {
-      let out = 0,
-        err = 0;
+    // 아웃이 될 타구를 땅볼 (발사각 10° 아래)·뜬공으로 나눠 실책 비율 (여러 배트 높이로 모음)
+    let gOut = 0,
+      gErr = 0,
+      aOut = 0,
+      aErr = 0;
+    for (const aim of [31, 40, 49])
       for (let n = 0; n < 4000; n++) {
-        const o = judgePitch(
+        const { outcome, ball } = judgePitch(
           empty,
           pitchMove(0, 40),
           swingMove(aim, 9, PULL),
           n
-        ).outcome;
-        if (o === 'out') out++;
-        if (o === 'error') err++;
+        );
+        if (outcome !== 'out' && outcome !== 'error') continue;
+        const err = outcome === 'error' ? 1 : 0;
+        if (ball!.la < 10) [gOut, gErr] = [gOut + 1 - err, gErr + err];
+        else if (ball!.la < 50) [aOut, aErr] = [aOut + 1 - err, aErr + err];
       }
-      return err / (out + err);
-    };
-    const ground = rate(31);
-    const air = rate(40);
+    const ground = gErr / (gOut + gErr);
+    const air = aErr / (aOut + aErr);
     expect(ground).toBeGreaterThan(0.04);
     expect(ground).toBeLessThan(0.1);
     expect(air).toBeLessThan(ground);
@@ -522,16 +620,33 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     expect(e!.bases).toEqual([true, true, false]);
   });
 
+  it('타이밍 칸 끝 (0·22: 기록 범위보다 더 일찍·늦게 휘두른 스윙)은 경기에서 늘 헛스윙 (스치지도 않음)', () => {
+    for (let n = 0; n < 300; n++)
+      for (const [time, kind] of [
+        [0, PULL],
+        [0, PUSH],
+        [TIMES - 1, PULL],
+        [TIMES - 1, PUSH],
+      ])
+        expect(judge(pitchMove(0, 40), swingMove(40, time, kind), n)).toBe(
+          'whiff'
+        );
+  });
+
   it('투수 직선타: 가운데 (±8°)로 낮고 세게 (2~6°, 120km/h 이상) 간 공만 (보여 주는 것만 다르고 결과는 같은 아웃)', async () => {
     const { comebacker } = await import('../src/games/baseball/rules/baseball');
-    const b = (la: number, spray: number, ev = 140) => ({
+    // at: 판정에서 잡힌 곳 (투수 18.4m, 2루수·유격수 44m)
+    const b = (la: number, spray: number, ev = 140, at = 18.4) => ({
       ev,
       la,
       spray,
       dist: 30,
       power: 0.8,
+      at,
     });
     expect(comebacker(b(4, 0))).toBe(true);
+    // 투수 옆을 지나 2루수·유격수가 잡은 땅볼은 아님
+    expect(comebacker(b(4, 6, 140, 44))).toBe(false);
     expect(comebacker(b(4, -8))).toBe(true);
     expect(comebacker(b(4, 10))).toBe(false);
     expect(comebacker(b(15, 0))).toBe(false); // 투수 머리 위로 지나가는 라인드라이브
@@ -570,17 +685,24 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       expect(t.bases).toEqual([false, false, false]);
       expect(t.last!.scored).toBe(0);
     }
-    // 병살은 센 땅볼일수록 많음: 땅볼 아웃을 타구 속도로 반씩 나눠 비교
-    const outs = grounders
-      .filter(
-        (t) => ['out', 'dp'].includes(t.last!.outcome) && t.last!.ball!.la < 10
-      )
-      .sort((x, y) => x.last!.ball!.ev - y.last!.ball!.ev);
-    const half = Math.floor(outs.length / 2);
-    const dpRate = (xs: Baseball[]) =>
-      xs.filter((t) => t.last!.outcome === 'dp').length / xs.length;
-    expect(dpRate(outs.slice(half))).toBeGreaterThan(
-      dpRate(outs.slice(0, half))
+    // 병살은 센 땅볼일수록 많음: 1루 주자·0아웃에서 공 위를 친 땅볼 아웃을 타구 속도 135km/h로 나눠 비교 (여러 판)
+    const dpCount = { hard: [0, 0], soft: [0, 0] };
+    for (let n = 0; n < 4000; n++) {
+      // 타이밍·방식을 바꿔 가며 (약한 땅볼도 나오게)
+      const { outcome, ball } = judgePitch(
+        { bases: [true, false, false], outs: 0 },
+        pitchMove(0, 40),
+        swingMove(31, 3 + (n % 17), n % 2 ? PUSH : PULL),
+        n
+      );
+      if ((outcome !== 'out' && outcome !== 'dp') || ball!.la >= 10) continue;
+      const c = dpCount[ball!.ev >= 135 ? 'hard' : 'soft'];
+      c[1]++;
+      if (outcome === 'dp') c[0]++;
+    }
+    expect(dpCount.soft[1]).toBeGreaterThan(50);
+    expect(dpCount.hard[0] / dpCount.hard[1]).toBeGreaterThan(
+      dpCount.soft[0] / dpCount.soft[1]
     );
 
     // 만루 0아웃 병살: 3루 주자 득점, 2루 주자는 3루로

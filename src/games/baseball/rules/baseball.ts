@@ -1,5 +1,5 @@
 /*
- * 투수 대 타자 야구 (1회 초·말, 화면과 상관없는 순수 로직): 야수·주루 플레이 없이 공 하나하나의 승부만 (병살·희생플라이·희생번트는 규칙으로)
+ * 투수 대 타자 야구 (1회 초·말, 화면과 상관없는 순수 로직): 주루 플레이 없이 공 하나하나의 승부 (아웃은 수비 자리로 정함) (병살·희생플라이·희생번트는 규칙으로)
  * - 쪽: 0 홈 (초에 먼저 던지고 말에 침), 1 원정 (초에 먼저 침). 3아웃이면 공수 교대
  * - 수는 숫자 하나, 투수와 타자가 번갈아:
  *   투구 = PITCH | 폼·손·구속·구종·코스 비트 칸 (moves.ts 맨 위 표)
@@ -14,19 +14,25 @@
  *          (방식 0 당겨치기 · 1 밀어치기 · 2 번트, 배트 자리: 같은 9×9 칸, 존 밖까지 위아래·좌우로 옮김,
  *          타이밍 칸 0~22: (칸 − 11) × 10ms만큼 늦음, 11이 공이 존을 지나는 때, ±110ms)
  *   → 타이밍은 타자 화면에서 재서 수로 보내니 통신이 느려도 공정함, 결과는 수에서 정해져 두 쪽이 같음
- * - 결과: 안 치면 존 안은 스트라이크·밖은 볼. 치면 실제 타구처럼 (batted·landing):
- *   1) 맞힘: 타이밍 (방식마다 정타 때·범위), 배트와 공의 높이 차·좌우 차, 코스 → 세기
+ * - 결과: 안 치면 존 안은 스트라이크·밖은 볼. 치면 실제 타구처럼 (batted·fielding):
+ *   1) 맞힘: 타이밍 (방식마다 정타 때·범위, 기록 칸 끝은 헛스윙), 배트와 공의 높이 차·좌우 차, 코스 → 세기
  *      (못 맞히면 헛스윙, 그중 한 가지만 조금 어긋났으면 60%는 배트에 스쳐 파울: grazed)
  *   2) 타구: 세기·구속 → 타구 속도, 높이 차 → 발사각 (배트가 공보다 아래면 뜬공, 위면 땅볼), 타이밍·코스 → 방향
- *   3) 결과: 뜬공은 비거리가 펜스를 넘으면 홈런, 라인드라이브는 대개 안타, 땅볼은 셀수록 빠져나감, 팝플라이는 아웃, 파울 라인 밖은 파울
- *   당겨치기 (힘): 조금 일찍 (공을 앞에서), 타이밍이 좁고 좌우 한 칸까지, 세게 (장타), 몸쪽 공에 좋고 바깥쪽 끝은 빗맞음
- *   밀어치기 (맞히기): 조금 늦게 (끝까지 보고), 타이밍이 넓고 좌우 두 칸까지, 덜 세게 (단타), 바깥쪽 공에 좋고 몸쪽 끝은 빗맞음
- *   번트: 타이밍은 넉넉, 높이를 맞추면 앞에 굴림 (배트를 눕혀 대니 좌우는 두 칸까지, 두 칸이면 파울이 잘 남)
- *         → 주자가 있고 2아웃 전이면 희생번트 (주자만 한 베이스씩), 아니면 가끔 번트 안타
+ *   3) 결과: 타구가 가는 곳과 수비 자리 (FIELDERS: 투수·내야 4·외야 3)로 정함. 뜬공·직선타는 떨어지는 곳까지 체공 시간 안에
+ *      뛰어가면 아웃 (낮은 직선타는 내야수 옆을 지날 때 손이 닿으면), 땅볼은 내야수가 길목을 막고 1루 송구가 타자보다 빠르면 아웃,
+ *      비거리가 펜스를 넘으면 홈런, 팝플라이는 대개 아웃 (같은 세기라도 수비 정면은 아웃, 사이로 가면 안타)
+ *      파울 라인 밖은 파울, 다만 높이 뜬 공이 파울 지역 (관중석 벽 안 15m)에 떨어지면 포수·1루수·3루수가 잡아 아웃
+ *   좌우: 배트는 바깥쪽으로 뻗으니 판정 칸에서 손잡이 쪽 한 칸 ~ 배트 끝 쪽 두 칸 (가로 4칸, 화면의 노란 막대: 가운데가 손가락 자리)이
+ *   잘 맞고 (가운데 두 칸이 가장 셈), 그 바깥 한 칸씩은 빗맞음
+ *   당겨치기 (힘): 조금 일찍 (공을 앞에서), 타이밍이 좁고 끝 칸에서 많이 약함, 세게 (장타), 몸쪽 공에 좋고 바깥쪽 끝은 빗맞음
+ *   밀어치기 (맞히기): 조금 늦게 (끝까지 보고), 타이밍이 넓고 끝 칸에서 덜 약함, 덜 세게 (단타), 바깥쪽 공에 좋고 몸쪽 끝은 빗맞음
+ *   번트: 타이밍은 넉넉, 배트를 눕혀 대니 위아래 두 줄·좌우 세 칸까지 닿고 한 줄·두 칸 안이면 대개 앞에 굴림 (멀수록 파울·뜬공)
+ *         → 주자가 있고 2아웃 전이면 대개 희생번트 (주자만 한 베이스씩, 가끔 번트 안타·타자만 아웃·실책), 아니면 가끔 번트 안타
  *   (몸쪽·바깥쪽, 당기는 쪽은 우타 기준: 좌타는 좌우가 거울처럼 반대)
  *   타구의 흔들림 (속도·각도·방향 조금씩)과 애매한 타구의 안타 여부는 판 기록에서 만든 수 (해시)로 정함 (두 쪽이 늘 같은 결과)
  * - 4볼 볼넷 (밀어내기), 3스트라이크 삼진, 2스트라이크 뒤 파울은 그대로 (번트 파울은 삼진), 주자는 안타 종류만큼 진루
  * - 실책: 아웃이 될 타구를 가끔 놓침 (땅볼 7% · 직선타·뜬공 3% · 팝플라이 1%) → 타자 1루, 주자 한 베이스씩
+ *   (파울 뜬공을 놓치면 그냥 파울)
  * - 2아웃 전 아웃: 1루 주자가 있을 때 땅볼 아웃은 병살이 될 수 있음 (셀수록 잘 됨, 다른 주자는 한 베이스씩),
  *   3루 주자가 있을 때 70m 넘게 뜬 공이 잡히면 희생플라이 (3루 주자만 들어옴). 직선타·팝플라이는 주자가 그대로
  * - 말에 홈이 앞서면 바로 끝 (끝내기), 1회가 끝나 같으면 연장 (3회까지), 그래도 같으면 무승부, 한 공격 10점이면 그 공격 끝
@@ -36,9 +42,14 @@
  */
 
 import { ACC } from './breaks';
+import { AIR_DT, atDistance, flyPath, hangOf } from './air';
+import { dcos, dsin } from './dmath';
 import {
   aimOf,
+  barrelOffset,
   BASE_PITCH,
+  BAT_IN,
+  BAT_OUT,
   batHandOf,
   BP_KMH,
   BUNT,
@@ -89,6 +100,22 @@ const HANG_RATE = 0.8;
 export const GREEN = 0.06;
 
 /**
+ * 투구 타이밍 어긋남 → 실제로 쓰는 어긋남 m과 빗나갈 수 있는 거리 (칸, 0이면 노린 칸 그대로): scatter와 투수 화면의 미리 보기가 같이 씀
+ * 너클볼은 회전이 없어 던진 사람도 어디로 갈지 모름: 타이밍이 딱 맞아도 늘 한 칸쯤은 제멋대로 빗나가고 가장 크게 빗나감
+ */
+export function scatterReach(miss: number, type: number) {
+  const m = Math.max(
+    0,
+    Math.min(1, type === KNUCKLE ? Math.max(miss, 0.4) : miss)
+  );
+  const reach =
+    m < GREEN
+      ? 0
+      : 0.6 + (m - GREEN) * (type === 0 ? 2.6 : type === KNUCKLE ? 4.2 : 3.2);
+  return { m, reach };
+}
+
+/**
  * 투구가 빗나감: 노린 칸에서 투구 타이밍 어긋남 (0 딱 맞음 ~ 1 크게 어긋남)만큼 무작위로 벗어난 칸
  * 초록 구간 (GREEN) 안에서 멈춰야 노린 칸 그대로, 초록을 조금만 벗어나도 한 칸쯤 빗나갈 수 있음 (잘 멈출수록 정확: 실력)
  * 휘는 공 (커브·슬라이더 등)은 조금 더, 너클볼은 가장 많이 벗어남 (타이밍이 딱 맞아도 늘 조금은 빗나감). rnd는 0~1 (던지는 쪽 화면이 한 번 정해 수에 담음: 두 쪽이 같은 결과)
@@ -100,17 +127,10 @@ export function scatter(
   type: number,
   rnd: () => number = Math.random
 ) {
-  // 너클볼은 회전이 없어 던진 사람도 어디로 갈지 모름: 타이밍이 딱 맞아도 늘 한 칸쯤은 제멋대로 빗나감
-  const m = Math.max(
-    0,
-    Math.min(1, type === KNUCKLE ? Math.max(miss, 0.4) : miss)
-  );
+  const { m, reach } = scatterReach(miss, type);
   if (m < GREEN) return zone;
   if (m > HANG_FROM && rnd() < (m - HANG_FROM) * HANG_RATE)
     return gridZone(rnd() < 0.6 ? 3 : 4, 3 + Math.floor(rnd() * 3));
-  // 너클볼은 회전이 없어 던진 사람도 어디로 갈지 잘 모름: 가장 크게 빗나감
-  const reach =
-    0.6 + (m - GREEN) * (type === 0 ? 2.6 : type === KNUCKLE ? 4.2 : 3.2);
   const ang = rnd() * Math.PI * 2;
   const dist = reach * (0.5 + 0.5 * rnd());
   return gridZone(
@@ -280,10 +300,12 @@ export type Batted = {
   spray: number;
   dist: number;
   power: number;
+  /** 잡힌 곳까지 거리 (m, 아웃일 때만): 화면에서 공이 그 자리에서 멈춤 */
+  at?: number;
 };
 
 /** 방식마다 정타 때 (ms, 늦으면 +): 당겨치기는 공을 앞에서 (조금 일찍), 밀어치기는 끝까지 보고 (조금 늦게) */
-const IDEAL = [-20, 20, 0];
+export const IDEAL = [-20, 20, 0];
 /** 방식마다 타이밍 범위 (ms): 이 안이면 정타 · 잘 맞음 · 빗맞음, 밖이면 못 맞힘 (당겨치기는 좁고 밀어치기는 넓음) */
 const WINDOW = [
   [15, 35, 70],
@@ -292,13 +314,19 @@ const WINDOW = [
 ];
 /** 타이밍 범위를 늘리는 기준 구속 (km/h): 홈런더비 공은 이보다 느린 만큼 범위가 넓음 */
 const WINDOW_KMH = 145;
+/** 홈런더비 타이밍 범위를 넓히는 한도 (배) */
+const DERBY_WINDOW_MAX = 1.4;
 /**
  * 이 공의 타이밍 범위 (ms): 홈런더비 공은 느린 만큼 넓게 (공이 느리면 맞는 구간을 지나는 시간이 길어 실제로도 타이밍 여유가 큼,
- * 배팅볼 포심 113km/h는 약 1.3배, 이퓨스볼은 약 1.8배), 경기의 공은 그대로 (온라인 규칙이 바뀌지 않게)
+ * 배팅볼 포심 113km/h는 약 1.3배, 이퓨스볼은 한도인 1.4배), 경기의 공은 그대로 (온라인 규칙이 바뀌지 않게)
  */
 const windowOf = (kind: number, pitch: number) => {
   if (!isDerbyPitch(pitch)) return WINDOW[kind];
-  const k = Math.max(1, WINDOW_KMH / pitchKmh(pitch));
+  // 아무리 느려도 1.4배까지: 더 넓히면 이퓨스볼·언더핸드 배팅볼은 아무 때나 휘둘러도 맞아 타이밍이 실력에서 빠짐
+  const k = Math.min(
+    DERBY_WINDOW_MAX,
+    Math.max(1, WINDOW_KMH / pitchKmh(pitch))
+  );
   return WINDOW[kind].map((v) => v * k);
 };
 /**
@@ -311,19 +339,42 @@ export function swingTiming(pitch: number, swing: number) {
   const late = offsetMs(timeOf(swing)) - IDEAL[kind];
   const w = windowOf(kind, pitch);
   const e = Math.abs(late);
+  // 기록 칸 끝은 경기에서 늘 헛스윙 (batted와 같게)
+  if (offEdge(pitch, swing)) return { late, grade: 3 };
   return { late, grade: e <= w[0] ? 0 : e <= w[1] ? 1 : e <= w[2] ? 2 : 3 };
 }
 
-/** 배트 높이 (공보다 아래 +, 위 −) → 발사각 (도): 공 밑을 치면 뜨고, 위를 치면 땅볼 */
+/**
+ * 배트 높이 (공보다 아래 +, 위 −) → 발사각 가운데 (도): 공 밑을 치면 뜨고, 위를 치면 땅볼
+ * 같은 줄로 맞혀도 각도가 넓게 퍼짐 (LAUNCH_SPREAD: 가운데가 가장 잦고 양 끝으로 갈수록 드문 삼각 분포, 정타면 ± 이만큼까지,
+ * 빗맞을수록 WEAK_SPREAD만큼 더 넓게: 세기 0이면 두 배)
+ * → 실제 타구 (Statcast)처럼 땅볼 · 라인드라이브 · 뜬공 · 팝플라이가 고루, 정타의 대부분은 라인드라이브·뜬공
+ */
 const LAUNCH: Record<number, number> = {
   [-2]: -28,
+  [-1]: -2,
+  0: 14,
+  1: 44,
+  2: 60,
+};
+/** 빗맞은 타구 (세기 0)의 각도가 정타보다 얼마나 더 퍼지나 (몫) */
+const WEAK_SPREAD = 1;
+const LAUNCH_SPREAD: Record<number, number> = {
+  [-2]: 14,
+  [-1]: 18,
+  0: 36,
+  1: 28,
+  2: 14,
+};
+/** 홈런더비 (예전 그대로): 발사각 가운데 · 고르게 흔들림 (±절반) */
+const DERBY_LAUNCH_AT: Record<number, number> = {
+  [-2]: -28,
   [-1]: -6,
-  0: 16,
+  0: DERBY_LAUNCH,
   1: 32,
   2: 60,
 };
-/** 발사각 흔들림 (도, ±절반): 같은 줄로 맞혀도 라인드라이브부터 뜬공까지 넓게 (실제 정타도 각도가 퍼짐) */
-const LAUNCH_SPREAD: Record<number, number> = {
+const DERBY_SPREAD: Record<number, number> = {
   [-2]: 14,
   [-1]: 18,
   0: 30,
@@ -337,7 +388,9 @@ const SINK = [
 ];
 /** 외야 펜스까지 (m): 가운데 122 (400ft), 파울 라인 쪽 100 (330ft), 메이저리그 구장 크기쯤 */
 export const fenceAt = (spray: number) =>
-  122 - 22 * (Math.min(45, Math.abs(spray)) / 45) ** 1.5;
+  122 - 22 * pow15(Math.min(45, Math.abs(spray)) / 45);
+/** x^1.5 (거듭제곱 대신 sqrt: 어느 브라우저에서나 같은 값) */
+const pow15 = (x: number) => x * Math.sqrt(x);
 /**
  * 발사각마다 비거리 비율 (가장 멀리 가는 28~32°를 1로): 실제 타구 (Statcast)처럼 낮은 라인드라이브는 훨씬 짧고,
  * 높이 뜬 공은 천천히 짧아짐 (100mph 기준 10° 약 67m · 15° 85m · 20° 101m · 25° 115m · 28° 122m · 45° 98m · 50° 81m)
@@ -377,16 +430,12 @@ export const carryOf = (ev: number, la: number) =>
   Math.max(0, 122 + (ev - 161) * CARRY_PER_KMH) * carryRatio(la);
 
 /**
- * 맞혔는지와 타구 (못 맞히면 null). 같은 수면 늘 같은 타구 (두 화면이 같음)
- * 1) 타이밍: 방식마다 정타 때·범위 (IDEAL·WINDOW)
- * 2) 높이: 배트와 공의 줄 차이 (세 줄이면 헛스윙), 같은 줄이 가장 세고 한 줄은 조금, 두 줄은 빗맞음
- * 3) 좌우: 칸 차이 (세 칸이면 헛스윙), 당겨치기는 한 칸까지, 밀어치기는 두 칸까지 배트 안 (배트를 길게 씀)
- * 4) 코스: 몸쪽 공은 당겨치기가, 바깥쪽 공은 밀어치기가 잘 맞고, 반대면 빗맞음 (당겨친 바깥쪽 공은 힘없이 굴러감)
- * 5) 볼을 치면 조금 약함
- * 세기 → 타구 속도 (빠른 공일수록 맞으면 더 세게, 당겨치기는 더 세고 밀어치기는 덜), 높이 → 발사각, 타이밍·코스 → 방향
- * 번트: 타이밍은 넉넉하고 높이가 중요 (같은 줄이면 잘 댐), 배트를 눕혀 대니 좌우는 두 칸까지 (두 칸이면 배트 끝에 맞아 옆으로), 힘없이 앞에 굴러감
+ * 타이밍 칸 끝 (0·22)은 "그보다 더 일찍·늦게"까지 담긴 칸 (기록할 수 있는 범위를 넘은 스윙을 끝 칸에 넣음)이라
+ * 경기에서는 헛스윙 (맞히지도 스치지도 않음). 홈런더비는 공이 느려 범위가 넓으니 그대로
  */
-/** 아깝게 빗나간 스윙: 타이밍이 범위를 이만큼 (ms) 넘었거나, 배트가 한 줄·한 칸 더 (세 줄·세 칸) 어긋났을 때 */
+const offEdge = (pitch: number, swing: number) =>
+  !isDerbyPitch(pitch) && (timeOf(swing) === 0 || timeOf(swing) === TIMES - 1);
+/** 아깝게 빗나간 스윙: 타이밍이 범위를 이만큼 (ms) 넘었거나, 배트가 한 줄·한 칸 더 (세 줄 · 빗맞는 끝 바깥 한 칸) 어긋났을 때 */
 const NEAR_MS = 30;
 /** 그중 이만큼은 배트에 스쳐 파울 (나머지는 헛스윙) */
 const GRAZE = 0.6;
@@ -402,11 +451,15 @@ export function grazed(pitch: number, swing: number, n: number): Batted | null {
   const zone = zoneOf(pitch);
   const aim = aimOf(swing);
   const dy = Math.abs(gridRow(aim) - gridRow(zone));
-  const dx = Math.abs(gridCol(aim) - gridCol(zone));
+  // 좌우: 빗맞는 끝 (BAT_IN − 1 · BAT_OUT + 1)에서 한 칸 더 어긋난 것까지
+  const bo = barrelOffset(zone, swing);
+  const near = bo === BAT_IN - 2 || bo === BAT_OUT + 2;
   const e = Math.abs(offsetMs(timeOf(swing)) - IDEAL[kind]);
   const w = windowOf(kind, pitch)[2];
-  if (e > w + NEAR_MS || dy > 3 || dx > 3) return null;
-  const off = [e > w, dy === 3, dx === 3].filter(Boolean).length;
+  if (offEdge(pitch, swing)) return null;
+  if (e > w + NEAR_MS || dy > 3 || bo < BAT_IN - 2 || bo > BAT_OUT + 2)
+    return null;
+  const off = [e > w, dy === 3, near].filter(Boolean).length;
   if (off !== 1) return null;
   const r = (salt: number) => roll(n, pitch, swing, salt);
   if (r(9) >= GRAZE) return null;
@@ -420,6 +473,17 @@ export function grazed(pitch: number, swing: number, n: number): Batted | null {
   };
 }
 
+/**
+ * 맞혔는지와 타구 (못 맞히면 null). 같은 수면 늘 같은 타구 (두 화면이 같음)
+ * 1) 타이밍: 방식마다 정타 때·범위 (IDEAL·WINDOW)
+ * 2) 높이: 배트와 공의 줄 차이 (세 줄이면 헛스윙), 같은 줄이 가장 세고 한 줄은 약해지고 (공 밑 0.75 · 위 0.85), 두 줄은 빗맞음 (0.4)
+ * 3) 좌우: 배트 막대 (손잡이 쪽 한 칸 ~ 배트 끝 쪽 두 칸, 가로 4칸)가 잘 맞고 가운데 두 칸이 정타, 그 바깥 한 칸씩은 빗맞음
+ *    (당겨치기는 0.55, 밀어치기는 0.65로 약함), 더 어긋나면 헛스윙 (barrelOffset · BAT_IN · BAT_OUT)
+ * 4) 코스: 몸쪽 공은 당겨치기가, 바깥쪽 공은 밀어치기가 잘 맞고, 반대면 빗맞음 (당겨친 바깥쪽 공은 힘없이 굴러감)
+ * 5) 볼을 치면 조금 약함
+ * 세기 → 타구 속도 (빠른 공일수록 맞으면 더 세게, 당겨치기는 더 세고 밀어치기는 덜), 높이 → 발사각, 타이밍·코스 → 방향
+ * 번트: 타이밍은 넉넉하고 높이가 중요 (같은 줄이면 잘 댐), 배트를 눕혀 대니 좌우는 세 칸까지 (끝일수록 옆으로 빗나가 파울), 힘없이 앞에 굴러감
+ */
 export function batted(pitch: number, swing: number, n: number): Batted | null {
   if (swing === TAKE) return null;
   const kind = kindOf(swing);
@@ -431,9 +495,23 @@ export function batted(pitch: number, swing: number, n: number): Batted | null {
   const late = off - IDEAL[kind];
   const w = windowOf(kind, pitch);
   const e = Math.abs(late);
-  const tq = e <= w[0] ? 3 : e <= w[1] ? 2 : e <= w[2] ? 1 : 0;
-  // 좌우: 휘두르면 두 칸까지, 번트는 배트를 눕혀 대서 세 칸까지
-  if (tq === 0 || Math.abs(dy) >= 3 || dx >= (kind === BUNT ? 4 : 3))
+  const tq = offEdge(pitch, swing)
+    ? 0
+    : e <= w[0]
+      ? 3
+      : e <= w[1]
+        ? 2
+        : e <= w[2]
+          ? 1
+          : 0;
+  // 좌우로 닿는 범위: 휘두르면 손잡이 쪽 두 칸 ~ 배트 끝 쪽 세 칸 (그중 바깥 한 칸씩은 빗맞음),
+  // 번트는 배트를 눕혀 대서 양쪽 세 칸까지
+  const bo = barrelOffset(zone, swing);
+  if (
+    tq === 0 ||
+    Math.abs(dy) >= 3 ||
+    (kind === BUNT ? dx >= 4 : bo < BAT_IN - 1 || bo > BAT_OUT + 1)
+  )
     return null;
   const r = (salt: number) => roll(n, pitch, swing, salt);
   // 몸쪽이 몇 칸 (+ 몸쪽): 타자 손 기준
@@ -460,17 +538,26 @@ export function batted(pitch: number, swing: number, n: number): Batted | null {
     return { ev, la, spray, dist: 0, power: 0.1 };
   }
   const timing = [0, 0.65, 0.88, 1][tq];
+  // 좌우: 배트 막대 (가로 4칸)의 가운데 두 칸이 가장 잘 맞고 (막대 가운데가 손가락 자리라 양쪽 같게), 막대 양 끝 칸은 조금,
+  // 막대 바깥 한 칸 (빗맞는 끝)은 많이 약함 (경기는 밀어쳐도 배트 끝에 맞으면 힘이 없음: 홈런더비는 예전 그대로)
+  const derby = isDerbyPitch(pitch);
   const sweet =
-    dx === 0
+    bo === 0 || bo === 1
       ? 1
-      : dx === 1
+      : bo >= BAT_IN && bo <= BAT_OUT
         ? kind === PULL
           ? 0.9
           : 0.95
         : kind === PULL
           ? 0.55
-          : 0.82;
-  const height = [1, 0.95, 0.6][Math.abs(dy)];
+          : derby
+            ? 0.82
+            : 0.65;
+  // 높이: 같은 줄이 가장 세고, 한 줄 어긋나면 약해짐 (공 밑을 쳐 뜬 공은 더: 실제로도 높이 뜬 공은 타구가 느림),
+  // 두 줄은 배트 가장자리에 걸린 빗맞음 (경기는 힘없는 땅볼·팝플라이)
+  const height = derby
+    ? [1, 0.95, 0.6][Math.abs(dy)]
+    : [1, dy > 0 ? 0.75 : 0.85, 0.4][Math.abs(dy)];
   // 코스: 맞는 쪽이면 조금 더, 반대 끝이면 빗맞음
   const course =
     kind === PULL
@@ -486,18 +573,23 @@ export function batted(pitch: number, swing: number, n: number): Batted | null {
           : 1;
   const ball = inZone(zone) ? 1 : 0.85;
   const power = Math.min(1, timing * sweet * height * course * ball);
+  // 타구 속도: 정타면 메이저리그 강한 타구 (150~180km/h)쯤, 평균은 실제 (약 140km/h)보다 조금 낮게
   const ev =
-    60 +
+    (derby ? 60 : 72) +
     power * 100 +
-    (isDerbyPitch(pitch)
+    (derby
       ? DERBY_EV + (pitchKmh(pitch) - BP_KMH) * 0.3
       : (pitchKmh(pitch) - 130) * 0.3) +
     (kind === PULL ? 6 : -14) +
     (r(1) - 0.5) * 10;
-  const la =
-    (isDerbyPitch(pitch) && dy === 0 ? DERBY_LAUNCH : LAUNCH[dy]) +
-    SINK[typeOf(pitch)] +
-    (r(2) - 0.5) * LAUNCH_SPREAD[dy];
+  const la = derby
+    ? DERBY_LAUNCH_AT[dy] +
+      SINK[typeOf(pitch)] +
+      (r(2) - 0.5) * DERBY_SPREAD[dy]
+    : LAUNCH[dy] +
+      SINK[typeOf(pitch)] +
+      // 빗맞을수록 (세기가 약할수록) 각도가 양 끝으로 더 퍼짐: 공 위를 때린 땅볼·밑을 친 팝플라이가 많아지고, 힘없는 라인드라이브는 드묾
+      (r(2) + r(16) - 1) * LAUNCH_SPREAD[dy] * (1 + WEAK_SPREAD * (1 - power));
   // 방향: 당겨치면 당기는 쪽, 밀면 미는 쪽, 정타 때보다 일찍 칠수록 당겨지고 늦을수록 밀림, 몸쪽 공일수록 당겨짐
   // (많이 일찍이면 당기는 쪽 파울, 많이 늦으면 반대쪽 파울: 실제처럼 맞힌 공의 절반쯤이 파울이 되어 타석이 길어짐)
   const spray =
@@ -505,54 +597,263 @@ export function batted(pitch: number, swing: number, n: number): Batted | null {
   return { ev, la, spray, dist: carryOf(ev, la), power };
 }
 
-/** 타구 → 결과 (수비는 없지만 실제 타구처럼: 세게 뜬 공은 홈런, 라인드라이브는 안타, 땅볼은 대개 아웃) */
-function landing(b: Batted, rr: (salt: number) => number) {
-  const { ev, la, spray, dist } = b;
-  const r = rr(4);
-  if (Math.abs(spray) > 45) return 'foul';
-  // 뜬공이 너무 높으면 (팝플라이) 대개 아웃, 가끔 뒤로 넘어가 파울
-  if (la >= 50) return r < 0.85 ? 'out' : 'foul';
-  if (la < 10) {
-    // 땅볼: 셀수록 내야를 빠져나감, 파울 라인 쪽으로 세게 가면 2루타
-    if (ev >= 155)
-      return r < 0.55
-        ? Math.abs(spray) > 30 && rr(5) < 0.3
-          ? 'double'
-          : 'single'
-        : 'out';
-    if (ev >= 135) return r < 0.35 ? 'single' : 'out';
-    if (ev >= 115) return r < 0.15 ? 'single' : 'out';
-    return r < 0.06 ? 'single' : 'out';
+/**
+ * 수비 위치 (구장 기준): 거리 (m, 홈에서) · 각도 (도, 0 가운데 · + 1루 쪽 · − 3루 쪽) · 달리는 빠르기 (m/s) · 첫발 (초)
+ * 메이저리그 보통 수비 위치쯤 (1루·3루는 베이스 둘레, 2루수·유격수는 내야 흙 끝 가까이, 외야는 펜스 앞 25~30m),
+ * 빠르기는 실제 전력 질주쯤 (외야수 8.5~8.8m/s)
+ */
+const FIELDERS = [
+  { pos: 'P', r: 18.4, phi: 0, speed: 6.5, react: 0.4 },
+  { pos: '1B', r: 31, phi: 36, speed: 7, react: 0.35 },
+  { pos: '2B', r: 44, phi: 13, speed: 7.5, react: 0.35 },
+  { pos: 'SS', r: 44, phi: -13, speed: 7.5, react: 0.35 },
+  { pos: '3B', r: 33, phi: -34, speed: 7, react: 0.35 },
+  { pos: 'LF', r: 88, phi: -28, speed: 8.5, react: 0.5 },
+  { pos: 'CF', r: 97, phi: 0, speed: 8.8, react: 0.5 },
+  { pos: 'RF', r: 88, phi: 28, speed: 8.5, react: 0.5 },
+] as const;
+const INFIELD = FIELDERS.filter((f) => f.r < 60);
+/** 수비수 하나 (자리·빠르기·첫발) */
+type Fielder = {
+  readonly r: number;
+  readonly phi: number;
+  readonly speed: number;
+  readonly react: number;
+};
+/** 첫발을 뗀 뒤 빨라지는 정도 (m/s²): 서 있다가 가장 빠르기까지 1.5초쯤 */
+const ACCEL = 6;
+/** 뒤로 (홈에서 멀어지는 쪽) 뛸 때 빠르기 비율: 몸을 돌려 공을 보며 쫓느라 느림 */
+const ROUTE = 0.75;
+/** 뛰는 빠르기 비율: 뒤로 뛰는 몫만큼 ROUTE (앞·옆은 그대로), r: 가는 곳의 홈에서 거리, d: 뛰는 거리 */
+const routeOf = (f: Fielder, r: number, d: number) =>
+  1 - (1 - ROUTE) * Math.max(0, Math.min(1, (r - f.r) / Math.max(1, d)));
+/** d m를 뛰어가는 데 걸리는 시간 (초, runOf를 거꾸로) */
+const timeTo = (f: Fielder, d: number, r: number) => {
+  const k = routeOf(f, r, d);
+  const ramp = f.speed / ACCEL;
+  const u =
+    d <= 0
+      ? 0
+      : d / k < 0.5 * ACCEL * ramp * ramp
+        ? Math.sqrt((2 * d) / k / ACCEL)
+        : d / k / f.speed + ramp / 2;
+  return f.react + u;
+};
+/** t초 동안 홈에서 r m 떨어진 곳 쪽으로 d m 거리를 얼마나 뛰어갈 수 있는지 (m): 첫발 (react) 뒤 빨라지다가 가장 빠르기 (speed)로 */
+const runOf = (f: Fielder, t: number, r: number, d: number) => {
+  const u = Math.max(0, t - f.react);
+  const ramp = f.speed / ACCEL;
+  return (
+    (u < ramp ? 0.5 * ACCEL * u * u : f.speed * (u - ramp / 2)) *
+    routeOf(f, r, d)
+  );
+};
+/** 수비 손이 닿는 거리 (m): 몸을 날리거나 팔을 뻗어 잡는 만큼 */
+const GLOVE = 1;
+/** 내야수가 땅볼을 막으러 옆으로 움직이는 빠르기 (m/s, 뛰는 것보다 느림: 자세를 낮추고 잡아야 함) */
+const RANGE_IF = 3;
+/** 타자가 1루까지 가는 시간 (초, 친 순간부터) · 공을 꺼내 던지기까지 (초) · 송구 빠르기 (m/s) */
+const TO_FIRST = 4.3;
+const TRANSFER = 0.6;
+const THROW = 32;
+/** 1루 베이스 자리 (m): 홈에서 27.4m, 1루 쪽 45° */
+const FIRST: [number, number] = [27.4 * Math.SQRT1_2, 27.4 * Math.SQRT1_2];
+/** 2루·3루 베이스 자리 (m) · 타자가 2루·3루까지 가는 시간 (초, 친 순간부터) */
+const SECOND: [number, number] = [0, 27.4 * Math.SQRT2];
+const THIRD: [number, number] = [-FIRST[0], FIRST[1]];
+const TO_SECOND = 8.2;
+const TO_THIRD = 11;
+/** 땅에 떨어져 굴러가는 공이 느려지는 정도 (m/s², 잔디) */
+const ROLL_STOP = 3;
+/** 땅에 떨어진 뒤 굴러가는 빠르기 (떨어질 때 앞으로 가던 빠르기의 몫) */
+const ROLL_SPEED = 0.6;
+/** 두 값의 길이 (Math.hypot 대신 sqrt: sqrt는 어느 브라우저에서나 같은 값이라 두 화면의 판정이 같음) */
+const len2 = (a: number, b: number) => Math.sqrt(a * a + b * b);
+const rad = (d: number) => (d * Math.PI) / 180;
+/** 구장 기준 각도 → 평면 자리 (x 1루 쪽 +, z 가운데로) */
+const at = (r: number, phi: number): [number, number] => [
+  r * dsin(rad(phi)),
+  r * dcos(rad(phi)),
+];
+/** 타구 방향 (+ 당기는 쪽) → 구장 각도 (+ 1루 쪽): 우타가 당기면 3루 쪽, 좌타는 거울 */
+export const fieldAngle = (spray: number, hand: number) =>
+  hand === 1 ? spray : -spray;
+
+/**
+ * 수비를 빠져나간 공 → 안타 종류: 홈에서 r0 m에 t0초에 닿아 바깥쪽으로 v0 m/s로 굴러가다 서서히 멈추고 (펜스에서 멈춤),
+ * 수비수는 굴러가는 공을 가장 빨리 막을 수 있는 곳으로 뛰어감 (앞으로 오는 공은 다가와 바로 막고, 사이를 가른 공은 쫓아감)
+ * → 주운 곳에서 2루·3루로 던지는 때와 타자가 뛰는 때를 비교, 멀리 (60m 넘게) 던지면 중계를 거쳐 조금 더 걸림
+ */
+function extraBases(
+  r0: number,
+  t0: number,
+  v0: number,
+  phi: number,
+  fence: number,
+  rr: (salt: number) => number
+): 'single' | 'double' | 'triple' {
+  const stop = Math.min(v0 / ROLL_STOP, 8);
+  let pick = Infinity;
+  let px = 0;
+  let pz = 0;
+  for (let k = 0; k <= 80 && pick === Infinity; k++) {
+    const u = Math.min(stop, k * 0.1);
+    const rd = Math.min(r0 + v0 * u - 0.5 * ROLL_STOP * u * u, fence);
+    const [bx, bz] = at(rd, phi);
+    for (const f of FIELDERS) {
+      const [fx, fz] = at(f.r, f.phi);
+      if (timeTo(f, len2(bx - fx, bz - fz) - GLOVE, rd) <= t0 + k * 0.1) {
+        pick = t0 + k * 0.1 + 0.4;
+        [px, pz] = [bx, bz];
+        break;
+      }
+    }
   }
-  // 펜스를 넘는 공은 발사각과 상관없이 홈런 (아주 센 라인드라이브도 넘어감: 화면의 타구도 이 거리만큼 날아감)
-  // 10° 아래 땅볼·50° 넘는 팝플라이는 펜스까지 못 감
-  const fence = fenceAt(spray);
-  if (dist >= fence) return 'homer';
-  if (la < 25) {
-    // 라인드라이브: 세면 장타
-    if (ev >= 150)
-      return r < 0.48
-        ? 'single'
-        : r < 0.75
-          ? 'double'
-          : r < 0.78
-            ? 'triple'
-            : 'out';
-    if (ev >= 130) return r < 0.62 ? 'single' : r < 0.7 ? 'double' : 'out';
-    if (ev >= 110) return r < 0.5 ? 'single' : 'out';
-    return r < 0.3 ? 'single' : 'out';
-  }
-  // 뜬공: 펜스 앞이면 장타 또는 뜬공 아웃 (넘으면 위에서 홈런)
-  if (dist >= fence - 10)
-    return r < 0.5
-      ? 'double'
-      : r < 0.6 && Math.abs(spray) < 30
-        ? 'triple'
-        : 'out';
-  if (dist >= 70) return r < 0.15 ? 'single' : 'out';
-  return r < 0.3 ? 'single' : 'out';
+  const relay = (bx: number, bz: number) => {
+    const d = len2(px - bx, pz - bz);
+    return pick + TRANSFER + d / THROW + (d > 60 ? 0.7 : 0);
+  };
+  const noise = (rr(5) - 0.5) * 1.2;
+  if (relay(...THIRD) > TO_THIRD + noise) return 'triple';
+  if (relay(...SECOND) > TO_SECOND + noise) return 'double';
+  return 'single';
 }
 
+/** 파울 지역 넓이 (m): 파울 라인에서 관중석 벽까지 (메이저리그 구장쯤, 그 너머는 관중석이라 못 잡음) */
+const FOUL_GROUND = 15;
+/** 포수 자리 (m, 홈 바로 뒤): 뒤로 뜬 파울을 쫓음 */
+const CATCHER = { pos: 'C', r: 0, phi: 0, speed: 6.5, react: 0.4 } as const;
+
+/**
+ * 파울 라인 밖으로 간 타구: 뜬공 (30° 넘게)이 파울 지역 (관중석 벽 안)에 떨어지면 포수·1루수·3루수가 쫓아가
+ * 체공 시간 안에 닿으면 파울 뜬공 아웃 (아슬아슬하면 반반), 아니면 파울
+ */
+function foulFly(
+  b: Batted,
+  hand: number,
+  rr: (salt: number) => number
+): { outcome: 'foul' | 'out'; at?: number } {
+  const { la, spray, dist } = b;
+  if (la < 30 || la >= 80 || dist <= 0) return { outcome: 'foul' };
+  const phi = fieldAngle(spray, hand);
+  // 파울 라인에서 떨어진 거리 (홈 뒤 120°보다 더 넘어간 공은 백네트 너머라 못 잡음)
+  const off = dist * dsin(rad(Math.min(90, Math.abs(phi) - 45)));
+  if (off > FOUL_GROUND || Math.abs(phi) > 120) return { outcome: 'foul' };
+  const hang = hangOf(flyPath(b.ev, la, dist));
+  const [lx, lz] = at(dist, phi);
+  let miss = Infinity;
+  for (const f of [CATCHER, FIELDERS[1], FIELDERS[4]]) {
+    const [fx, fz] = at(f.r, f.phi);
+    const d = len2(lx - fx, lz - fz);
+    miss = Math.min(miss, d - GLOVE - runOf(f, hang, dist, d));
+  }
+  return miss <= 0 || (miss < 1 && rr(18) < 0.5)
+    ? { outcome: 'out', at: dist }
+    : { outcome: 'foul' };
+}
+
+/**
+ * 타구 → 결과: 공이 가는 곳에 수비수가 닿는지로 정함 (수비 자리 FIELDERS)
+ * - 파울 라인 밖: 대개 파울, 높이 뜬 공이 파울 지역에 떨어지면 포수·1루수·3루수가 쫓아 잡기도 함 (foulFly)
+ * - 뜬공·직선타: 실제 비행 (공기 저항·역회전, rules/air)의 체공 시간 안에 떨어지는 곳까지 뛰어가면 아웃
+ *   (첫발 뒤 빨라지며 뛰고, 뒤로 뛰면 느림), 낮은 직선타는 내야수 옆을 지날 때 손이 닿으면 아웃, 펜스를 넘으면 홈런
+ *   못 잡으면 굴러가는 공을 수비수가 막아 2루·3루로 던지는 때와 타자가 뛰는 때를 비교해 안타·2루타·3루타
+ * - 땅볼: 공이 내야수 자리를 지날 때 옆으로 막을 수 있으면 잡고, 1루로 던져 타자보다 빠르면 아웃 (느린 땅볼은 내야 안타)
+ *   아무도 못 막으면 외야로 빠지는 안타 (세게 파울 라인 쪽이면 가끔 2루타)
+ * - 팝플라이 (50° 넘게)는 대개 아웃, 가끔 뒤로 넘어가 파울
+ * at: 잡힌 곳까지 거리 (m, 화면에서 공이 그 자리에서 멈춤)
+ */
+export function fielding(
+  b: Batted,
+  hand: number,
+  rr: (salt: number) => number
+): {
+  outcome: 'foul' | 'out' | 'single' | 'double' | 'triple' | 'homer';
+  at?: number;
+} {
+  const { ev, la, spray, dist } = b;
+  if (Math.abs(spray) > 45) return foulFly(b, hand, rr);
+  const r = rr(4);
+  const phi = fieldAngle(spray, hand);
+  const sp = ev / 3.6;
+  if (la >= 50)
+    return r < 0.85 ? { outcome: 'out', at: dist } : { outcome: 'foul' };
+  if (la < 10) {
+    // 땅볼: 튀며 느려짐 (평균 빠르기), 내야수 자리를 지나는 때 옆으로 막을 수 있는지
+    const speed = Math.max(4, sp * dcos(rad(la)) * 0.78 - 2);
+    let best: { t: number; f: (typeof INFIELD)[number] } | null = null;
+    for (const f of INFIELD) {
+      const t = f.r / speed;
+      const side = f.r * dsin(rad(Math.min(90, Math.abs(phi - f.phi))));
+      if (
+        side <= GLOVE + RANGE_IF * Math.max(0, t - f.react) &&
+        (!best || t < best.t)
+      )
+        best = { t, f };
+    }
+    if (best) {
+      // 1루 송구: 잡은 자리에서 1루까지 (1루수는 직접 밟음)
+      const [x, z] = at(best.f.r, phi);
+      const throwT =
+        best.f.pos === '1B'
+          ? 0.8
+          : TRANSFER + len2(x - FIRST[0], z - FIRST[1]) / THROW;
+      // 느린 땅볼은 수비가 앞으로 달려 나와 조금 빨리 잡음
+      const charge = Math.max(0, best.t - 1.2) * 0.35;
+      if (best.t - charge + throwT + (rr(5) - 0.5) * 0.6 <= TO_FIRST)
+        return { outcome: 'out', at: best.f.r };
+      return { outcome: 'single' };
+    }
+    // 아무도 못 막은 땅볼: 내야를 빠져나가 (45m) 외야로 굴러감 (파울 라인 쪽으로 세게 가면 구석까지 굴러 2루타)
+    const past = 45;
+    return {
+      outcome: extraBases(
+        past,
+        past / speed,
+        speed * 0.8,
+        phi,
+        fenceAt(phi),
+        rr
+      ),
+    };
+  }
+  // 펜스를 넘는 공은 발사각과 상관없이 홈런 (아주 센 라인드라이브도 넘어감: 화면의 타구도 이 거리만큼 날아감)
+  const fence = fenceAt(spray);
+  if (dist >= fence) return { outcome: 'homer' };
+  // 실제 비행 (공기 저항·역회전, rules/air): 체공 시간과 지나가는 높이
+  const path = flyPath(ev, la, dist);
+  const hang = hangOf(path);
+  // 낮은 직선타: 내야수 옆을 지날 때 높이가 손 닿는 곳 (3m 아래)이면 잡음
+  for (const f of INFIELD) {
+    if (f.r >= dist) continue;
+    const [t, h] = atDistance(path, f.r) ?? [hang, 0];
+    const side = f.r * dsin(rad(Math.min(90, Math.abs(phi - f.phi))));
+    if (h <= 3.0 && side <= GLOVE + runOf(f, t, f.r, side))
+      return { outcome: 'out', at: f.r };
+  }
+  // 떨어지는 곳까지 뛰어감
+  const [lx, lz] = at(dist, phi);
+  let miss = Infinity;
+  for (const f of FIELDERS) {
+    const [fx, fz] = at(f.r, f.phi);
+    const d = len2(lx - fx, lz - fz);
+    miss = Math.min(miss, d - GLOVE - runOf(f, hang, dist, d));
+  }
+  // 아슬아슬하면 (1m 안) 반반: 몸을 날려 잡기도 놓치기도
+  if (miss <= 0 || (miss < 1 && r < 0.5)) return { outcome: 'out', at: dist };
+  // 못 잡음: 떨어진 공은 떨어질 때 빠르기의 60%쯤으로 바깥쪽으로 굴러감
+  const n = path.length - 1;
+  return {
+    outcome: extraBases(
+      dist,
+      hang,
+      (ROLL_SPEED * (path[n][0] - path[n - 1][0])) / AIR_DT,
+      phi,
+      fence,
+      rr
+    ),
+  };
+}
 /**
  * 승부 결과와 타구: 안 치면 존 안 스트라이크·밖 볼, 못 맞히면 헛스윙
  * 번트를 잘 대면 주자가 있고 2아웃 전이면 희생번트 (가끔 모두 살아 번트 안타), 아니면 낮은 확률로 번트 안타
@@ -566,7 +867,7 @@ export function judgePitch(
 ): { outcome: Exclude<Outcome, 'walk' | 'strikeout'>; ball: Batted | null } {
   if (swing === TAKE)
     return { outcome: inZone(zoneOf(pitch)) ? 'strike' : 'ball', ball: null };
-  const b = batted(pitch, swing, n);
+  let b = batted(pitch, swing, n);
   if (!b) {
     // 아깝게 빗나가면 배트에 스쳐 파울 (2스트라이크 뒤에도 카운트 그대로)
     const g = grazed(pitch, swing, n);
@@ -580,14 +881,32 @@ export function judgePitch(
     // 배트 끝에 맞아 파울 라인 밖으로
     if (Math.abs(b.spray) > 45) return { outcome: 'foul', ball: b };
     // 볼을 대면 파울이 잘 남
-    if (!inZone(zoneOf(pitch)) && rr(5) < 0.4)
+    if (!inZone(zoneOf(pitch)) && rr(17) < 0.4)
       return { outcome: 'foul', ball: b };
+    // 앞으로 굴린 번트 (실제 희생번트 성공은 70~80%): 주자가 있고 2아웃 전이면 75% 희생번트 · 10% 번트 안타 ·
+    // 10% 실패 (수비 정면으로 세게 굴러가 타자만 아웃, 주자는 그대로: 스퀴즈면 3루 주자가 못 들어옴) · 5% 실책 (모두 삶),
+    // 주자가 없으면 22% 번트 안타 · 3% 실책 · 나머지 아웃
     const runners = g.bases.some(Boolean) && g.outs < 2;
-    if (runners) return { outcome: rr(4) < 0.1 ? 'single' : 'sac', ball: b };
-    return { outcome: rr(4) < 0.22 ? 'single' : 'out', ball: b };
+    const v = rr(4);
+    if (runners)
+      return {
+        outcome:
+          v < 0.1 ? 'single' : v < 0.85 ? 'sac' : v < 0.95 ? 'out' : 'error',
+        ball: b,
+      };
+    return {
+      outcome: v < 0.22 ? 'single' : v < 0.25 ? 'error' : 'out',
+      ball: b,
+    };
   }
-  const outcome = landing(b, rr);
+  const field = fielding(b, batHandOf(swing), rr);
+  const outcome = field.outcome;
+  // 잡힌 곳 (화면에서 공이 멈추는 자리)
+  if (field.at !== undefined) b = { ...b, at: field.at };
   // 실책: 잡을 공을 놓쳐 타자가 삼 (병살·희생플라이보다 먼저: 놓친 공으로는 아웃을 못 잡음)
+  // (파울 지역 뜬공을 놓치면 실책이 아니라 그냥 파울)
+  if (outcome === 'out' && Math.abs(b.spray) > 45 && rr(15) < errorRate(b))
+    return { outcome: 'foul', ball: b };
   if (outcome === 'out' && rr(15) < errorRate(b))
     return { outcome: 'error', ball: b };
   if (outcome === 'out' && g.outs < 2) {
@@ -619,7 +938,13 @@ const errorRate = (b: Batted) =>
  * (마운드에서 3m 넘게) 내야수·외야수가 잡음. 결과 (아웃)는 같고 보여 주는 것만 다름
  */
 export const comebacker = (b: Batted) =>
-  b.la >= 2 && b.la <= 6 && b.ev >= 120 && Math.abs(b.spray) <= 8;
+  b.la >= 2 &&
+  b.la <= 6 &&
+  b.ev >= 120 &&
+  Math.abs(b.spray) <= 8 &&
+  // 판정에서 투수가 잡은 공만 (투수 옆을 지나 2루수·유격수가 잡은 땅볼은 아님)
+  b.at !== undefined &&
+  b.at < 20;
 
 /** 포크볼 · 스플리터 (구종 번호) */
 const FORK = 7;
@@ -651,11 +976,11 @@ export function wildChance(pitch: number) {
   const slot = slotOf(pitch);
   const [ax, ay] = ACC[slot][type];
   const [fx, fy] = ACC[slot][BASE_PITCH];
-  // 직구 대비 휨 (0~1): 옆 · 아래 · 위 · 전체
-  const side = Math.min(1, Math.abs(ax - fx) / 18);
-  const drop = Math.min(1, Math.max(0, fy - ay) / 18);
-  const rise = Math.min(1, Math.max(0, ay - fy) / 18);
-  const bend = Math.min(1, Math.hypot(ax - fx, ay - fy) / 20);
+  // 직구 대비 휨 (0~1, 가속 차이 m/s²): 옆 · 아래 · 위 · 전체 (옆 휨은 실제로도 세로보다 작아 1.5배로 셈)
+  const side = Math.min(1, Math.abs(ax - fx) / 8);
+  const drop = Math.min(1, Math.max(0, fy - ay) / 12);
+  const rise = Math.min(1, Math.max(0, ay - fy) / 12);
+  const bend = Math.min(1, len2((ax - fx) * 1.5, ay - fy) / 8);
   // 자리 (0~1): 낮음 · 높음 · 양 끝
   const low = Math.max(0, row - 4) / 4;
   const high = Math.max(0, 4 - row) / 4;

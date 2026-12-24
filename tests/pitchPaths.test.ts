@@ -1,13 +1,15 @@
 /*
  * 야구 공 궤적 (src/games/baseball/scene/flight.ts): 투구 폼 4 × 손 2 × 구종 24 모두
- * - 날아오는 시간은 표시하는 구속 그대로 (거리 ÷ 시간 = 구속)
+ * - 날아오는 시간은 표시하는 구속 (놓을 때 빠르기)에서 공기 저항으로 고르게 느려진 평균 빠르기 (거리 ÷ 시간 = 구속의 96%)
  * - 땅에 닿거나 하늘로 솟지 않음, 늘 홈 쪽으로만 (뒤로 가지 않음), 끝은 노린 칸
  * - 왼손은 오른손의 거울 (놓는 곳·높이·앞뒤 같고 좌우만 반대)
  * - 휘는 쪽: 슬라이더·스위퍼·슬러브·커터는 글러브 쪽, 체인지업·투심은 팔 쪽 (오른손 투수: 글러브 쪽 x+)
- * - 오버핸드는 세로, 사이드암은 가로가 큼 / 언더핸드 직구는 떠오름 / 팔을 낮게 써도 비슷하게 앞에서 놓음
+ * - 오버핸드는 세로, 사이드암은 가로가 큼 / 언더핸드 직구는 위로 날아옴 / 팔을 낮게 써도 비슷하게 앞에서 놓음
+ * - 실제 투구처럼: 위로 가속하는 공은 없고, 휨은 실제 크기쯤 (가장 크게 휘는 스위퍼도 옆으로 1m 안)
  */
 import { describe, expect, it } from 'vitest';
 import {
+  PITCH_SLOW,
   flightOf,
   pitchAt,
   releasePoint,
@@ -18,6 +20,7 @@ import {
   pitchKmh,
   pitchMove,
 } from '../src/games/baseball/rules/baseball';
+import { ACC } from '../src/games/baseball/rules/breaks';
 
 /** 처음 방향 그대로 갔을 때보다 도착이 얼마나 비켰나 (m): 타자 눈에 보이는 휨 */
 function breakOf(type: number, slot: number, hand = 0) {
@@ -41,9 +44,8 @@ describe('야구 공 궤적', () => {
               const to = targetOf(zone);
               const kmh =
                 (Math.hypot(...to.map((v, i) => v - from[i])) / T) * 3.6;
-              expect(Math.abs(kmh - pitchKmh(m)) / pitchKmh(m)).toBeLessThan(
-                0.05
-              );
+              const avg = pitchKmh(m) * (1 - PITCH_SLOW / 2);
+              expect(Math.abs(kmh - avg) / avg).toBeLessThan(0.01);
               let z = Infinity;
               for (let k = 0; k <= 30; k++) {
                 const p = pitchAt(t, zone, (k / 30) * T, T, hand, slot);
@@ -80,7 +82,7 @@ describe('야구 공 궤적', () => {
       for (const hand of [0, 1]) {
         const side = hand ? -1 : 1;
         for (const t of [2, 5, 11, 4])
-          expect(breakOf(t, slot, hand)[0] * side).toBeGreaterThan(0.1);
+          expect(breakOf(t, slot, hand)[0] * side).toBeGreaterThan(0.03);
         for (const t of [3, 8])
           expect(breakOf(t, slot, hand)[0] * side).toBeLessThan(-0.1);
         // 스위퍼가 슬라이더보다 옆으로 더
@@ -90,24 +92,29 @@ describe('야구 공 궤적', () => {
       }
   });
 
-  it('폼마다: 오버핸드는 세로, 사이드암은 가로가 큼, 언더핸드 직구는 떠오름, 떨어지는 공은 직구보다 많이 떨어짐', () => {
+  it('폼마다: 오버핸드는 세로, 사이드암은 가로가 큼, 언더핸드 직구는 아래에서 위로 날아옴, 떨어지는 공은 직구보다 많이 떨어짐', () => {
     const [ox, oy] = breakOf(1, 0); // 오버핸드 커브
     expect(Math.abs(oy)).toBeGreaterThan(Math.abs(ox) * 3);
-    const [sx, sy] = breakOf(1, 2); // 사이드암 커브
-    expect(Math.abs(sx)).toBeGreaterThan(Math.abs(sy));
-    expect(breakOf(0, 3)[1]).toBeGreaterThan(0); // 언더핸드 직구
+    const [sx, sy] = breakOf(1, 2); // 사이드암 커브: 오버핸드 커브보다 옆으로 훨씬, 덜 떨어짐
+    expect(Math.abs(sx)).toBeGreaterThan(Math.abs(ox) * 3);
+    expect(sy).toBeGreaterThan(oy);
+    // 언더핸드 직구: 무릎 높이에서 놓아 존 가운데까지 위로 날아옴
+    const T = flightOf(pitchMove(0, 40, 2, 0, 3));
+    expect(pitchAt(0, 40, T, T, 0, 3)[1]).toBeGreaterThan(
+      releasePoint(0, 3)[1] + 0.3
+    );
     // 포크볼·스플리터·너클 커브 (오버핸드~사이드암), 커브 (오버핸드·스리쿼터: 사이드암 커브는 옆으로 휘는 원반 같은 공)
     for (let slot = 0; slot < 3; slot++)
       for (const t of slot < 2 ? [1, 7, 10, 12] : [7, 10, 12])
-        expect(breakOf(t, slot)[1]).toBeLessThan(breakOf(0, slot)[1] - 0.5);
-    // 너클 커브는 커브보다, 포크볼은 스플리터보다 더 떨어짐 (오버핸드·스리쿼터)
+        expect(breakOf(t, slot)[1]).toBeLessThan(breakOf(0, slot)[1] - 0.2);
+    // 너클 커브는 커브보다 빠르면서 거의 같이 (15cm 안) 떨어지고, 포크볼은 스플리터보다 더 떨어짐 (오버핸드·스리쿼터)
     for (const slot of [0, 1]) {
-      expect(breakOf(12, slot)[1]).toBeLessThan(breakOf(1, slot)[1]);
+      expect(breakOf(12, slot)[1]).toBeLessThan(breakOf(1, slot)[1] + 0.15);
       expect(breakOf(7, slot)[1]).toBeLessThan(breakOf(10, slot)[1]);
     }
   });
 
-  it('새 구종: 팔 쪽 (싱커·슈트·스크류볼·서클·벌컨)·글러브 쪽 (자이로), 12-6은 거의 세로, 요요 커브가 커브보다 더 떨어짐', () => {
+  it('새 구종: 팔 쪽 (싱커·슈트·스크류볼·서클·벌컨)·글러브 쪽 (자이로), 12-6은 거의 세로, 요요 커브는 커브만큼 떨어짐', () => {
     for (let slot = 0; slot < 4; slot++) {
       for (const t of [17, 18, 19, 21, 23])
         expect(breakOf(t, slot)[0], `구종 ${t} 폼 ${slot}`).toBeLessThan(0);
@@ -116,11 +123,23 @@ describe('야구 공 궤적', () => {
         Math.abs(breakOf(1, slot)[0]) + 0.01
       );
     }
-    // 위에서 던지는 폼: 요요 커브 > 커브 낙차, 슬로 커브는 가장 느린 커브
+    // 위에서 던지는 폼: 요요 커브는 커브보다 빠르면서 거의 같이 (10cm 안) 떨어짐, 슬로 커브는 가장 느린 커브
     for (const slot of [0, 1])
-      expect(breakOf(16, slot)[1]).toBeLessThan(breakOf(1, slot)[1]);
+      expect(breakOf(16, slot)[1]).toBeLessThan(breakOf(1, slot)[1] + 0.1);
     expect(pitchKmh(pitchMove(14, 40))).toBeLessThan(
       pitchKmh(pitchMove(1, 40))
     );
+  });
+
+  it('실제 투구처럼: 위로 가속하는 공은 없고 (회전이 띄우는 힘은 중력보다 작음), 옆 휨은 1m 안', () => {
+    for (let slot = 0; slot < 4; slot++)
+      for (let t = 0; t < TYPES; t++) {
+        expect(ACC[slot][t][1]).toBeLessThan(-3);
+        expect(Math.abs(breakOf(t, slot)[0])).toBeLessThan(1);
+      }
+    // 스리쿼터 포심은 실제처럼 중력보다 덜 떨어지고 (역회전), 커브는 포심보다 50cm 넘게 더 떨어짐
+    const T = flightOf(pitchMove(0, 40, 2, 0, 1));
+    expect(breakOf(0, 1)[1]).toBeGreaterThan(-0.5 * 9.8 * T * T);
+    expect(breakOf(1, 1)[1]).toBeLessThan(breakOf(0, 1)[1] - 0.5);
   });
 });
