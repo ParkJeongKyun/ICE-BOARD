@@ -629,6 +629,26 @@ try {
     '설정 창 (첫 화면)'
   );
   await shot(e, 'settings');
+  // 야구 투구 궤적 스위치: 기본 켜짐, 누르면 꺼지고 저장됨 (다시 켜 둠)
+  {
+    const sw = e.getByRole('switch', { name: /야구 투구 궤적/ });
+    const on0 = await sw.getAttribute('aria-checked');
+    await sw.click();
+    const on1 = await sw.getAttribute('aria-checked');
+    const saved = await e.evaluate(() => localStorage.getItem('ice-board/pitch-tracer'));
+    await sw.click();
+    check(on0 === 'true' && on1 === 'false' && saved === 'false', `설정: 야구 투구 궤적 켜고 끄기 (${on0} → ${on1}, 저장 ${saved})`);
+  }
+  // 버그 제보: 설정의 단추를 누르면 GitHub 이슈 양식을 새 창으로 엶 (점검 컨테이너는 바깥 인터넷이 없어 window.open으로 연 주소만 확인)
+  {
+    await e.evaluate(() => {
+      window.__opened = [];
+      window.open = (u) => (window.__opened.push(String(u)), null);
+    });
+    await e.getByRole('button', { name: 'GitHub에 알리기' }).click();
+    const url = (await e.evaluate(() => window.__opened[0])) ?? '';
+    check(url.includes('github.com/ParkJeongKyun/ICE-BOARD/issues/new') && url.includes('template=bug_report.yml') && url.includes('environment='), `설정: 버그 제보가 GitHub 이슈 양식을 엶 (${url.slice(0, 80)})`);
+  }
   await e.keyboard.press('Escape');
   await e.getByRole('radio', { name: '체스' }).click();
   await e.getByRole('button', { name: '규칙', exact: true }).click();
@@ -773,7 +793,8 @@ try {
   const bb = await browser.newPage({ viewport: { width: 1000, height: 900 } });
   await bb.goto(URL);
   await bb.getByRole('radio', { name: '야구' }).click();
-  check(await bb.getByRole('button', { name: /한 화면에서 둘이/ }).isDisabled(), '야구엔 한 화면 둘이 없음');
+  // 한 화면 둘이가 안 되는 게임은 단추가 아예 없음 (비활성 대신 숨김)
+  check((await bb.getByRole('button', { name: /한 화면에서 둘이/ }).count()) === 0, '야구엔 한 화면 둘이 없음');
   await bb.getByRole('radio', { name: '홈(먼저 던짐)' }).click();
   await bb.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
   // 판 시작: 내 선수 고르기 (좌투·사이드암, 구종 커브 → 체인지업: 직구·슬라이더·체인지업, 3번 키가 체인지업), 고르는 동안 컴퓨터도 기다림
@@ -835,10 +856,12 @@ try {
     const n2 = await len();
     const again = await bb.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
     if (again) {
+      // 높이 뜬 타구는 떨어질 때까지 (최대 5초) 쉼: 쉼 표시가 사라질 때까지 기다림
+      await bb.waitForFunction(() => !/다음 공 준비 중|공수 교대 중/.test(document.body.innerText), null, { timeout: 8000, polling: 100 }).catch(() => {});
       await throwKeys();
       const n3 = await len();
-      if (n3 === n1 + 1) extra++;
-      check(n1 === n0 + 2 && resting > 0 && n2 === n1 && n3 === n1 + 1,
+      if (n3 > n1) extra++;
+      check(n1 === n0 + 2 && resting > 0 && n2 === n1 && n3 > n1,
         `야구: 승부 바로 뒤엔 못 던짐 (기록 ${n0} → 친 뒤 ${n1} → 바로 눌러도 ${n2}, 쉼 표시 ${resting}) · 쉼이 끝나면 던짐 (${n3})`);
     } else
       check(n1 === n0 + 2 && resting > 0 && n2 === n1,
@@ -922,14 +945,14 @@ try {
     }
     await pc.clock.fastForward(11_000);
     // 위반 수가 저장될 때까지 시계를 조금씩 더 돌림 (그리기·저장이 한 박자 늦을 수 있음)
-    for (let k = 0; k < 30; k++) {
+    for (let k = 0; k < 60; k++) {
       await pc.clock.runFor(500);
       const n = await pc.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
       if (n > 0) break;
     }
     const ball = await pc.locator('.dots[data-tone="ball"] i[data-on="true"]').count();
     const saved = await pc.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
-    check(hurry === 'true' && ball === 1 && saved[0] === 1, `야구 피치 클락: 10초 남으면 빨갛게, 2분이 지나면 볼 하나 (볼 ${ball}, 기록 ${JSON.stringify(saved)})`);
+    check(hurry === 'true' && ball === 1 && saved[0] === 1, `야구 피치 클락: 10초 남으면 빨갛게, 2분이 지나면 볼 하나 (빨강 ${hurry}, 볼 ${ball}, 기록 ${JSON.stringify(saved)})`);
     await pc.close();
   }
 

@@ -18,6 +18,8 @@
     "tour": "docker run --rm -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/tour.mjs /app/ && node /app/tour.mjs'",
     "monkey": "docker run --rm -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/monkey.mjs /app/ && node /app/monkey.mjs'",
     "monkey:quick": "docker run --rm -e QUICK=1 -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/monkey.mjs /app/ && node /app/monkey.mjs'",
+    "atlas": "npm run build && docker run --rm -e ONLY -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/atlas.mjs /app/ && node /app/atlas.mjs' && node scripts/atlas-webp.mjs",
+    "ui-audit": "docker run --rm -e DEVS -e SIZES -e LANG_AUDIT -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/ui-audit.mjs /app/ && node /app/ui-audit.mjs'",
     "og": "docker run --rm -v \"$PWD:/work\" ice-board-nat-host sh -c 'cp /work/nat-lab/og.mjs /app/ && node /app/og.mjs'",
     "release": "bash scripts/release.sh"
   },

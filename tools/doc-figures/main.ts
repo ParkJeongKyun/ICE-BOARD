@@ -397,9 +397,9 @@ function batLaunch() {
   const from = targetOf(MIDDLE);
   const SHOTS: [string, number, number, string][] = [
     ['두 줄 위: 힘없는 땅볼', -28, 150, '#a8c8ff'],
-    ['한 줄 위: 땅볼', -6, 150, '#8de07a'],
-    ['같은 줄: 라인드라이브', 16, 160, '#ffffff'],
-    ['한 줄 아래: 뜬공', 32, 165, '#ffe27a'],
+    ['한 줄 위: 땅볼', -2, 150, '#8de07a'],
+    ['같은 줄: 라인드라이브·뜬공', 14, 160, '#ffffff'],
+    ['한 줄 아래: 높이 뜬 공', 44, 165, '#ffe27a'],
     ['두 줄 아래: 팝플라이', 60, 150, '#ff6f7a'],
   ];
   for (const [, la, ev, color] of SHOTS) {

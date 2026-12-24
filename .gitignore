@@ -12,6 +12,7 @@ dist
 
 # NAT 실험실 결과물
 nat-lab/shots
+nat-lab/atlas
 nat-lab/tour
 nat-lab/music-sample.wav
 nat-lab/dist-dev
