@@ -1,7 +1,8 @@
 /*
  * 배트 (앞쪽 타자의 손과 배트): 칸마다 휘두르는 길, 배트 그림
  */
-import { G, ZONE, cellX, cellY, project } from './camera';
+import { gridRow, gridCol } from '../rules/moves';
+import { ZONE, cellX, cellY, project } from './camera';
 import { V, add, lerp, mul, norm } from './math';
 import { Prim, render } from './render';
 
@@ -50,9 +51,9 @@ export function batAt(aim: number, k: number, intent = 0) {
   const it = step < 0 && intent !== 2 ? 0 : intent;
   const bunt = it === 2;
   const path = SWING_PATH[it] ?? SWING_PATH[0];
-  const y = cellY(Math.floor(aim / G));
+  const y = cellY(gridRow(aim));
   // 좌우: 배럴이 그 칸을 지나게 손·배트를 통째로 옮김
-  const dx = cellX(aim % G) - SWEET_X;
+  const dx = cellX(gridCol(aim)) - SWEET_X;
   // 손: 타석 (왼쪽)에서 앞으로 나오며 휘두름
   const e = kk < 0 ? 0 : kk < 0.5 ? 2 * kk * kk : 1 - (-2 * kk + 2) ** 2 / 2;
   const hand: V = bunt
@@ -125,8 +126,8 @@ export function batAt(aim: number, k: number, intent = 0) {
 
 /** 배트를 칸 가운데에서 (fx, fy)칸만큼 옮긴 화면 거리: 칸마다 만든 그림을 이만큼 밀어 칸 사이도 부드럽게 그림 */
 export function batShift(aim: number, fx: number, fy: number) {
-  const c = aim % G;
-  const r = Math.floor(aim / G);
+  const c = gridCol(aim);
+  const r = gridRow(aim);
   const a = project([cellX(c), cellY(r), ZONE.z]);
   const b = project([cellX(c + fx), cellY(r + fy), ZONE.z]);
   return { x: b.x - a.x, y: b.y - a.y };

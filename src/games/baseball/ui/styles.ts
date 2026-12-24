@@ -11,8 +11,8 @@ export const Wrap = styled.div`
   flex-direction: column;
   align-items: center;
   gap: 0.5em;
-  /* 240 도트 × 3배가 들어가게 (도트가 또렷한 정수 배) */
-  width: min(100%, 46rem);
+  /* 큰 화면에서는 남는 높이만큼 경기장이 커지게 넉넉히 (경기장은 높이에도 맞춰 줄어듦) */
+  width: min(100%, 80rem);
   /* 대전 화면의 남은 높이를 채우고, 경기장만 남은 자리에 맞춰 줄어듦 (나머지는 제 높이 그대로) */
   height: 100%;
   min-height: 0;
@@ -65,6 +65,21 @@ export const Wrap = styled.div`
       line-height: 1.4em;
       font-size: 0.72em;
     }
+    /* 피치 클락·직전 공·투구 수 세 줄: 줄마다 제 높이 그대로 (좁다고 눌려 글 아래가 잘리지 않게),
+       직전 공 (구종·구속)은 칸이 좁으면 두 줄로 (줄임표로 자르지 않게) */
+    > .clock > * {
+      flex-shrink: 0;
+      max-width: 100%;
+    }
+    > .clock {
+      height: auto;
+      min-height: 4.4em;
+    }
+    > .clock > .last {
+      white-space: normal;
+      text-align: right;
+      line-height: 1.25;
+    }
     > .field {
       grid-area: field;
       /* 칸을 꽉 채움 (가운데 맞춤이면 그림 크기를 따라 커져 경기장이 칸 밖으로 넘침) */
@@ -99,16 +114,19 @@ export const Wrap = styled.div`
       text-overflow: ellipsis;
     }
   }
-  /* 휴대폰: 경기장에 자리를 더 주려고 둘레를 줄임 (간격, 터치 단추 높이, 안내 글은 한 줄) */
+  /* 휴대폰: 경기장에 자리를 더 주려고 둘레를 줄임 (간격, 터치 단추 높이)
+     안내 글은 두 줄 자리를 늘 잡아 둠: 좁은 화면에서 긴 글도 잘리지 않고, 글이 한 줄 ↔ 두 줄로 바뀌어도 아래 단추가 움직이지 않게 */
   ${PHONE} {
     --pad-h: 104px;
     gap: 0.3em;
     .hint {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       width: 100%;
-      font-size: 0.72em;
-      white-space: nowrap;
+      height: 2.6em;
       overflow: hidden;
-      text-overflow: ellipsis;
+      font-size: 0.72em;
     }
   }
   .frame {
@@ -148,9 +166,14 @@ export const Wrap = styled.div`
   .hint {
     margin: 0;
     max-width: 100%;
+    /* 한 줄 높이는 늘 잡아 둠 (글이 없을 때·바뀔 때도 아래 단추가 움직이지 않게) */
+    min-height: 1.3em;
     padding: 0 0.4em;
     font-size: 0.78em;
+    line-height: 1.3;
     text-align: center;
+    /* 두 줄로 넘어갈 때 낱말 가운데서 끊지 않게 ("누르 / 면") */
+    word-break: keep-all;
     color: ${C.sub};
   }
 `;
@@ -487,6 +510,8 @@ export const BatterTag = styled.div`
 export const SpeedTag = styled.div`
   position: absolute;
   right: 0.5em;
+  /* 숫자 폭을 같게 (111 ↔ 148처럼 구속이 바뀌어도 칸이 늘었다 줄었다 하지 않게) */
+  font-variant-numeric: tabular-nums;
   /* 좌타자면 왼쪽 위로 (타자를 가리지 않게) */
   &[data-flip='true'] {
     right: auto;
@@ -505,6 +530,9 @@ export const SpeedTag = styled.div`
   pointer-events: none;
   animation: tagIn 3.2s steps(8) forwards;
   b {
+    /* 도트 글꼴은 숫자 폭이 달라 세 자리 폭을 잡아 둠 */
+    min-width: 2.2em;
+    text-align: right;
     font-size: 1.5em;
     font-weight: 400;
     line-height: 1;
@@ -569,6 +597,12 @@ export const Clock = styled.div`
     text-overflow: ellipsis;
     white-space: nowrap;
     color: #ffe27a;
+  }
+  /* 아주 좁은 휴대폰 (320px쯤): 긴 구종 이름 ("Vulcan changeup 79mph")도 한 줄에 들어가게 조금 작게 */
+  @media (max-width: 340px) {
+    .last {
+      font-size: 0.82em;
+    }
   }
   .pc {
     white-space: nowrap;

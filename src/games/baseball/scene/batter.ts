@@ -37,13 +37,13 @@ export const buntImg: HTMLImageElement | null =
 /** 스윙 k 가운데 맞히는 때 (배트 그림과 같음) */
 export const SWING_CONTACT_K = 0.48;
 
-/** 기다리는 동안 살짝 왔다 갔다 하는 구간 (내딛기 끝 무렵, 스윙 직전 준비 자세: 손만 조금 움직임) 과 그 속도 (영상 속도의 몇 배) */
-export const IDLE_PART: readonly [number, number] = [0.5, 0.55];
+/** 패킹된 타격 시트의 대기 구간 비율 (0~4번 = 편집 원본 40~44번)과 영상 대비 재생 속도 */
+export const IDLE_PART: readonly [number, number] = [0, 0.1];
 
 export const IDLE_RATE = 0.08;
 
 /** 번트 대고 기다리는 장 범위 (번트 시트) */
-export const BUNT_HOLD: readonly [number, number] = [52, 58];
+export const BUNT_HOLD: readonly [number, number] = [0, 6];
 
 /**
  * 타자 기다리는 장 (투구와 무관하게 타자 쪽 시간으로만): 번트 자세면 배트를 댄 장을 고정,
@@ -52,7 +52,7 @@ export const BUNT_HOLD: readonly [number, number] = [52, 58];
 export function batterIdleFrame(now: number, bunt = false) {
   const B: BatterSheet = bunt ? BUNT_SHEET : BATTER_SHEET;
   if (bunt) {
-    // 번트를 대고 기다리는 동안도 살짝 (시트 52~58: 배트를 댄 자세, 60부터는 뒷발이 갈라져 안 씀)
+    // 번트 대기는 게임용 0~6 (편집 원본 52~58). 타격할 때는 그 뒤 동작도 이어서 사용
     const n = BUNT_HOLD[1] - BUNT_HOLD[0];
     const t = Math.floor((now / 1000) * B.fps * IDLE_RATE) % (2 * n);
     return BUNT_HOLD[0] + (t < n ? t : 2 * n - t);
@@ -70,19 +70,25 @@ export function batterIdleFrame(now: number, bunt = false) {
  */
 export function batterSwingFrame(k: number, start: number, bunt = false) {
   const B: BatterSheet = bunt ? BUNT_SHEET : BATTER_SHEET;
+  const frame = (value: number) => Math.round(value) - B.sourceFrameOffset;
   let f: number;
   if (k <= SWING_CONTACT_K)
-    f = Math.round(start + (B.contact - start) * (k / SWING_CONTACT_K));
+    f = frame(
+      start + B.sourceFrameOffset + (B.contact - start) * (k / SWING_CONTACT_K)
+    );
   else if (k <= 1)
     // 맞힌 다음 장은 B.follow부터
-    f = Math.round(
+    f = frame(
       B.follow +
+        B.sourceFrameOffset +
         (B.swing[1] - B.follow) *
           ((k - SWING_CONTACT_K) / (1 - SWING_CONTACT_K))
     );
   else
-    f = Math.round(
-      B.finish[0] + (B.finish[1] - B.finish[0]) * Math.min(1, (k - 1) / 0.8)
+    f = frame(
+      B.finish[0] +
+        B.sourceFrameOffset +
+        (B.finish[1] - B.finish[0]) * Math.min(1, (k - 1) / 0.8)
     );
   // 팔·배트가 한 덩어리 블러인 장은 건너뜀: 바로 다음 쓸 수 있는 장으로
   const skip: readonly number[] = B.skip;

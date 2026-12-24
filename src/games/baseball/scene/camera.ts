@@ -2,6 +2,7 @@
  * 카메라와 화면: 경기장 그림 크기 (W×H 점), 포수 뒤 카메라 원근 투영, 스트라이크 존·칸 자리 (9×9), 투수판·홈 축
  */
 import { V, add, cross, dot, mul, norm, sub } from './math';
+import { gridRow, gridCol, GRID, clampG } from '../rules/moves';
 
 export const W = 240;
 
@@ -75,7 +76,7 @@ export function moundH(x: number, z: number) {
  * 코스·배트 자리 칸: 9×9 (가운데 5×5가 존, 둘레 두 겹이 볼). 존을 5로 나눈 칸 크기 그대로 바깥으로 두 칸씩
  * (옆 두 칸 ≈ 17cm, 위아래 두 칸 ≈ 24cm)
  */
-export const G = 9;
+export const G = GRID;
 
 export const CW = (2 * ZONE.x) / 5;
 
@@ -95,7 +96,7 @@ export const OUTER = {
 
 /** 코스 (9×9 칸) → 공이 존을 지나는 3D 자리 */
 export function targetOf(zone: number): V {
-  return [cellX(zone % G), cellY(Math.floor(zone / G)), ZONE.z];
+  return [cellX(gridCol(zone)), cellY(gridRow(zone)), ZONE.z];
 }
 
 /** 화면 점 → 칸 (9×9, 멀면 null, clamp면 가장 가까운 칸) */
@@ -104,15 +105,17 @@ export function zoneAt(sx: number, sy: number, clamp = false) {
   const c = Math.floor((p.x + OUTER.x) / CW);
   const r = Math.floor((OUTER.y1 - p.y) / CH);
   if (!clamp && (c < 0 || c >= G || r < 0 || r >= G)) return null;
-  const k = (v: number) => Math.max(0, Math.min(G - 1, v));
-  return k(r) * G + k(c);
+  return clampG(r) * G + clampG(c);
 }
 
-/** 화면 점 → 칸 자리 (칸 단위 실수 [칸, 줄], 0~8로 자름): 배트를 칸 사이까지 부드럽게 옮길 때 */
+/**
+ * 화면 점 → 칸 자리 (칸 단위 실수 [칸, 줄]): 배트를 칸 사이까지 부드럽게 옮길 때
+ * 9×9 바깥 끝까지 (−0.5 ~ 8.5): 배트 막대 가운데는 판정 칸에서 반 칸 비켜 있어 좌우 끝 칸을 고르려면 끝 칸 바깥 절반도 필요
+ */
 export function cellPosAt(sx: number, sy: number): [number, number] {
   const p = onPlane(sx, sy, ZONE.z);
-  const k = (v: number) => Math.max(0, Math.min(G - 1, v));
-  return [k((p.x + OUTER.x) / CW - 0.5), k((OUTER.y1 - p.y) / CH - 0.5)];
+  const k = (v: number) => Math.max(-0.5, Math.min(G - 0.5, v));
+  return [k((p.x + OUTER.x) / CW - 0.5), clampG((OUTER.y1 - p.y) / CH - 0.5)];
 }
 
 /** 왼손 그림은 오른손 그림을 이 화면 x 줄을 축으로 뒤집어 그림: 투수 (투수판 가운데)·타자 (홈 플레이트 가운데) */
@@ -122,4 +125,4 @@ export const plateAxisX = () => project([0, 0.8, ZONE.z]).x;
 
 /** 좌타의 배트 자리 ↔ 뒤집어 그릴 오른손 배트 자리 (좌우 칸을 거울처럼) */
 export const mirrorAim = (aim: number) =>
-  Math.floor(aim / G) * G + (G - 1 - (aim % G));
+  gridRow(aim) * G + (G - 1 - gridCol(aim));

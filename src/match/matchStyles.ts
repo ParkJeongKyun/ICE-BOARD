@@ -147,7 +147,13 @@ export const Wrap = styled.main<{ $fill: boolean }>`
         flex: none;
       }
       && .players .p {
+        flex: none;
         padding: 0.25em 0.55em;
+      }
+      /* 이름은 줄이지 않음 ("컴퓨터…"처럼 잘리지 않게): 자리가 모자라면 상태 글이 두 줄로 */
+      && .players .who > span:first-child {
+        overflow: visible;
+        text-overflow: clip;
       }
       /* 말풍선·감정 표현은 이름표 아래로 (위는 화면 끝) */
       && .players .p > em {
@@ -160,10 +166,25 @@ export const Wrap = styled.main<{ $fill: boolean }>`
       }
       && .status {
         flex: 1;
-        min-width: 0;
+        /* 두 줄 안에 들어가게 너무 좁아지지 않고 조금 작은 글씨로 ("Choosing your player…"가 세 줄로 잘리지 않게),
+           아주 작은 화면에서는 화면 밖으로 밀려나지 않게 화면 폭에 맞춰 줄어듦 */
+        min-width: min(9em, 18vw);
         overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
+        font-size: 0.92em;
+        line-height: 1.2;
+        max-height: 2.4em;
+      }
+      /* 아주 좁은 가로 화면 (568px쯤): 위 줄에 자리가 없어 상태 글은 숨김 (같은 안내가 경기장 아래 줄에도 나옴) */
+      @media (max-width: 640px) {
+        && .status {
+          /* 눈에만 안 보이게 (화면 읽기 프로그램에는 그대로 알림) */
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip: rect(0 0 0 0);
+          white-space: nowrap;
+        }
       }
       && .bar {
         flex-direction: row;

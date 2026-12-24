@@ -201,7 +201,7 @@ export default function DerbyMatch({
           name:
             mine?.vs != null
               ? nameOf(tour, mine.vs)
-              : L('컴퓨터 7명', '7 CPU hitters'),
+              : L('컴퓨터 7명', '7 CPUs'),
           active: false,
         },
       ]}
@@ -285,7 +285,7 @@ function resultOf(r: MyRound, g: Baseball, t: Tour) {
   const hr = g.derby?.homers ?? 0;
   const mineText = L(`홈런 ${hr}개`, `${hr} HR`);
   if (r.stage === 'r1') {
-    const rank = ranking(t.r1).indexOf(ME) + 1;
+    const rank = ranking(t.r1, t.names).indexOf(ME) + 1;
     return {
       title: L(`1라운드 ${rank}위`, `Round 1: #${rank}`),
       sub:
@@ -335,7 +335,7 @@ const isMine = (d: Duel) => d.a === ME || d.b === ME;
 function Standings({ tour }: { tour: Tour }) {
   // 거리 단위를 바꾸면 다시 그림
   useDistUnit();
-  const order = ranking(tour.r1);
+  const order = ranking(tour.r1, tour.names);
   const semisDone = !!tour.semi && tour.semi.every((d) => d.winner !== null);
   const duel = (d: Duel, name: string) => {
     const sum = (k: 'a' | 'b') =>

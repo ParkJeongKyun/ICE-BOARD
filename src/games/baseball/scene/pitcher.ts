@@ -3,23 +3,11 @@
  */
 import threeQuarterSheet from '../art/threequarter-sheet.png';
 import underSheet from '../art/under-sheet.png';
-import {
-  UNDER_SET,
-  UNDER_SHEET,
-  UNDER_RELEASE,
-  UNDER_FRAMES,
-} from '../art/underMocap';
+import { UNDER_SET, UNDER_SHEET, UNDER_RELEASE } from '../art/underMocap';
 import sideSheet from '../art/side-sheet.png';
-import {
-  SIDE_SET,
-  SIDE_SHEET,
-  SIDE_RELEASE,
-  SIDE_FRAMES,
-} from '../art/sideMocap';
+import { SIDE_SET, SIDE_SHEET, SIDE_RELEASE } from '../art/sideMocap';
 import overhandSheet from '../art/overhand-sheet.png';
 import {
-  THREE_QUARTER_FRAMES,
-  THREE_QUARTER_JOINTS,
   THREE_QUARTER_RELEASE,
   THREE_QUARTER_SET,
   THREE_QUARTER_SHEET,
@@ -208,23 +196,21 @@ export const KEYS: [number, Pose][] = [
 export const RELEASE_PHASE = 0.78;
 
 /*
- * 투수 그림 (기본 sprite, 주소에 ?pitcher=rig 면 원래 리그, ?pitcher=mocap 이면 영상 관절로 리그를 움직임)
- * - mocap: 영상에서 뽑은 관절로 이 리그 (구·캡슐)를 움직임 → 그림체는 그대로, 동작만 실제 투구
- *   (mocap은 투구 폼을 무시하고 모두 이 동작)
+ * 투수 그림 (기본 sprite, 주소에 ?pitcher=rig 면 원래 리그)
  * - sprite: 영상 도트 그림을 그대로 (게임 팔레트로 다시 칠함): 오버핸드·스리쿼터는 각각의 투구 영상, 언더핸드는
  *   잠수함 투수 영상, 사이드암은 헬멧 캠 영상
  * 영상 동작은 영상 시간 그대로: 와인드업은 멈춤 없이 고르게 (영상 51장 = 1.7초), 마무리는 영상 길이 (0.9초)
  * 왼손 투수는 원래처럼 거울
  */
-export const PITCHER_MODE: 'rig' | 'mocap' | 'sprite' = (() => {
+export const PITCHER_MODE: 'rig' | 'sprite' = (() => {
   const q = new URLSearchParams(globalThis.location?.search ?? '').get(
     'pitcher'
   );
-  return q === 'mocap' || q === 'rig' ? q : 'sprite';
+  return q === 'rig' ? q : 'sprite';
 })();
 
 /**
- * sprite 시험의 영상 투수 (폼마다): 그림 칸 크기·한 줄 칸 수·장 수·던지는 장 (공을 쥔 마지막 장),
+ * 영상 투수 (폼마다, 기본으로 쓰는 도트 그림): 그림 칸 크기·한 줄 칸 수·장 수·던지는 장 (공을 쥔 마지막 장),
  * 디딤발 신발 바닥·던지는 손 (칸 안 점), 손 깊이 (m, 투수판 위 기준), 디딤발이 딛는 x (m), 장마다 옆으로 옮김 (화면 점)
  */
 export type VideoPitcher = {
@@ -237,8 +223,6 @@ export type VideoPitcher = {
   setFrame: number;
   /** 원본 영상 프레임 속도: 던진 뒤 마무리를 영상 시간 그대로 보여 주는 데 씀 */
   fps: number;
-  /** 영상 재생 배속 (없으면 1): 슬로 모션으로 찍힌 영상은 올려서 제 속도로 (와인드업·마무리 모두) */
-  rate?: number;
   /** 마무리에만 더 곱하는 배속 (없으면 1) */
   followRate?: number;
   pivot: readonly [number, number];
@@ -254,8 +238,6 @@ export type VideoPitcher = {
   releaseX?: number;
 };
 
-export const THREE_QUARTER_N = THREE_QUARTER_FRAMES.length;
-
 export const VIDEO: Record<number, VideoPitcher> = {
   // 오버핸드 (불펜 정면 영상)
   0: { src: overhandSheet, ...OVERHAND_SHEET, setFrame: 0, fps: 30 },
@@ -264,7 +246,7 @@ export const VIDEO: Record<number, VideoPitcher> = {
   2: {
     src: sideSheet,
     ...SIDE_SHEET,
-    count: SIDE_FRAMES.length,
+    count: SIDE_SHEET.dx.length,
     release: SIDE_RELEASE,
     setFrame: SIDE_SET,
     fps: 30,
@@ -277,32 +259,29 @@ export const VIDEO: Record<number, VideoPitcher> = {
     releaseX: -1.34,
     src: underSheet,
     ...UNDER_SHEET,
-    count: UNDER_FRAMES.length,
+    count: UNDER_SHEET.dx.length,
     release: UNDER_RELEASE,
     setFrame: UNDER_SET,
+    // 고속 촬영 (슬로 모션) 영상을 한 장씩 건너뛰어 (57장) 30fps 그대로가 제 속도,
+    // 놓은 뒤 줌아웃 구간은 더 느려서 추가 1.5배
     fps: 30,
-    // 고속 촬영 (슬로 모션) 영상: 2배속이 제 속도에 가깝고, 놓은 뒤 줌아웃 구간은 더 느려서 추가 1.5배
-    rate: 2,
     followRate: 1.5,
   },
-  // 스리쿼터 (손 깊이는 관절 동작과 같게). 공은 던지는 장 (105) 그림 속 손에서 그대로 출발
+  // 스리쿼터 (손 깊이는 영상 관절에서 뽑은 값, art/threeQuarterMocap). 공은 던지는 장 (52, 원본 60fps의 105) 그림 속 손에서 그대로 출발
+  // 원본 영상은 60fps지만 다른 투수처럼 한 장씩 건너뛴 30fps
   1: {
     src: threeQuarterSheet,
     ...THREE_QUARTER_SHEET,
-    count: THREE_QUARTER_N,
+    count: THREE_QUARTER_SHEET.dx.length,
     release: THREE_QUARTER_RELEASE,
     setFrame: THREE_QUARTER_SET,
-    fps: 60,
-    handZ:
-      THREE_QUARTER_FRAMES[THREE_QUARTER_RELEASE][
-        THREE_QUARTER_JOINTS.indexOf('haR')
-      ][2],
+    fps: 30,
   },
 };
 
 /** 이 폼을 영상 동작 (영상 시간)으로 보여 주는지 */
 export const videoSlot = (slot: number) =>
-  PITCHER_MODE === 'mocap' || (PITCHER_MODE === 'sprite' && slot in VIDEO);
+  PITCHER_MODE === 'sprite' && slot in VIDEO;
 
 /** 영상 투수 마무리의 가장 긴 길이 (ms): 영상 시간 그대로면 스리쿼터 투수의 다리 돌리기가 느리게 느껴짐 */
 export const FOLLOW_MAX_MS = 900;
@@ -314,10 +293,7 @@ export const followMs = (slot: number) => {
     ? Math.min(
         FOLLOW_MAX_MS,
         Math.round(
-          ((v.count - 1 - v.release) /
-            v.fps /
-            ((v.rate ?? 1) * (v.followRate ?? 1))) *
-            1000
+          ((v.count - 1 - v.release) / v.fps / (v.followRate ?? 1)) * 1000
         )
       )
     : 350;
@@ -330,8 +306,7 @@ export const SET_HOLD_MS = 600;
 export const windupMs = (slot: number) => {
   const v = VIDEO[slot];
   return videoSlot(slot) && v
-    ? SET_HOLD_MS +
-        Math.round(((v.release - v.setFrame) / v.fps / (v.rate ?? 1)) * 1000)
+    ? SET_HOLD_MS + Math.round(((v.release - v.setFrame) / v.fps) * 1000)
     : 1700;
 };
 
@@ -358,36 +333,7 @@ export function videoFrame(
         ((q - RELEASE_PHASE) / (1 - RELEASE_PHASE)) * (count - 1 - release);
 }
 
-export const threeQuarterFrame = (p: number) =>
-  videoFrame(p, THREE_QUARTER_N, THREE_QUARTER_RELEASE, THREE_QUARTER_SET);
-
-/** 영상 장 → 동작 단계 (threeQuarterFrame의 거꾸로) */
-export function threeQuarterPhase(f: number) {
-  return f <= THREE_QUARTER_RELEASE
-    ? (Math.max(0, f - THREE_QUARTER_SET) /
-        (THREE_QUARTER_RELEASE - THREE_QUARTER_SET)) *
-        RELEASE_PHASE
-    : RELEASE_PHASE +
-        ((f - THREE_QUARTER_RELEASE) /
-          (THREE_QUARTER_N - 1 - THREE_QUARTER_RELEASE)) *
-          (1 - RELEASE_PHASE);
-}
-
-export function mocapPoseAt(p: number): Pose {
-  const f = threeQuarterFrame(p);
-  const i = Math.min(THREE_QUARTER_N - 2, Math.floor(f));
-  const k = f - i;
-  const out = {} as Pose;
-  THREE_QUARTER_JOINTS.forEach((n, j) => {
-    out[n] = add(
-      MOUND_TOP,
-      lerp(THREE_QUARTER_FRAMES[i][j], THREE_QUARTER_FRAMES[i + 1][j], k)
-    );
-  });
-  return out;
-}
-
-/** 영상 도트 그림 (sprite 시험, 폼마다): 다 불러오기 전에는 원래 리그로 그림 */
+/** 영상 도트 그림 (폼마다): 다 불러오기 전에는 원래 리그로 그림 */
 export const sheets: Record<number, HTMLImageElement> =
   PITCHER_MODE === 'sprite' && typeof Image !== 'undefined'
     ? Object.fromEntries(
@@ -689,14 +635,8 @@ export function pitcherAt(phase: number, slot = 0) {
     const s = spriteAt(phase, slot);
     if (s) return s;
   }
-  const mocap = PITCHER_MODE === 'mocap';
-  // mocap: 영상 장마다 한 번씩 그림 (32단계로는 영상 51장의 와인드업이 뭉개짐)
-  const step = mocap
-    ? Math.round(threeQuarterFrame(phase))
-    : Math.round(Math.max(0, Math.min(1, phase)) * 32);
-  const P = mocap
-    ? mocapPoseAt(threeQuarterPhase(step))
-    : poseAt(step / 32, slot);
+  const step = Math.round(Math.max(0, Math.min(1, phase)) * 32);
+  const P = poseAt(step / 32, slot);
   const cap = (a: V, b: V, ra: number, rb: number, m: Mat): Prim => ({
     k: 'c',
     a,
@@ -779,5 +719,5 @@ export function pitcherAt(phase: number, slot = 0) {
       'cap'
     ),
   ];
-  return render(prims, mocap ? `mocap:${step}` : `pitcher${slot}:${step}`);
+  return render(prims, `pitcher${slot}:${step}`);
 }

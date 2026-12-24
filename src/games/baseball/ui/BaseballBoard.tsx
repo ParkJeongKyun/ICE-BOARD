@@ -25,16 +25,17 @@ import { useDrawLoop, type View } from './drawLoop';
 import { cellRect } from './draw';
 import ScoreBoard from './ScoreBoard';
 import {
+  gridRow,
+  gridCol,
+  timeAt,
   CLOCK,
   CLOCK_MS,
   GRID,
+  clampG,
   MIDDLE,
   PITCH_NAMES,
   BASE_PITCH,
   TAKE,
-  TIMES,
-  STEP_MS,
-  ON_TIME,
   GREEN,
   LATEST_MS,
   batHandOf,
@@ -89,13 +90,16 @@ import {
   SwingShot,
   flightMs,
   gridOf,
+  barShift,
   isTouch,
   inputAt,
+  timingOffset,
+  DISPLAY_LAG_MS,
   meterAt,
   nudge,
   zoneOfGrid,
 } from './common';
-import { AimMark, LastPitch, TouchPad } from './parts';
+import { AimMark, LastPitch, SteadyLabel, TouchPad } from './parts';
 import { BatPad, BatterTag, PitchPad, SpeedTag, Types, Wrap } from './styles';
 import { TYPE_EN, kindName, kindToward, pitchName, hintText } from './text';
 
@@ -267,20 +271,36 @@ export default function BaseballBoard({
   const [zone, setZone] = useState(MIDDLE);
   /** 배트 자리 (9×9 칸: 존 밖까지 위아래·좌우), 판정은 이 칸으로 */
   const [aim, setAim] = useState(MIDDLE);
-  /** 배트의 실제 자리 (칸 단위 실수 [칸, 줄]): 손가락·마우스·터치패드로는 칸 사이도 부드럽게, 가장 가까운 칸이 aim */
+  /**
+   * 배트 막대의 가운데 (칸 단위 실수 [칸, 줄]): 손가락·마우스·터치패드로는 칸 사이도 부드럽게
+   * 휘두를 때 잘 맞는 가로 4칸 (손잡이 쪽 한 칸 ~ 배트 끝 쪽 두 칸)의 가운데가 손가락 자리라, 판정하는 칸 (aim)은
+   * 막대 가운데에서 손잡이 쪽으로 반 칸 (barShift). 번트는 양쪽 같은 칸이라 막대 가운데가 곧 aim
+   */
   const pos = useRef<[number, number]>(gridOf(MIDDLE));
+  const aimAt = ([x, y]: [number, number]) =>
+    clampG(Math.round(y)) * GRID +
+    clampG(Math.round(x - barShift(prefs.bats, bunt)));
   const placeBat = (x: number, y: number) => {
-    const k = (v: number) => Math.max(0, Math.min(GRID - 1, v));
-    pos.current = [k(x), k(y)];
-    setAim(Math.round(pos.current[1]) * GRID + Math.round(pos.current[0]));
+    // 막대 가운데는 판정하는 칸이 0~8 안에 들게 (좌우 끝 칸까지 고를 수 있게 반 칸 비켜서)
+    const sh = barShift(prefs.bats, bunt);
+    const k = (v: number, lo = 0) => Math.max(lo, Math.min(GRID - 1 + lo, v));
+    pos.current = [k(x, sh), k(y)];
+    setAim(aimAt(pos.current));
   };
-  /** 칸 가운데로 (키보드) */
-  const placeCell = (z: number) => placeBat(...gridOf(z));
+  /** 판정하는 칸이 z가 되게 (키보드): 막대 가운데는 그 칸에서 배트 끝 쪽으로 반 칸 */
+  const placeCell = (z: number) => {
+    const [c, r] = gridOf(z);
+    placeBat(c + barShift(prefs.bats, bunt), r);
+  };
   /**
    * 번트 자세: B 키·[번트] 단추를 누르고 있는 동안만 (그동안 배트는 마우스·손가락·방향키를 따라 움직임)
    * 공이 홈에 닿을 때까지 누르고 있으면 저절로 대고, 그 전에 떼면 번트를 거둬들인 것 (지켜봄)
    */
   const [bunt, setBunt] = useState(false);
+  // 처음·치는 손을 바꾸거나 번트 자세를 잡고 풀면 판정하는 칸은 그대로, 막대 가운데를 거기에 맞춤
+  // (휘두를 때는 배트 끝 쪽으로 반 칸, 번트는 그 칸)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => placeCell(aim), [prefs.bats, bunt]);
   /** 조준 모서리가 움직이기 시작한 때 (null: 아직 안 누름) */
   const [meter, setMeter] = useState<number | null>(null);
   // 차례가 바뀌거나 (피치 클락 위반·무르기로 같은 투수 차례가 다시 와도) 조준 모서리는 처음부터
@@ -303,6 +323,7 @@ export default function BaseballBoard({
     derby: false,
     mapLeft: false,
     meter: null,
+    pickType: 0,
   });
   // 기다리는 투수 그림의 손·폼: 지금 던지는 쪽 (나면 내 선수, 상대면 상대가 알린 것·상대가 던진 공), 공수가 바뀌어도 쪽마다 따로
   const myMound = pitcher(game) === me;
@@ -322,6 +343,7 @@ export default function BaseballBoard({
     derby: !!derby,
     mapLeft: boxLeft,
     meter: pitching ? meter : null,
+    pickType: type,
   };
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
@@ -401,7 +423,13 @@ export default function BaseballBoard({
       () => {
         if (anim.current === a && !a.swing) moveRef.current(TAKE);
       },
-      a.release - now + flightMs(a.pitch) + LATEST_MS + 40
+      // 판정은 누른 때에서 화면 지연·타이밍 보정을 뺀 때라, 늦게 누르는 사람 (보정 +)의 가장 늦은 스윙까지 기다림
+      a.release -
+        now +
+        flightMs(a.pitch) +
+        LATEST_MS +
+        40 +
+        Math.max(0, timingOffset() + DISPLAY_LAG_MS)
     );
     return () => clearTimeout(t);
   }, [batting, game.pending, len, last]);
@@ -441,13 +469,14 @@ export default function BaseballBoard({
           ? PUSH
           : PULL;
     const [x, y] = pos.current;
-    const h = Math.round(y) * GRID + Math.round(x);
+    const h = aimAt(pos.current);
     const shot: SwingShot = {
       at: now,
       aim: h,
       hand: prefs.bats,
       kind,
-      off: [x - Math.round(x), y - Math.round(y)],
+      // 배트 그림의 가장 잘 맞는 자리는 막대 가운데 (손가락 자리)
+      off: [x - gridCol(h), y - gridRow(h)],
     };
     if (!a || !ballLive(now)) {
       // 휘두르는 중에 또 누르면 처음부터 다시 (끝나 가면)
@@ -456,12 +485,14 @@ export default function BaseballBoard({
       return;
     }
     a.swing = shot;
-    const off = now - (a.release + flightMs(a.pitch));
-    const time = Math.max(
-      0,
-      Math.min(TIMES - 1, Math.round(off / STEP_MS) + ON_TIME)
+    onMove(
+      swingMove(
+        h,
+        timeAt(now - (a.release + flightMs(a.pitch))),
+        kind,
+        prefs.bats
+      )
     );
-    onMove(swingMove(h, time, kind, prefs.bats));
   };
   const swingRef = useRef(swing);
   swingRef.current = swing;
@@ -514,7 +545,8 @@ export default function BaseballBoard({
     return () => clearTimeout(t);
   }, [grade]);
   const throwIt = (at = performance.now()) => {
-    if (!pitching || at < restUntil.current) return;
+    // 쉼은 지금 시각으로 봄 (at은 화면 지연·타이밍 보정을 뺀 때라, 쉼이 막 끝난 뒤 누른 것까지 쉼 안으로 들어가 무시되지 않게)
+    if (!pitching || performance.now() < restUntil.current) return;
     if (meter === null) return setMeter(at);
     const miss = Math.abs(meterAt(meter, at) - 0.5) * 2;
     setMeter(null);
@@ -806,9 +838,10 @@ export default function BaseballBoard({
                 }}
                 onClick={(e) => e.detail === 0 && throwIt(inputAt(e))}
               >
-                {meter !== null
-                  ? L('멈춰 던지기', 'Release')
-                  : L('던지기', 'Pitch')}
+                <SteadyLabel
+                  texts={[L('던지기', 'Pitch'), L('멈춰 던지기', 'Release')]}
+                  show={meter !== null ? 1 : 0}
+                />
               </button>
             </Types>
           )}
@@ -954,9 +987,10 @@ export default function BaseballBoard({
             }}
             onContextMenu={(e) => e.preventDefault()}
           >
-            {meter !== null
-              ? L('멈춰 던지기', 'Release')
-              : L('던지기', 'Pitch')}
+            <SteadyLabel
+              texts={[L('던지기', 'Pitch'), L('멈춰 던지기', 'Release')]}
+              show={meter !== null ? 1 : 0}
+            />
           </button>
         </PitchPad>
       )}

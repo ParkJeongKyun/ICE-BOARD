@@ -143,13 +143,13 @@ export const Button = styled.button<{ $tone?: keyof typeof TONE }>`
     transform: translateY(4px);
     ${({ $tone = 'plain' }) => pixelBox(TONE[$tone].edge)}
   }
-  /* 못 누름: 어떤 빛깔이든 같은 흐린 모양 (얼음빛 단추가 더 눈에 띄는 일 없게), 두께도 없앰 */
+  /* 못 누름: 어떤 빛깔이든 같은 흐린 모양 (얼음빛 단추가 더 눈에 띄는 일 없게)
+     두께와 자리는 그대로 (누를 수 있다 없다가 자주 바뀌는 단추가 그때마다 4px 오르내리지 않게) */
   &:disabled {
     cursor: default;
     color: ${C.faint};
     background: ${C.panelDeep};
-    ${pixelBox(C.line)}
-    transform: translateY(4px);
+    ${pixelBox(C.line, '#06101f')}
   }
 `;
 

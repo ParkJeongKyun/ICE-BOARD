@@ -2,7 +2,9 @@
  * 야구 판 캔버스 그리기: 존·날아오는 공·타구, 오른쪽 아래 작은 구장 지도
  */
 import {
-  GREEN,
+  gridRow,
+  gridCol,
+  scatterReach,
   GRID,
   fenceAt,
   slotOf,
@@ -25,7 +27,9 @@ import {
   targetOf,
   OUTER,
 } from '../scene';
-import { Anim, MAP, Mark, SPIN, SPIN_MS } from './common';
+import type { V } from '../scene';
+import { loadTracer } from '../../../app/store';
+import { Anim, MAP, Mark, SPIN, SPIN_MS, batReach } from './common';
 
 /** 9×9 칸 경계 (화면 점): x는 칸 0 왼쪽 ~ 칸 8 오른쪽 끝, y는 줄 0 위 ~ 줄 8 아래 끝 */
 function gridLines() {
@@ -48,28 +52,31 @@ function gridLines() {
 
 /** 칸 하나의 화면 자리 (캔버스 점) */
 export function cellRect(zone: number) {
-  const c = zone % GRID;
-  const r = Math.floor(zone / GRID);
+  const c = gridCol(zone);
+  const r = gridRow(zone);
   return gridLines().rect(c, r, c + 1, r + 1);
 }
 
 /**
- * 빗나갈 범위 (조준 모서리가 움직이는 동안): 초록 근처 (노란 단계)에서만, 지금 멈추면 공이 갈 수 있는
- * 노린 칸의 이웃 칸을 옅게 (scatter와 같은 거리, 최대 한 칸 반)
+ * 빗나갈 범위 (조준 모서리가 움직이는 동안): 크게 어긋나기 전 (빨강 전)까지, 지금 멈추면 공이 갈 수 있는
+ * 노린 칸의 이웃 칸을 옅게 (판정 scatterReach와 같은 거리: 구종마다 다르고, 너클볼은 초록에서도 1~2칸)
  */
 export function drawReach(
   g: CanvasRenderingContext2D,
   pick: number,
-  miss: number
+  miss: number,
+  type: number
 ) {
-  if (pick < 0 || miss < GREEN || miss >= 0.35) return;
+  // 크게 어긋나면 (빨강) 이웃 칸 표시는 그만 (어디든 갈 수 있음), 구종마다 빗나가는 거리는 판정 (scatterReach)과 같게
+  const { reach } = scatterReach(miss, type);
+  if (pick < 0 || reach === 0 || miss >= 0.35) return;
   const { rect } = gridLines();
-  const c = pick % GRID;
-  const r = Math.floor(pick / GRID);
-  const reach = Math.min(1.5, 0.6 + (miss - GREEN) * 3.2);
+  const c = gridCol(pick);
+  const r = gridRow(pick);
+  const n = Math.ceil(reach);
   g.fillStyle = 'rgba(255, 211, 107, 0.16)';
-  for (let dr = -1; dr <= 1; dr++)
-    for (let dc = -1; dc <= 1; dc++) {
+  for (let dr = -n; dr <= n; dr++)
+    for (let dc = -n; dc <= n; dc++) {
       if ((dr === 0 && dc === 0) || Math.hypot(dr, dc) > reach + 0.3) continue;
       const rr = r + dr;
       const cc = c + dc;
@@ -83,8 +90,10 @@ export function drawZone(
   g: CanvasRenderingContext2D,
   pick: number,
   aim: number,
-  /** 번트 자세: 닿는 곳이 위아래 두 줄 (한 줄까지 잘 굴림)·좌우 세 칸 (배트를 눕혀 댐) */
-  bunt = false
+  /** 번트 자세: 닿는 곳이 위아래 두 줄·좌우 세 칸 (배트를 눕혀 댐), 한 줄·두 칸 안이면 대개 굴림 */
+  bunt = false,
+  /** 타자 손 (0 우타 · 1 좌타): 배트 끝 쪽 (우타는 오른쪽)으로 한 칸 더 김 */
+  hand = 0
 ) {
   const { xs, ys, rect } = gridLines();
   const all = rect(0, 0, GRID, GRID);
@@ -99,34 +108,13 @@ export function drawZone(
   }
   g.fillStyle = 'rgba(200, 240, 255, 0.10)';
   g.fillRect(zone.x, zone.y, zone.w, zone.h);
-  // 배트가 맞힐 수 있는 곳 (contact와 같게): 가장 옅은 노랑은 빗맞는 끝 (위아래 두 줄·좌우 두 칸),
-  // 옅은 노랑은 잘 맞는 곳 (위아래·좌우 한 칸), 진한 노랑은 배트가 지나는 줄 (가장 잘 맞음)
-  if (aim >= 0) {
-    const c = aim % GRID;
-    const r = Math.floor(aim / GRID);
-    const box = (dr: number, dc: number) =>
-      rect(
-        Math.max(0, c - dc),
-        Math.max(0, r - dr),
-        Math.min(GRID, c + dc + 1),
-        Math.min(GRID, r + dr + 1)
-      );
-    for (const [dr, dc, a] of bunt
-      ? [
-          [2, 3, 0.06],
-          [1, 3, 0.14],
-          [0, 1, 0.32],
-        ]
-      : [
-          [2, 2, 0.06],
-          [1, 1, 0.12],
-          [0, 1, 0.32],
-        ]) {
-      const b = box(dr, dc);
-      g.fillStyle = `rgba(255, 226, 122, ${a})`;
-      g.fillRect(b.x, b.y, b.w, b.h);
+  // 배트가 맞힐 수 있는 곳 (batReach: batted와 같게), 옅음 → 진함
+  if (aim >= 0)
+    for (const b of batReach(aim, hand, bunt)) {
+      const box = rect(b.c0, b.r0, b.c1, b.r1);
+      g.fillStyle = `rgba(255, 226, 122, ${(bunt ? [0.06, 0.14, 0.32] : [0.06, 0.12, 0.32])[b.level]})`;
+      g.fillRect(box.x, box.y, box.w, box.h);
     }
-  }
   // 존 테두리 (진하게) + 존 안 칸 줄
   g.fillStyle = 'rgba(235, 248, 255, 0.75)';
   g.fillRect(zone.x, zone.y, zone.w, 1);
@@ -138,7 +126,49 @@ export function drawZone(
     g.fillRect(xs[k], zone.y, 1, zone.h);
     g.fillRect(zone.x, ys[k], zone.w, 1);
   }
+  // 배트 막대 (배트가 지나는 줄) 테두리: 흙·잔디 위에서도 막대가 또렷하게 (존 줄보다 위에)
+  if (aim >= 0) {
+    const b = batReach(aim, hand, bunt)[2];
+    const box = rect(b.c0, b.r0, b.c1, b.r1);
+    g.fillStyle = 'rgba(255, 226, 122, 0.85)';
+    g.fillRect(box.x, box.y, box.w, 1);
+    g.fillRect(box.x, box.y + box.h - 1, box.w, 1);
+    g.fillRect(box.x, box.y, 1, box.h);
+    g.fillRect(box.x + box.w - 1, box.y, 1, box.h);
+  }
   // 노린 칸 표시 (조준점·모서리)는 화면 위에 따로 (parts.tsx AimMark)
+}
+
+/** 투구 궤적이 존에 닿은 뒤 남는 시간 (ms) */
+const TRACER_MS = 800;
+
+/** 투구 궤적: 공 길의 점들을 1점 굵기 선으로 이음 (도트 그림처럼, 홈 가까이 빨라져도 끊기지 않게), 멀리서도 보이게 하늘색 */
+function drawTracer(
+  g: CanvasRenderingContext2D,
+  at: (k: number) => V,
+  upTo: number,
+  fade: number
+) {
+  g.fillStyle = `rgba(111, 233, 255, ${(0.75 * fade).toFixed(3)})`;
+  const n = Math.max(1, Math.ceil(upTo * 40));
+  const seen = new Set<number>();
+  let prev = project(at(0));
+  for (let k = 1; k <= n; k++) {
+    const q = project(at((upTo * k) / n));
+    const steps = Math.max(
+      1,
+      Math.ceil(Math.max(Math.abs(q.x - prev.x), Math.abs(q.y - prev.y)))
+    );
+    for (let i = 0; i < steps; i++) {
+      const x = Math.round(prev.x + ((q.x - prev.x) * i) / steps);
+      const y = Math.round(prev.y + ((q.y - prev.y) * i) / steps);
+      // 같은 점은 한 번만 (겹쳐 칠하면 그 점만 진해짐)
+      if (seen.has(y * 1000 + x)) continue;
+      seen.add(y * 1000 + x);
+      g.fillRect(x, y, 1, 1);
+    }
+    prev = q;
+  }
 }
 
 /** 지금 승부 그리기: 날아오는 공 (그림자·잔상·회전하는 실밥) · 결과 (날아가는 공·미트) */
@@ -154,6 +184,10 @@ export function drawPlay(g: CanvasRenderingContext2D, a: Anim, now: number) {
   const slot = slotOf(a.pitch);
   const at = (k: number) =>
     pitchAt(type, zone, Math.min(1, k) * T, T, hand, slot);
+  // 투구 궤적 (설정에서 켜면): 놓은 곳부터 지금 공까지 지나온 길을 선으로, 존에 닿은 뒤 0.8초 동안 옅어지며 남음
+  // (같은 칸으로 들어와도 커브는 위로 솟았다 떨어지고 슬라이더는 옆으로 꺾이는 모양이 보이게)
+  const fade = t <= 1 ? 1 : 1 - (now - hitAt) / TRACER_MS;
+  if (fade > 0 && loadTracer()) drawTracer(g, at, Math.min(1, t), fade);
   if (t <= 1 || !a.outcome) {
     if (t > 1.35) return;
     const p3 = at(t);
@@ -235,7 +269,7 @@ export function drawPlay(g: CanvasRenderingContext2D, a: Anim, now: number) {
     g.beginPath();
     g.arc(c.x, c.y + 1, R, 0, Math.PI * 2);
     g.fill();
-    const side = zone % GRID < GRID / 2 ? -1 : 1;
+    const side = gridCol(zone) < GRID / 2 ? -1 : 1;
     const bounce = Math.abs(Math.sin(Math.min(1, dt / 0.55) * Math.PI)) * 14;
     drawBall(
       g,

@@ -44,6 +44,7 @@ import { useLang } from './i18n';
 const TetrisGame = lazyLoad(() => import('../games/tetris/TetrisGame'));
 const DerbyMatch = lazyLoad(() => import('../match/DerbyMatch'));
 const OgCard = lazyLoad(() => import('../screens/OgCard'));
+const PitchAtlas = lazyLoad(() => import('../games/baseball/ui/PitchAtlas'));
 const Room = lazyLoad(() => import('../online/Room'));
 
 type Screen =
@@ -70,6 +71,8 @@ type Screen =
     }
   /** 링크 미리 보기 그림 찍는 숨은 화면 (#og=게임) */
   | { t: 'og'; kind: GameId | 'home' }
+  /** 야구 투구 도감 (숨은 화면 #atlas, 문서·검토용) */
+  | { t: 'atlas' }
   | {
       t: 'online';
       role: Role;
@@ -82,6 +85,7 @@ type Screen =
 function firstScreen(): Screen {
   const og = location.hash.match(/^#og=(\w+)$/)?.[1];
   if (og && (og === 'home' || isGameId(og))) return { t: 'og', kind: og };
+  if (/^#atlas(\?|$)/.test(location.hash)) return { t: 'atlas' };
   const room = roomFromHash();
   if (room) return { t: 'room', role: 'guest', kind: null, ...room };
   const last = loadScreen();
@@ -270,6 +274,7 @@ export default function App() {
             <DerbyMatch level={screen.level} onExit={home} />
           )}
           {screen.t === 'og' && <OgCard kind={screen.kind} />}
+          {screen.t === 'atlas' && <PitchAtlas />}
           {screen.t === 'room' && (
             <Room
               role={screen.role}

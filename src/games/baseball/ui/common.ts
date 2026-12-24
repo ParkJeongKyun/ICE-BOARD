@@ -1,7 +1,16 @@
 /*
  * 야구 판 여러 파일이 같이 쓰는 값·타입: 시간 (쉼·스윙·투구 타이밍), 칸 계산, 승부 그림 (Anim) 등
  */
-import { GRID, type Batted, type Outcome } from '../rules/baseball';
+import {
+  gridRow,
+  gridCol,
+  BAT_IN,
+  BAT_OUT,
+  GRID,
+  clampG,
+  type Batted,
+  type Outcome,
+} from '../rules/baseball';
 import {
   flightOf,
   videoWindupPhase,
@@ -72,10 +81,51 @@ export const AUTO = -1;
 /** 판을 이만큼 꾹 누르고 있으면 번트 자세 (ms, 톡 누르기 250ms보다 넉넉히 길게) */
 export const BUNT_HOLD_MS = 400;
 
+/**
+ * 배트 막대 가운데가 판정하는 칸에서 몇 칸 비켜 있나: 휘두를 때 잘 맞는 가로 4칸 (BAT_IN ~ BAT_OUT)의 가운데라
+ * 우타는 오른쪽 · 좌타는 왼쪽 (배트 끝 쪽)으로 반 칸, 번트는 양쪽 같은 칸이라 0
+ */
+export const barShift = (hand: number, bunt: boolean) =>
+  bunt ? 0 : ((BAT_IN + BAT_OUT) / 2) * (hand === 1 ? -1 : 1);
+
+/**
+ * 배트가 맞힐 수 있는 곳 (batted와 같게, 판·직전 공 표시가 같이 씀): 칸 범위 [c0, r0, c1, r1) (9×9 안으로 자름)과 단계
+ * 단계 0 가장 옅음 (빗맞는 끝: 위아래 두 줄·좌우 한 칸씩 더) · 1 옅음 (잘 맞음: 위아래 한 줄·가로 4칸) · 2 진함 (배트가 지나는 줄)
+ * 휘두를 때 가로는 손잡이 쪽 한 칸 ~ 배트 끝 쪽 두 칸 (우타는 오른쪽이 배트 끝), 번트는 양쪽 세 칸
+ * (번트: 진함은 같은 줄 가운데 세 칸, 옅음은 위아래 한 줄·좌우 두 칸, 가장 옅음은 위아래 두 줄·좌우 세 칸)
+ */
+export function batReach(aim: number, hand: number, bunt: boolean) {
+  const c = gridCol(aim);
+  const r = gridRow(aim);
+  const inn = -BAT_IN;
+  const bands: [number, number, number][] = bunt
+    ? [
+        [2, 3, 3],
+        [1, 2, 2],
+        [0, 1, 1],
+      ]
+    : [
+        [2, inn + 1, BAT_OUT + 1],
+        [1, inn, BAT_OUT],
+        [0, inn, BAT_OUT],
+      ];
+  return bands.map(([dr, i, o], level) => {
+    // 배트 끝 쪽 칸 수 o · 손잡이 쪽 칸 수 i → 화면 왼쪽·오른쪽
+    const [left, right] = hand === 1 ? [o, i] : [i, o];
+    return {
+      level,
+      c0: Math.max(0, c - left),
+      r0: Math.max(0, r - dr),
+      c1: Math.min(GRID, c + right + 1),
+      r1: Math.min(GRID, r + dr + 1),
+    };
+  });
+}
+
 /** 칸 ↔ 9×9 자리 (방향키로 옮기기): [칸, 줄] */
 export const gridOf = (zone: number): [number, number] => [
-  zone % GRID,
-  Math.floor(zone / GRID),
+  gridCol(zone),
+  gridRow(zone),
 ];
 
 export const zoneOfGrid = (gx: number, gy: number) =>
@@ -84,15 +134,14 @@ export const zoneOfGrid = (gx: number, gy: number) =>
 /** 칸을 (dx, dy)만큼 옮김 (가장자리에서 멈춤) */
 export const nudge = (zone: number, dx: number, dy: number) => {
   const [x, y] = gridOf(zone);
-  const k = (v: number) => Math.max(0, Math.min(GRID - 1, v));
-  return k(y + dy) * GRID + k(x + dx);
+  return clampG(y + dy) * GRID + clampG(x + dx);
 };
 
 /** 투구 타이밍 (조준 모서리): 한 번 오가는 시간 (ms), 지금 자리 (0~1, 가운데 0.5가 딱 맞음) */
 export const METER_MS = 1800;
 
 // 누른 순간 (실제 입력 시각·화면 지연·타이밍 보정)은 app/timing.ts
-export { inputAt } from '../../../app/timing';
+export { DISPLAY_LAG_MS, inputAt, timingOffset } from '../../../app/timing';
 
 export const meterAt = (t0: number, now: number) => {
   const p = ((((now - t0) % METER_MS) + METER_MS) % METER_MS) / METER_MS;

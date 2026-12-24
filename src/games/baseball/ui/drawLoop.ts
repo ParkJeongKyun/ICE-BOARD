@@ -9,6 +9,8 @@ import {
   useRef,
 } from 'react';
 import {
+  gridRow,
+  gridCol,
   GRID,
   MIDDLE,
   BUNT,
@@ -41,6 +43,7 @@ import {
   BODY_FOLLOW_Y,
   Mark,
   NO_OFF,
+  barShift,
   SWING_LEN,
   SWING_PRE,
   SwingShot,
@@ -68,6 +71,8 @@ export type View = {
   mapLeft: boolean;
   /** 조준 모서리가 움직이기 시작한 때 (null: 없음) */
   meter: number | null;
+  /** 고른 구종 (조준 모서리의 이웃 칸 표시: 구종마다 빗나가는 거리가 다름) */
+  pickType: number;
 };
 
 /**
@@ -162,11 +167,22 @@ export function useDrawLoop(
         g.drawImage(p.c, p.x, p.y);
         g.restore();
       } else g.drawImage(p.c, p.x, p.y);
-      drawZone(g, pickZone, bat ? aim : -1, view.current.bunt);
+      drawZone(
+        g,
+        pickZone,
+        bat ? aim : -1,
+        view.current.bunt,
+        view.current.batHand
+      );
       // 조준 모서리가 움직이는 동안: 지금 멈추면 공이 갈 수 있는 이웃 칸
       const meter = view.current.meter;
       if (meter !== null)
-        drawReach(g, pickZone, Math.abs(meterAt(meter, now) - 0.5) * 2);
+        drawReach(
+          g,
+          pickZone,
+          Math.abs(meterAt(meter, now) - 0.5) * 2,
+          view.current.pickType
+        );
       if (a) drawPlay(g, a, now);
       // 배트: 칠 차례이거나 스윙을 보여 주는 중
       // 진짜 스윙 (공에 대고)이 보이는 중이 아니면 연습 스윙
@@ -190,13 +206,17 @@ export function useDrawLoop(
                 view.current.batHand,
                 // 기다리는 자세: 번트 자세면 배트를 눕혀 댐
                 view.current.bunt ? BUNT : PULL,
-                [
-                  pos.current[0] - (aim % GRID),
-                  pos.current[1] - Math.floor(aim / GRID),
-                ],
+                [pos.current[0] - gridCol(aim), pos.current[1] - gridRow(aim)],
               ]
             : view.current.oppBat !== null
-              ? [MIDDLE, -1, view.current.oppBat, 0, NO_OFF]
+              ? [
+                  MIDDLE,
+                  -1,
+                  view.current.oppBat,
+                  0,
+                  // 상대 배트 막대 가운데 (스윙 때와 같게 판정 칸에서 배트 끝 쪽으로 반 칸)
+                  [barShift(view.current.oppBat, false), 0],
+                ]
               : [-1, -1, 0, 0, NO_OFF];
       // 시험 타자 (영상 그림): 시간으로만 장을 고름 — 기다림(릴리스 기준 내딛기) → 스윙은 그 순간 장에서 이어서 → 마무리에 잠깐 멈춤
       if (BATTER_MODE !== 'none' && (bAim >= 0 || a)) {
@@ -242,8 +262,8 @@ export function useDrawLoop(
           let tx = 0;
           let ty = 0;
           if (bAim >= 0) {
-            const col = (bAim % GRID) + off[0];
-            const row = Math.floor(bAim / GRID) + off[1];
+            const col = gridCol(bAim) + off[0];
+            const row = gridRow(bAim) + off[1];
             const s = batShift(
               MIDDLE,
               (hand ? GRID - 1 - col : col) - 4,

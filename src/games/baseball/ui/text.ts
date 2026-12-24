@@ -116,15 +116,17 @@ export function resultText(o: Outcome, ball: Batted | null, kind: number) {
         ? ball.la > 30
           ? L('번트 뜬공 아웃', 'Bunt pop out')
           : L('번트 아웃', 'Bunt out')
-        : ball.la >= 50
-          ? L('팝플라이 아웃', 'Pop out')
-          : ball.la >= 25
-            ? L('뜬공 아웃', 'Fly out')
-            : comebacker(ball)
-              ? L('투수 직선타', 'Liner to the pitcher')
-              : ball.la >= 10
-                ? L('직선타 아웃', 'Line out')
-                : L('땅볼 아웃', 'Ground out');
+        : Math.abs(ball.spray) > 45
+          ? L('파울 뜬공 아웃', 'Foul pop out')
+          : ball.la >= 50
+            ? L('팝플라이 아웃', 'Pop out')
+            : ball.la >= 25
+              ? L('뜬공 아웃', 'Fly out')
+              : comebacker(ball)
+                ? L('투수 직선타', 'Liner to the pitcher')
+                : ball.la >= 10
+                  ? L('직선타 아웃', 'Line out')
+                  : L('땅볼 아웃', 'Ground out');
   else if (ball && o === 'single' && kind === BUNT)
     text = L('번트 안타!', 'Bunt single!');
   else if (ball && ['single', 'double', 'triple', 'homer'].includes(o))

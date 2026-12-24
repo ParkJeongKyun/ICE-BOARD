@@ -1,19 +1,20 @@
 /*
  * 공: 구종·투구 폼마다 날아오는 길 (물리), 맞은 공이 날아가는 길, 공 그리기 (실밥 회전·그림자)
  */
-import { KNUCKLE, MIDDLE, kmhOf, pitchKmh, slotOf } from '../rules/baseball';
+import {
+  KNUCKLE,
+  MIDDLE,
+  fieldAngle,
+  kmhOf,
+  pitchKmh,
+  slotOf,
+} from '../rules/baseball';
 import { project, targetOf } from './camera';
 import { V, add, mul, sub } from './math';
 import { ACC } from '../rules/breaks';
+import { AIR_DT, GRAVITY, flyPath } from '../rules/air';
 import { OUTLINE } from '../art/palette';
-import {
-  PITCHER_MODE,
-  RELEASE_PHASE,
-  mocapPoseAt,
-  poseAt,
-  spriteHand,
-  videoSlot,
-} from './pitcher';
+import { RELEASE_PHASE, poseAt, spriteHand, videoSlot } from './pitcher';
 
 /* ---------- 공의 날아옴 (물리) ---------- */
 /** 구종별 움직임 표는 판정도 같이 써서 규칙 쪽 (rules/breaks.ts)에 있음 */
@@ -22,23 +23,25 @@ import {
 export const released: (V | undefined)[] = [];
 
 export const releasePoint = (hand = 0, slot = 0): V => {
-  const r = (released[slot] ??=
-    PITCHER_MODE === 'mocap'
-      ? mocapPoseAt(RELEASE_PHASE).haR
-      : videoSlot(slot)
-        ? spriteHand(slot)
-        : poseAt(RELEASE_PHASE, slot).haR);
+  const r = (released[slot] ??= videoSlot(slot)
+    ? spriteHand(slot)
+    : poseAt(RELEASE_PHASE, slot).haR);
   return hand ? [-r[0], r[1], r[2]] : r;
 };
 
 /**
- * 날아오는 시간 (초): 놓는 곳에서 홈 (존 한가운데)까지 거리 ÷ 화면에 보이는 구속 (표시와 실제 빠르기가 같게)
+ * 공기 저항으로 홈에 닿을 때까지 줄어드는 빠르기 (몫): 실제 투구는 놓을 때보다 홈에서 7~8% 느림 (Statcast 구속은 놓을 때 빠르기)
+ */
+export const PITCH_SLOW = 0.08;
+
+/**
+ * 날아오는 시간 (초): 놓는 곳에서 홈 (존 한가운데)까지 거리 ÷ 평균 빠르기 (표시 구속은 놓을 때 빠르기, 고르게 느려져 평균은 4% 느림)
  * 휘는 정도 (가속)는 같아서, 빠르면 덜 휘고 느리면 더 휨
  */
 export function flightTime(kmh: number, slot = 0) {
   const from = releasePoint(0, slot);
   const to = targetOf(MIDDLE);
-  return Math.hypot(...sub(to, from)) / (kmh / 3.6);
+  return Math.hypot(...sub(to, from)) / ((kmh / 3.6) * (1 - PITCH_SLOW / 2));
 }
 
 /** 투구 하나가 날아오는 시간 (초): 구종·구속·투구 폼 그대로 */
@@ -59,17 +62,23 @@ export function pitchAt(
   const a: V = hand ? [-acc[0], acc[1], acc[2]] : [...acc];
   const to = targetOf(zone);
   const from = releasePoint(hand, slot);
-  const v0 = mul(sub(sub(to, from), mul(a, 0.5 * T * T)), 1 / T);
-  const p = add(add(from, mul(v0, t)), mul(a, 0.5 * t * t));
+  // 공기 저항: 날아가는 쪽 반대로 고르게 느려짐 (놓을 때 빠르기의 PITCH_SLOW만큼 홈에서 느림): 처음엔 빨리, 홈 앞에선 조금 느리게 다가옴
+  const d = sub(to, from);
+  const len = Math.hypot(...d);
+  const vStart = len / T / (1 - PITCH_SLOW / 2);
+  const a2 = add(a, mul(d, -(PITCH_SLOW * vStart) / T / len));
+  const v0 = mul(sub(d, mul(a2, 0.5 * T * T)), 1 / T);
+  const p = add(add(from, mul(v0, t)), mul(a2, 0.5 * t * t));
   if (type !== KNUCKLE) return p;
-  // 너클볼: 가운데쯤에서 가장 크게 흔들리고 처음·끝 (손·목표)은 그대로, 흔들림의 결은 코스로 정함
-  // 손을 떠날 때·도착할 때는 흔들림이 부드럽게 0에서 시작·끝 (sin²): 손에서 곧게 나왔다가 날아오며 흔들림
+  // 너클볼: 회전이 거의 없어 실밥 위치에 따라 힘이 바뀌며 한두 번 부드럽게 비틀거림 (실제 측정으로 몇 cm~10cm쯤)
+  // 손에서는 곧게 나와 뒤로 갈수록 (공이 느려질수록) 크게, 날아오는 길의 2/3쯤에서 가장 크고 끝 (목표)에서는 다시 0
+  // 흔들림의 쪽·결은 그 공의 코스로 정함 (두 화면이 같음)
   const u = Math.max(0, Math.min(1, t / T));
-  const env = Math.sin(Math.PI * u) ** 2;
+  const env = 6.75 * u * u * (1 - u);
   const ph = (zone * 0.618) % 1;
   return add(p, [
-    0.2 * env * Math.sin(2 * Math.PI * (1.7 * u + ph)),
-    0.15 * env * Math.sin(2 * Math.PI * (2.3 * u + ph * 0.7 + 0.25)),
+    0.08 * env * Math.sin(2 * Math.PI * (0.75 * u + ph)),
+    0.06 * env * Math.sin(2 * Math.PI * (0.5 * u + ph * 0.7 + 0.25)),
     0,
   ]);
 }
@@ -80,14 +89,15 @@ export const PATH_DT = 1 / 60;
 
 /**
  * 맞은 공이 날아가는 길 (PATH_DT마다 3D 자리, 맞은 자리에서 시작): 엔진이 정한 타구 속도·발사각·방향·비거리 그대로
- * - 뜬 공: 비거리 (dist)에 떨어지도록 포물선 (공기 저항을 줄인 중력으로 맞춤), 그 뒤 튀고 굴러감
+ * - 뜬 공: 판정과 같은 실제 비행 (공기 저항·역회전, rules/air)으로 비거리에 떨어짐 (높이 올라갔다 가파르게), 그 뒤 튀고 굴러감
  * - 땅볼: 바로 땅에 닿아 낮게 튀며 굴러가다 멈춤 (세게 맞을수록 멀리)
  * - 방향: 오른손 타자의 당겨치기 (+)는 3루 쪽 (x−), 왼손은 거울
- * - 아웃이면 잡힌 곳에서 멈춤 (수비수는 안 그리지만 결과와 맞게): 뜬 공 ('air')은 땅에 닿기 직전, 땅볼 ('ground')은 내야 끝 (35m)
+ * - 아웃이면 잡힌 곳에서 멈춤 (수비수는 안 그리지만 결과와 맞게, 규칙의 수비 자리 FIELDERS): 뜬 공 ('air')은 땅에 닿기 직전
+ *   (내야수가 잡은 낮은 직선타는 그 내야수 자리), 땅볼 ('ground')은 잡은 내야수 자리 (b.at, 없으면 내야 끝 35m)
  * - 굴러가는 공은 펜스 (fence: 방향 → 거리)에서 멈춤
  */
 export function battedPath(
-  b: { ev: number; la: number; spray: number; dist: number },
+  b: { ev: number; la: number; spray: number; dist: number; at?: number },
   hand: number,
   from: V,
   caught: 'air' | 'ground' | 'pitcher' | null = null,
@@ -95,29 +105,57 @@ export function battedPath(
 ): V[] {
   const sp = b.ev / 3.6;
   const la = (b.la * Math.PI) / 180;
-  const side = hand === 1 ? 1 : -1;
-  const th = (b.spray * Math.PI) / 180;
+  // 구장 각도 (+ 1루 쪽, 규칙과 같게): 우타가 당기면 3루 쪽
+  const th = (fieldAngle(b.spray, hand) * Math.PI) / 180;
+  const dx = Math.sin(th);
+  const dz = Math.cos(th);
   const horiz = sp * Math.cos(la);
-  let vx = horiz * Math.sin(th) * side;
-  let vz = horiz * Math.cos(th);
-  let vy = sp * Math.sin(la);
-  // 뜬 공은 비거리에 맞춘 중력 (v² sin2θ / 거리), 땅볼·낮은 공은 보통 중력
-  const range = (horiz * 2 * vy) / 9.8;
-  const g = b.la > 5 && b.dist > 0 && range > 0 ? (9.8 * range) / b.dist : 9.8;
+  let vx = horiz * dx;
+  let vz = horiz * dz;
+  // 땅볼 (판정과 같게 10° 아래): 바로 앞 땅에 꽂혀 튀며 굴러감 (공중으로 날아가 내야수 머리 높이에서 잡히지 않게)
+  let vy = b.la < 10 ? Math.min(sp * Math.sin(la), 2) : sp * Math.sin(la);
   let [x, y, z] = from;
   let landed = false;
   const out: V[] = [];
+  // 잡힌 공인지 (true면 여기서 멈춤)
+  const stopped = () =>
+    // 뜬 공은 땅에 닿기 직전
+    (caught === 'air' && y <= 0.3 && vy < 0) ||
+    // 내야수가 지나가는 직선타를 잡음 (떨어지는 곳보다 앞)
+    (caught === 'air' &&
+      b.at !== undefined &&
+      b.at < b.dist - 1 &&
+      Math.hypot(x, z) >= b.at) ||
+    (caught === 'ground' && Math.hypot(x, z) >= (b.at ?? 35)) ||
+    // 투수 앞 직선타: 마운드 (18.4m) 바로 앞에서 투수가 잡음
+    (caught === 'pitcher' && Math.hypot(x, z) >= 17);
+  // 뜬 공: 실제 비행을 그대로 따라감 (AIR_DT 두 칸이 PATH_DT 한 칸)
+  // (판정과 같게 10° 아래는 땅볼: 바로 튀며 굴러감)
+  if (b.la >= 10 && b.dist > 0) {
+    const air = flyPath(b.ev, b.la, b.dist, from[1]);
+    const step = Math.round(PATH_DT / AIR_DT);
+    for (let i = 0; i + step < air.length; i += step) {
+      x = from[0] + air[i][0] * dx;
+      z = from[2] + air[i][0] * dz;
+      y = air[i][1];
+      vy = (air[i + step][1] - y) / PATH_DT;
+      out.push([x, y, z]);
+      if (stopped() || Math.hypot(x, z) > 170) return out;
+    }
+    // 땅에 닿을 때의 빠르기로 이어서 튀고 굴러감
+    const n = air.length - 1;
+    const h = (air[n][0] - air[n - 1][0]) / AIR_DT;
+    vx = h * dx;
+    vz = h * dz;
+    vy = (air[n][1] - air[n - 1][1]) / AIR_DT;
+  }
   for (let i = 0; i < 300; i++) {
     out.push([x, y, z]);
     x += vx * PATH_DT;
     z += vz * PATH_DT;
-    vy -= g * PATH_DT;
+    vy -= GRAVITY * PATH_DT;
     y += vy * PATH_DT;
-    // 잡힌 공: 뜬 공은 땅에 닿기 직전, 땅볼은 내야 끝에서
-    if (caught === 'air' && y <= 0.3 && vy < 0) break;
-    if (caught === 'ground' && Math.hypot(x, z) >= 35) break;
-    // 투수 앞 직선타: 마운드 (18.4m) 바로 앞에서 투수가 잡음
-    if (caught === 'pitcher' && Math.hypot(x, z) >= 17) break;
+    if (stopped()) break;
     // 땅에 닿은 뒤 굴러가는 공은 펜스 앞에서 멈춤 (넘어가는 건 날아가는 공만)
     if (fence && landed && Math.hypot(x, z) >= fence(b.spray)) break;
     if (y <= 0) {

@@ -2,14 +2,9 @@
  * 미리 그려 두기: 투수 동작·배트를 조금씩 나눠 그려 캐시에 (게임 중에 멈칫하지 않게)
  */
 import { batAt } from './bat';
+import { BATTER_MODE } from './batter';
 import { G } from './camera';
-import {
-  PITCHER_MODE,
-  SLOT_POSE,
-  THREE_QUARTER_N,
-  pitcherAt,
-  threeQuarterPhase,
-} from './pitcher';
+import { SLOT_POSE, pitcherAt } from './pitcher';
 
 /** 그림 일감을 조금씩 나눠서 (한 장면에 12ms까지) 돌림: 멈추기 함수를 돌려줌 */
 export function runJobs(jobs: (() => void)[], onDone?: () => void) {
@@ -27,15 +22,13 @@ export function runJobs(jobs: (() => void)[], onDone?: () => void) {
   };
 }
 
-/** 투수 동작·배트 (한가운데 칸의 휘두름 전부, 존 칸들의 기다리는 자세)를 미리 만들어 둠 (처음 휘두를 때 끊기지 않게) */
+/** 투수 동작과 (3D 배트를 그릴 때만) 배트 (한가운데 칸의 휘두름 전부, 존 칸들의 기다리는 자세)를 미리 만들어 둠 (처음 휘두를 때 끊기지 않게) */
 export function warm(onDone?: () => void) {
   const jobs: (() => void)[] = [];
-  if (PITCHER_MODE === 'mocap')
-    for (let f = 0; f < THREE_QUARTER_N; f++)
-      jobs.push(() => pitcherAt(threeQuarterPhase(f)));
-  else
-    for (let a = 0; a < SLOT_POSE.length; a++)
-      for (let s = 0; s <= 32; s++) jobs.push(() => pitcherAt(s / 32, a));
+  for (let a = 0; a < SLOT_POSE.length; a++)
+    for (let s = 0; s <= 32; s++) jobs.push(() => pitcherAt(s / 32, a));
+  // 3D 배트는 영상 타자가 없을 때 (?batter=none)만 그림
+  if (BATTER_MODE === 'video') return runJobs(jobs, onDone);
   const mid = 4 * G + 4;
   for (const kind of [0, 1])
     for (let s = 0; s <= 20; s++) jobs.push(() => batAt(mid, s / 20, kind));
@@ -49,6 +42,7 @@ export function warm(onDone?: () => void) {
  * 당겨치기·밀어치기는 휘두르는 순간 고르니 둘 다, 번트 자세면 번트만
  */
 export function warmBat(aim: number, bunt = false) {
+  if (BATTER_MODE === 'video') return;
   const kinds = bunt ? [2] : [0, 1];
   const jobs: (() => void)[] = [() => batAt(aim, -1, bunt ? 2 : 0)];
   for (const kind of kinds)

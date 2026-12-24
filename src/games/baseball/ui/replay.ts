@@ -30,7 +30,7 @@ import {
   CAUGHT,
   HIT,
   Mark,
-  NO_OFF,
+  barShift,
   TURN_REST,
   flightMs,
   foulSide,
@@ -224,7 +224,17 @@ export function useReplay(
               hand: batHandOf(last.swing),
               kind: kindOf(last.swing),
               // 내가 친 것이면 휘두른 그 자리 그대로 (칸 가운데로 튀지 않게)
-              off: a?.swing && a.pitch === last.pitch ? a.swing.off : NO_OFF,
+              // (상대가 친 것이면 배트 막대 가운데: 판정한 칸에서 배트 끝 쪽으로 반 칸)
+              off:
+                a?.swing && a.pitch === last.pitch
+                  ? a.swing.off
+                  : [
+                      barShift(
+                        batHandOf(last.swing),
+                        kindOf(last.swing) === BUNT
+                      ),
+                      0,
+                    ],
             },
     };
     // 홈런더비: 날아간 길과 떨어진 자리를 지도에 남김 (공이 다 날아간 뒤부터 보임)
@@ -246,9 +256,16 @@ export function useReplay(
         at: landed,
       });
     }
-    // 다음 공까지 쉼: 공이 홈에 닿고 결과 글을 볼 만큼 (타구는 날아가는 동안 더), 공수 교대면 더 길게
+    // 다음 공까지 쉼: 공이 홈에 닿고 결과 글을 볼 만큼 (타구는 날아가는 동안 더: 높이 뜬 공이 떨어지거나 잡힐 때까지,
+    // 길어도 5초), 공수 교대면 더 길게
+    const down = path ? path.findIndex((p, k) => k > 0 && p[1] <= 0.05) : -1;
+    const air = path
+      ? Math.min(5000, (down < 0 ? path.length : down) * PATH_DT * 1000 + 400)
+      : 0;
     const settled =
-      release + flight + (HIT.includes(last.outcome) ? 1900 : 1100);
+      release +
+      flight +
+      (HIT.includes(last.outcome) ? Math.max(1900, air) : 1100);
     restFor(settled + (turn ? TURN_REST : 0), turn);
     clearTimeout(turnTimer.current);
     if (turn && g.result === null)

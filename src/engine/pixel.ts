@@ -281,7 +281,8 @@ export function fitScale(
 ) {
   const dpr = devicePixelRatio || 1;
   const raw = Math.min((availW * dpr) / w, (availH * dpr) / h);
-  if (exact) return Math.max(1, raw) / dpr;
+  // (자리가 아주 좁으면 기기 픽셀 한 개보다 작게도: 경기장이 둘레의 점수판·단추를 덮지 않게)
+  if (exact) return Math.max(0.25, raw) / dpr;
   // 픽셀이 촘촘하면 (기기 픽셀 2배 이상) 1/4 단위도: 도트 한 칸이 기기 픽셀 2~3개라 크기 차이가 눈에 띄지 않음
   const k = dpr >= 2 ? Math.floor(raw * 4) / 4 : Math.floor(raw);
   return Math.max(1, k) / dpr;

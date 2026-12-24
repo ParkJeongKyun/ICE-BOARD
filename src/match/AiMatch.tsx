@@ -147,7 +147,8 @@ export default function AiMatch({
           icon: UI.icon(cpu),
           name: L(
             `컴퓨터(${sideName(kind, cpu)})`,
-            `Computer (${sideName(kind, cpu)})`
+            // 영어는 짧게 (휴대폰 세로 두 칸에 "Computer (Away)"가 다 안 들어감)
+            `CPU (${sideName(kind, cpu)})`
           ),
           active: cpuTurn,
           emote: emote.cpu,

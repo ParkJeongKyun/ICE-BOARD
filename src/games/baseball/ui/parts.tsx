@@ -4,10 +4,13 @@
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import {
+  gridRow,
+  gridCol,
   GREEN,
   GRID,
   TAKE,
   aimOf,
+  batHandOf,
   BUNT,
   kindOf,
   swingTiming,
@@ -16,7 +19,7 @@ import {
 import { H, W } from '../scene';
 import { L } from '../../../app/i18n';
 import { C, pixelBox } from '../../../app/theme';
-import { CELL_H, MAP, meterAt } from './common';
+import { CELL_H, MAP, batReach, meterAt } from './common';
 
 /** 터치패드에서 배트 한 칸을 옮기는 손가락 거리 (px, 천천히 끌 때) */
 export const PAD_PX = 16;
@@ -230,7 +233,7 @@ const Aim = styled.div`
 
 /**
  * 방금 공 (오른쪽 아래 타구 지도 위 작은 칸, 중계 화면의 스트라이크존처럼): 9×9 칸에 공이 온 칸 (점),
- * 휘두른 배트 칸 (노란 테두리), 아래에 타이밍 (정타 때보다 빠르거나 늦은 ms, 판정과 같은 기준)
+ * 휘두른 배트 막대 (노란 테두리), 아래에 타이밍 (정타 때보다 빠르거나 늦은 ms, 판정과 같은 기준)
  */
 export function LastPitch({
   left,
@@ -268,7 +271,7 @@ export function LastPitch({
       : L('헛스윙 · 배트 위치가 빗나감', 'Miss · bat position');
   const label = why ? `${timing} · ${why}` : timing;
   // 큰 화면의 칸과 같은 비율 (실제 스트라이크존처럼 세로로 긴 칸): 칸 너비 10, 높이 CELL_H
-  const cell = (z: number) => [(z % GRID) * 10, Math.floor(z / GRID) * CELL_H];
+  const cell = (z: number) => [gridCol(z) * 10, gridRow(z) * CELL_H];
   const [bx, by] = cell(zone);
   const lines = Array.from({ length: GRID + 1 }, (_, k) => k);
   return (
@@ -300,43 +303,23 @@ export function LastPitch({
           stroke="rgba(235,248,255,0.85)"
           strokeWidth="1.3"
         />
-        {/* 배트 범위: 큰 화면의 배트와 같게 (가장 옅음 빗맞는 끝 두 칸 · 옅음 한 칸 · 진함 배트가 지나는 줄), 휘두른 칸은 테두리 */}
+        {/* 배트 범위: 큰 화면의 노란 막대와 같게 (가장 옅음 빗맞는 끝 · 옅음 위아래 한 줄 · 진함 배트가 지나는 줄,
+            휘두르면 가로 4칸 · 번트는 양쪽 세 칸), 배트가 지나는 줄 (휘두른 막대)은 테두리 */}
         {bat >= 0 &&
-          (
-            [
-              [2, 2, 0.1],
-              [1, 1, 0.16],
-              [0, 1, 0.38],
-            ] as const
-          ).map(([dr, dc, a]) => {
-            const c = bat % GRID;
-            const r = Math.floor(bat / GRID);
-            const c0 = Math.max(0, c - dc);
-            const r0 = Math.max(0, r - dr);
-            const c1 = Math.min(GRID, c + dc + 1);
-            const r1 = Math.min(GRID, r + dr + 1);
-            return (
+          batReach(bat, batHandOf(swing), kindOf(swing) === BUNT).map(
+            ({ level, c0, r0, c1, r1 }) => (
               <rect
-                key={`${dr}${dc}`}
-                x={c0 * 10}
-                y={r0 * CELL_H}
-                width={(c1 - c0) * 10}
-                height={(r1 - r0) * CELL_H}
-                fill={`rgba(255,226,122,${a})`}
+                key={level}
+                x={c0 * 10 + (level === 2 ? 0.9 : 0)}
+                y={r0 * CELL_H + (level === 2 ? 0.9 : 0)}
+                width={(c1 - c0) * 10 - (level === 2 ? 1.8 : 0)}
+                height={(r1 - r0) * CELL_H - (level === 2 ? 1.8 : 0)}
+                fill={`rgba(255,226,122,${[0.1, 0.16, 0.38][level]})`}
+                stroke={level === 2 ? '#ffe27a' : 'none'}
+                strokeWidth="1.4"
               />
-            );
-          })}
-        {bat >= 0 && (
-          <rect
-            x={cell(bat)[0] + 0.9}
-            y={cell(bat)[1] + 0.9}
-            width="8.2"
-            height={CELL_H - 1.8}
-            fill="none"
-            stroke="#ffe27a"
-            strokeWidth="1.8"
-          />
-        )}
+            )
+          )}
         <circle
           cx={bx + 5}
           cy={by + CELL_H / 2}
@@ -430,3 +413,33 @@ export const LastBox = styled.figure<{ $left: boolean }>`
     color: #ff9aa4;
   }
 `;
+
+/**
+ * 바뀌는 글 (던지기 ↔ 멈춰 던지기처럼): 모든 글을 같은 자리에 겹쳐 두고 지금 것만 보이게 → 칸 크기가 가장 긴 글에 맞춰
+ * 늘 같음 (글이 바뀔 때 단추·옆 칸이 늘었다 줄었다 하지 않게), 읽는 프로그램에는 지금 글만
+ */
+export function SteadyLabel({
+  texts,
+  show,
+}: {
+  texts: string[];
+  show: number;
+}) {
+  return (
+    <span style={{ display: 'inline-grid', justifyItems: 'center' }}>
+      {texts.map((t, i) => (
+        <span
+          key={i}
+          aria-hidden={i !== show}
+          style={{
+            gridArea: '1 / 1',
+            visibility: i === show ? 'visible' : 'hidden',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {t}
+        </span>
+      ))}
+    </span>
+  );
+}

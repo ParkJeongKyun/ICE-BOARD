@@ -201,12 +201,20 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Pulling needs earlier timing but goes far. Going the other way is easier but mostly singles.'
           ),
           L(
-            '배트가 공과 같은 높이면 라인드라이브, 한 줄 아래면 뜬공, 한 줄 위면 땅볼이에요. 타이밍이 좋고 공이 빠를수록 멀리 날아가요.',
-            'Bat level with the ball: line drive. One row under: fly ball. One row over: grounder. Good timing and fast pitches go farther.'
+            '배트가 공과 같은 높이면 라인드라이브·뜬공이 많고, 한 줄 아래면 높이 뜬 공, 한 줄 위면 땅볼이에요. 타이밍이 좋고 공이 빠를수록 멀리 날아가요.',
+            'Bat level with the ball: mostly line drives and fly balls. One row under: high fly. One row over: grounder. Good timing and fast pitches go farther.'
           ),
           L(
-            '번트: B(휴대폰은 경기장을 꾹)를 누르고 있으면 공이 올 때 대요. 위아래 한 줄·좌우 세 칸 어긋나도 닿아요(멀수록 파울이나 뜬공). 주자가 있으면 희생번트, 없으면 가끔 번트 안타예요. 2스트라이크에서 번트 파울은 삼진이에요.',
-            'Bunt: hold B (on phones, press and hold the field). It reaches a row off and three columns either side (more fouls and pop-ups farther out). With runners on it is a sacrifice, otherwise sometimes a bunt single. A foul bunt with 2 strikes is a strikeout.'
+            '배트는 노란 막대 가로 4칸이 잘 맞아요. 막대 한가운데가 손가락(마우스) 자리예요. 그 바깥 한 칸씩은 빗맞아요.',
+            'The yellow bar covers 4 columns well, centered on your finger (or mouse). One more column on either side is a mishit.'
+          ),
+          L(
+            '아웃은 타구가 가는 곳으로 정해요. 수비수 정면이면 잡히고, 수비수 사이로 가거나 못 따라갈 만큼 멀리 가면 안타예요. 파울 라인 밖으로 높이 뜬 공도 관중석에 닿기 전에 잡히면 아웃이에요.',
+            'Outs depend on where the ball goes: hit it at a fielder and it is caught; between fielders or beyond their reach is a hit. A high foul fly caught before the stands is also an out.'
+          ),
+          L(
+            '번트: B(휴대폰은 경기장을 꾹)를 누르고 있으면 공이 올 때 대요. 위아래 두 줄·좌우 세 칸까지 닿고, 한 줄·두 칸 안이면 대개 앞에 굴러가요(멀수록 파울이나 뜬공). 주자가 있으면 대개 희생번트지만 가끔 타자만 아웃되거나 실책이 나요. 없으면 가끔 번트 안타예요. 2스트라이크에서 번트 파울은 삼진이에요.',
+            'Bunt: hold B (on phones, press and hold the field). It reaches two rows and three columns either side; within a row and two columns it usually rolls fair (more fouls and pop-ups farther out). With runners on it is usually a sacrifice, though sometimes only the batter is out or the defense errs; otherwise sometimes a bunt single. A foul bunt with 2 strikes is a strikeout.'
           ),
           L(
             '안 친 공은 존 안이면 스트라이크, 밖이면 볼이에요. 볼 4개면 볼넷, 스트라이크 3개면 삼진이에요.',
@@ -243,16 +251,16 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Round 1 is 20 swings and the top 4 in homers reach the semis (1 vs 4, 2 vs 3); semis and final are 15 swings.'
           ),
           L(
-            '휘두른 공만 세요. 홈런이 아니면 스윙이 하나 줄어요. 마지막 스윙이 홈런이면 홈런이 안 나올 때까지 이어 쳐요.',
-            'Only swings count, and anything but a homer uses one. If your last swing is a homer, keep going until you miss.'
+            '휘두른 공만 스윙으로 세요(지켜본 공은 안 세요). 마지막 스윙이 홈런이면 홈런이 안 나올 때까지 이어 쳐요.',
+            'Only swings count (takes are free). If your last swing is a homer, keep going until you miss.'
           ),
           L(
             '순위가 낮은 쪽이 먼저 쳐요. 컴퓨터 기록은 내가 다 친 뒤에 나와요.',
             'The lower seed hits first. CPU scores show after your round.'
           ),
           L(
-            '동점이면 1라운드는 가장 멀리 친 홈런으로 가려요. 준결승과 결승은 승부가 날 때까지 3스윙 승부를 해요.',
-            'Ties: in Round 1 the longest homer wins; in the semis and final, 3-swing swing-offs until someone wins.'
+            '동점이면 1라운드는 가장 멀리 친 홈런으로 가리고, 그것도 같으면(둘 다 0개) 제비뽑기예요. 준결승과 결승은 승부가 날 때까지 3스윙 승부를 해요.',
+            'Ties: in Round 1 the longest homer wins, then drawing lots (e.g. both at zero); in the semis and final, 3-swing swing-offs until someone wins.'
           ),
           L(
             '홈런더비에서는 힘껏 올려 쳐서 야구보다 타구가 세고 잘 떠요. 공이 느려서 타이밍도 넉넉해요.',

@@ -37,6 +37,7 @@ const KEY = {
   units: 'ice-board/units',
   dist: 'ice-board/dist-unit',
   timing: 'ice-board/timing-offset',
+  tracer: 'ice-board/pitch-tracer',
 };
 
 function read(key: string): unknown {
@@ -185,6 +186,13 @@ export const loadDistUnit = (): 'm' | 'ft' | null => {
   return v === 'm' || v === 'ft' ? v : null;
 };
 export const saveDistUnit = (v: 'm' | 'ft') => write(KEY.dist, v);
+/** 야구 투구 궤적 표시 (중계 화면의 피치 트레이서처럼 공이 지나간 길을 잠깐 남김): 기본 켜짐, 그릴 때마다 읽으니 기억해 둠 */
+let tracer: boolean | null = null;
+export const loadTracer = () => (tracer ??= read(KEY.tracer) !== false);
+export const saveTracer = (v: boolean) => {
+  tracer = v;
+  write(KEY.tracer, v);
+};
 export const loadBuzz = () => read(KEY.buzz) !== false;
 export const saveBuzz = (v: boolean) => write(KEY.buzz, v);
 
