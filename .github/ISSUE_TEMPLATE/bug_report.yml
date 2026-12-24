@@ -1,0 +1,41 @@
+name: 버그 제보 (Bug report)
+description: 게임이 이상하게 동작하면 알려 주세요. (Tell us when something goes wrong.)
+title: '[버그] '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        고마워요! 게임 안 **설정 › 버그 제보**나 첫 화면 아래 **버그 제보**로 열면 아래 환경과 판 기록이 미리 채워져요. 이름 같은 개인 정보는 들어가지 않아요.
+        Thanks! Opening this from **Settings › Report a bug** in the game fills in the environment and game record below. No personal info is included.
+  - type: textarea
+    id: what
+    attributes:
+      label: 무슨 일이 있었나요? (What happened?)
+      description: 화면 캡처가 있으면 여기에 끌어다 놓아 주세요. (Drag screenshots here if you have any.)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 어떻게 하면 생기나요? (How to make it happen)
+      placeholder: |
+        1. 야구 · 컴퓨터와 하기
+        2. 사이드암으로 던지기
+        3. …
+  - type: textarea
+    id: expected
+    attributes:
+      label: 원래는 어떻게 되어야 하나요? (What did you expect?)
+  - type: textarea
+    id: environment
+    attributes:
+      label: 환경 (Environment)
+      description: 게임에서 열었다면 저절로 채워져요. (Filled in automatically when opened from the game.)
+      render: text
+  - type: textarea
+    id: game
+    attributes:
+      label: 판 기록 (Game record)
+      description: 컴퓨터와 하던 마지막 판이에요. 같은 판을 다시 돌려 볼 때 써요. (Last game vs the computer, used to replay it.)
+      render: text

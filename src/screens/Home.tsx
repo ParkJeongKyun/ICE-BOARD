@@ -7,7 +7,7 @@ import styled from 'styled-components';
 import type { Level } from '../games/omok/ai';
 import { RULES, type GameId } from '../games/rules';
 import { over, type Session } from '../net/session';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   GAMES,
   LEVEL_NAME,
@@ -20,6 +20,7 @@ import {
 } from '../games/registry';
 import { useConfirm } from '../components/Confirm';
 import { L, getLang } from '../app/i18n';
+import { openBugReport } from '../app/bugReport';
 import { distText, useDistUnit } from '../app/units';
 import { gameIcon } from './gameIcon';
 import AsciiLogo from './AsciiLogo';
@@ -245,52 +246,54 @@ export default function Home({
               <Button $tone="ice" onClick={() => start('ai')}>
                 {L('컴퓨터와 하기', 'Play vs computer')}
               </Button>
-              <Chips
-                label={L('난이도', 'Level')}
-                value={level}
-                options={(Object.keys(LEVEL_NAME) as Level[]).map((l) => [
-                  l,
-                  levelName(l),
-                ])}
-                onPick={onLevel}
-              />
-              <Chips
-                label={L('내 쪽', 'My side')}
-                value={side}
-                options={[
-                  // 쪽 이름이 이미 선공·후공이면 그대로, 야구는 누가 먼저 던지고 치는지, 그 밖은 '흑 (선공)'처럼
-                  [
-                    0,
-                    game === 'baseball'
-                      ? L('홈(먼저 던짐)', 'Home (pitch first)')
-                      : RULES[game].sides[0] === '선공'
-                        ? sideName(game, 0)
-                        : L(
-                            `${sideName(game, 0)}(선공)`,
-                            `${sideName(game, 0)} (1st)`
-                          ),
-                  ],
-                  [
-                    1,
-                    game === 'baseball'
-                      ? L('원정(먼저 침)', 'Away (bat first)')
-                      : sideName(game, 1),
-                  ],
-                  ['random', L('랜덤', 'Random')],
-                ]}
-                onPick={onSide}
-              />
+              {/* 난이도·내 쪽: 한 줄 아이콘 스위치 (이름은 툴팁·화면 읽기) */}
+              <div className="switches">
+                <Switch
+                  label={L('난이도', 'Level')}
+                  value={level}
+                  options={LEVELS.map((l, i) => [
+                    l,
+                    levelName(l),
+                    <LevelIcon key={l} n={i + 1} />,
+                  ])}
+                  onPick={onLevel}
+                />
+                <Switch
+                  label={L('내 쪽', 'My side')}
+                  value={side}
+                  options={[
+                    // 야구는 누가 먼저 던지고 치는지 (공·배트), 그 밖은 선공 ●·후공 ○
+                    [
+                      0,
+                      game === 'baseball'
+                        ? L('홈(먼저 던짐)', 'Home (pitch first)')
+                        : RULES[game].sides[0] === '선공'
+                          ? sideName(game, 0)
+                          : L(
+                              `${sideName(game, 0)}(선공)`,
+                              `${sideName(game, 0)} (1st)`
+                            ),
+                      game === 'baseball' ? <BallIcon /> : <DiscIcon filled />,
+                    ],
+                    [
+                      1,
+                      game === 'baseball'
+                        ? L('원정(먼저 침)', 'Away (bat first)')
+                        : sideName(game, 1),
+                      game === 'baseball' ? <BatIcon /> : <DiscIcon />,
+                    ],
+                    ['random', L('랜덤', 'Random'), <DiceIcon />],
+                  ]}
+                  onPick={onSide}
+                />
+              </div>
             </div>
-            {/* 패·배치를 숨겨야 하는 게임 (원카드·배틀십)은 한 화면 둘이가 맞지 않음: 자리는 두고 못 누르게 */}
-            <Button
-              disabled={!GAMES[game].hotSeat}
-              onClick={() => onPick('local')}
-            >
-              {L('한 화면에서 둘이', '2 players, one screen')}
-              {!GAMES[game].hotSeat && (
-                <small>{L('(온라인에서만)', '(online only)')}</small>
-              )}
-            </Button>
+            {/* 한 화면 둘이가 안 되는 게임 (패·배치를 숨겨야 하는 원카드·배틀십, 야구)은 단추를 안 보임 */}
+            {GAMES[game].hotSeat && (
+              <Button onClick={() => onPick('local')}>
+                {L('한 화면에서 둘이', '2 players, one screen')}
+              </Button>
+            )}
             <div className="online">
               <Button onClick={() => start('host')}>
                 {L('온라인 방 만들기', 'Create online room')}
@@ -313,15 +316,18 @@ export default function Home({
               <Button $tone="ice" onClick={() => onPick('derby')}>
                 {L('홈런더비 시작', 'Start Home Run Derby')}
               </Button>
-              <Chips
-                label={L('난이도', 'Level')}
-                value={level}
-                options={(Object.keys(LEVEL_NAME) as Level[]).map((l) => [
-                  l,
-                  levelName(l),
-                ])}
-                onPick={onLevel}
-              />
+              <div className="switches">
+                <Switch
+                  label={L('난이도', 'Level')}
+                  value={level}
+                  options={LEVELS.map((l, i) => [
+                    l,
+                    levelName(l),
+                    <LevelIcon key={l} n={i + 1} />,
+                  ])}
+                  onPick={onLevel}
+                />
+              </div>
             </div>
             {derbyBest.homers > 0 && (
               <p className="best">
@@ -390,6 +396,18 @@ export default function Home({
         >
           {L('개인정보 처리방침', 'Privacy')}
         </a>{' '}
+        · {/* 버그 제보: GitHub 이슈 양식 (환경·판 기록을 누를 때 채움) */}
+        <a
+          href="https://github.com/ParkJeongKyun/ICE-BOARD/issues/new?template=bug_report.yml"
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => {
+            e.preventDefault();
+            openBugReport();
+          }}
+        >
+          {L('버그 제보', 'Report a bug')}
+        </a>{' '}
         · v{__APP_VERSION__}
         <p>© {COPYRIGHT_YEARS} Park Jeong Kyun</p>
       </footer>
@@ -406,8 +424,13 @@ export default function Home({
   );
 }
 
-/** 고르는 칩 한 줄 (고른 것은 테두리로: 시작 단추처럼 칠해 보이지 않게) */
-function Chips<T extends string | number>({
+const LEVELS = Object.keys(LEVEL_NAME) as Level[];
+
+/**
+ * 작은 아이콘 스위치 한 묶음 (난이도·내 쪽): 이름표 + 아이콘 단추, 고른 것은 테두리로 (시작 단추처럼 칠하지 않음)
+ * 단추 글은 툴팁·화면 읽기용 이름, 고른 이름은 이름표 옆에 작게
+ */
+function Switch<T extends string | number>({
   label,
   value,
   options,
@@ -415,26 +438,106 @@ function Chips<T extends string | number>({
 }: {
   label: string;
   value: T;
-  options: [T, string][];
+  options: [T, string, ReactNode][];
   onPick: (v: T) => void;
 }) {
+  const now = options.find(([v]) => v === value)?.[1];
   return (
-    <div className="chips" role="radiogroup" aria-label={label}>
-      <span>{label}</span>
-      {options.map(([v, name]) => (
-        <button
-          key={String(v)}
-          role="radio"
-          aria-checked={value === v}
-          data-on={value === v}
-          onClick={() => onPick(v)}
-        >
-          {name}
-        </button>
-      ))}
+    <div className="choice" role="radiogroup" aria-label={label}>
+      <span className="name">
+        {label}
+        <b>{now}</b>
+      </span>
+      <div className="opts">
+        {options.map(([v, name, icon]) => (
+          <button
+            key={String(v)}
+            role="radio"
+            aria-checked={value === v}
+            aria-label={name}
+            title={name}
+            data-on={value === v}
+            onClick={() => onPick(v)}
+          >
+            {icon}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
+
+/* 16×16 도트 아이콘 (글자색을 따라감) */
+const Icon = ({ children }: { children: ReactNode }) => (
+  <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden>
+    {children}
+  </svg>
+);
+/** 난이도: 막대 n개가 밝음 */
+const LevelIcon = ({ n }: { n: number }) => (
+  <Icon>
+    {[0, 1, 2].map((k) => (
+      <rect
+        key={k}
+        x={2 + k * 5}
+        y={12 - k * 4}
+        width="3"
+        height={3 + k * 4}
+        fill="currentColor"
+        opacity={k < n ? 1 : 0.25}
+      />
+    ))}
+  </Icon>
+);
+/** 야구 홈 (먼저 던짐): 공 */
+const BallIcon = () => (
+  <Icon>
+    <path
+      d="M6 2h4v1h2v1h1v2h1v4h-1v2h-1v1h-2v1H6v-1H4v-1H3v-2H2V6h1V4h1V3h2z"
+      fill="currentColor"
+    />
+    <path
+      d="M5 4h1v2H5zM4 6h1v4H4zM5 10h1v2H5zM10 4h1v2h-1zM11 6h1v4h-1zM10 10h1v2h-1z"
+      fill="#e0505a"
+    />
+  </Icon>
+);
+/** 야구 원정 (먼저 침): 배트 */
+const BatIcon = () => (
+  <Icon>
+    <path
+      d="M12 1h2v1h1v2h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5v-1H4V9h1V8h1V7h1V6h1V5h1V4h1V3h1V2h1z"
+      fill="currentColor"
+    />
+    <path
+      d="M3 10h1v1h1v1h1v1H5v1H4v1H2v-1H1v-2h1v-1h1z"
+      fill="currentColor"
+      opacity="0.6"
+    />
+  </Icon>
+);
+/** 선공 ● · 후공 ○ */
+const DiscIcon = ({ filled = false }: { filled?: boolean }) => (
+  <Icon>
+    <path
+      d="M6 2h4v1h2v1h1v2h1v4h-1v2h-1v1h-2v1H6v-1H4v-1H3v-2H2V6h1V4h1V3h2z"
+      fill="currentColor"
+    />
+    {!filled && (
+      <path
+        d="M6 4h4v1h1v1h1v4h-1v1h-1v1H6v-1H5v-1H4V6h1V5h1z"
+        fill="var(--bg)"
+      />
+    )}
+  </Icon>
+);
+/** 랜덤: 주사위 */
+const DiceIcon = () => (
+  <Icon>
+    <path d="M2 2h12v12H2z" fill="currentColor" />
+    <path d="M4 4h2v2H4zM7 7h2v2H7zM10 10h2v2h-2z" fill="var(--bg)" />
+  </Icon>
+);
 
 const Wrap = styled.main`
   display: flex;
@@ -600,28 +703,54 @@ const Wrap = styled.main`
       min-height: 3em;
     }
   }
-  .chips {
+  /* 난이도·내 쪽: 한 줄에 나란히 (아주 좁으면 두 줄), 묶음마다 이름표 + 작은 아이콘 단추 */
+  .switches {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    > span {
-      min-width: 3.4em;
-      font-size: 0.8em;
+    gap: 8px 18px;
+    padding-bottom: 0.2em;
+  }
+  /* 묶음: 위에 작은 이름표 (이름 · 고른 것), 아래 아이콘 단추
+     (이름을 .switch로 하면 첫 화면에서 연 설정 창의 켜고 끄는 단추 (.switch)까지 이 모양이 됨) */
+  .choice {
+    --bg: ${C.panelDeep};
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    .name {
+      display: flex;
+      gap: 0.4em;
+      font-size: 0.72em;
+      line-height: 1.2;
+      white-space: nowrap;
       color: ${C.sub};
+      b {
+        font-weight: 400;
+        color: ${C.ice};
+      }
+    }
+    .opts {
+      display: flex;
+      gap: 3px;
     }
     button {
-      min-height: 44px;
-      padding: 0 0.9em;
+      display: grid;
+      place-items: center;
+      /* 손가락으로 누르기 쉬운 크기 (44px) */
+      width: 44px;
+      height: 44px;
+      padding: 0;
       border: 0;
-      font: inherit;
-      font-size: 0.9em;
       cursor: pointer;
-      color: ${C.sub};
+      color: ${C.faint};
       background: ${C.panelDeep};
       ${pixelBox(C.line)}
+      svg {
+        width: 20px;
+        height: 20px;
+      }
     }
-    /* 고른 것: 테두리·글자만 밝게 (시작 단추처럼 칠하지 않음) */
+    /* 고른 것: 테두리·아이콘만 밝게 (시작 단추처럼 칠하지 않음) */
     button[data-on='true'] {
       color: ${C.ice};
       ${pixelBox(C.accent)}
