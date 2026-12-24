@@ -1,5 +1,5 @@
 /*
- * 첫 화면: 게임 고르기 (오목·오셀로·체스·장기·원카드·배틀십) → 컴퓨터와 / 한 화면 2인 / 방 만들기 / 방 들어가기
+ * 첫 화면: 게임 고르기 → 온라인 (방 만들기·들어가기) / 이 기기에서 (한 화면 2인·컴퓨터와)
  * 저장된 판이 있으면 맨 위에 이어하기 (컴퓨터와), 다시 연결 (온라인)
  * 온라인 이름·진동은 [설정], 규칙은 아래 [○○ 규칙]
  */
@@ -235,17 +235,36 @@ export default function Home({
 
       {game ? (
         <>
-          <h2 className="label">
-            {L('누구와 플레이할까요?', 'Who to play with')}
-          </h2>
+          {/* 흔한 순서: 온라인 (친구와) 먼저, 구분선 아래 이 기기에서 (한 화면 둘이·컴퓨터) */}
+          <h2 className="label">{L('온라인', 'Online')}</h2>
+          <section
+            className="modes"
+            aria-label={L(
+              `${gameName(game)} 온라인`,
+              `${gameName(game)} online`
+            )}
+          >
+            <div className="online">
+              <Button $tone="ice" onClick={() => start('host')}>
+                {L('온라인 방 만들기', 'Create online room')}
+              </Button>
+              <Button onClick={() => start('guest')}>
+                {L('방 들어가기', 'Join room')}
+              </Button>
+            </div>
+          </section>
+          <hr className="divider" />
           <section
             className="modes"
             aria-label={L(`${gameName(game)} 시작`, `Start ${gameName(game)}`)}
           >
-            <div className="cpu">
-              <Button $tone="ice" onClick={() => start('ai')}>
-                {L('컴퓨터와 하기', 'Play vs computer')}
+            {/* 한 화면 둘이가 안 되는 게임 (패·배치를 숨겨야 하는 원카드·배틀십, 야구)은 단추를 안 보임 */}
+            {GAMES[game].hotSeat && (
+              <Button onClick={() => onPick('local')}>
+                {L('한 화면에서 둘이', '2 players, one screen')}
               </Button>
+            )}
+            <div className="cpu">
               {/* 난이도·내 쪽: 한 줄 아이콘 스위치 (이름은 툴팁·화면 읽기) */}
               <div className="switches">
                 <Switch
@@ -287,15 +306,22 @@ export default function Home({
                   onPick={onSide}
                 />
               </div>
-            </div>
-            {/* 한 화면 둘이가 안 되는 게임 (패·배치를 숨겨야 하는 원카드·배틀십, 야구)은 단추를 안 보임 */}
-            {GAMES[game].hotSeat && (
-              <Button onClick={() => onPick('local')}>
-                {L('한 화면에서 둘이', '2 players, one screen')}
+              <Button onClick={() => start('ai')}>
+                {L('컴퓨터와 하기', 'Play vs computer')}
               </Button>
-            )}
+            </div>
+          </section>
+        </>
+      ) : kind === 'derby' ? (
+        <>
+          {/* 친구와 1대1: 같은 공을 동시에 쳐서 홈런 수로 (온라인만) */}
+          <h2 className="label">{L('온라인', 'Online')}</h2>
+          <section
+            className="modes"
+            aria-label={L('홈런더비 1대1', 'Home Run Derby 1v1')}
+          >
             <div className="online">
-              <Button onClick={() => start('host')}>
+              <Button $tone="ice" onClick={() => start('host')}>
                 {L('온라인 방 만들기', 'Create online room')}
               </Button>
               <Button onClick={() => start('guest')}>
@@ -303,19 +329,13 @@ export default function Home({
               </Button>
             </div>
           </section>
-        </>
-      ) : kind === 'derby' ? (
-        <>
-          <h2 className="label">{L('혼자 하기', 'Solo')}</h2>
+          <hr className="divider" />
           {/* 홈런더비: 야구 판으로 컴퓨터 7명과 대회 (컴퓨터 솜씨는 난이도) */}
           <section
             className="modes solo"
             aria-label={L('홈런더비 시작', 'Start Home Run Derby')}
           >
             <div className="cpu">
-              <Button $tone="ice" onClick={() => onPick('derby')}>
-                {L('홈런더비 시작', 'Start Home Run Derby')}
-              </Button>
               <div className="switches">
                 <Switch
                   label={L('난이도', 'Level')}
@@ -328,6 +348,9 @@ export default function Home({
                   onPick={onLevel}
                 />
               </div>
+              <Button onClick={() => onPick('derby')}>
+                {L('홈런더비 시작', 'Start Home Run Derby')}
+              </Button>
             </div>
             {derbyBest.homers > 0 && (
               <p className="best">
@@ -336,21 +359,6 @@ export default function Home({
                 {L('우승', 'Titles')} <b>{derbyBest.wins}</b>
               </p>
             )}
-          </section>
-          {/* 친구와 1대1: 같은 공을 동시에 쳐서 홈런 수로 (온라인만) */}
-          <h2 className="label">{L('친구와 1대1', '1v1 with a friend')}</h2>
-          <section
-            className="modes"
-            aria-label={L('홈런더비 1대1', 'Home Run Derby 1v1')}
-          >
-            <div className="online">
-              <Button onClick={() => start('host')}>
-                {L('온라인 방 만들기', 'Create online room')}
-              </Button>
-              <Button onClick={() => start('guest')}>
-                {L('방 들어가기', 'Join room')}
-              </Button>
-            </div>
           </section>
         </>
       ) : (
@@ -697,7 +705,7 @@ const Wrap = styled.main`
     display: flex;
     flex-direction: column;
     gap: 0.5em;
-    padding: 0.6em 0.6em 0.4em;
+    padding: 0.6em;
     ${panel}
     > button {
       min-height: 3em;
@@ -756,6 +764,14 @@ const Wrap = styled.main`
       ${pixelBox(C.accent)}
     }
   }
+  /* 온라인과 이 기기에서 (한 화면 둘이·컴퓨터, 홈런더비 혼자 하기) 사이 */
+  .divider {
+    width: 100%;
+    height: 0;
+    margin: 0.3em 0;
+    border: 0;
+    border-top: 2px solid ${C.line};
+  }
   .online {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -767,7 +783,7 @@ const Wrap = styled.main`
 
   footer {
     margin-top: 0.6em;
-    text-align: right;
+    text-align: center;
     font-size: 0.75em;
     color: ${C.faint};
 
