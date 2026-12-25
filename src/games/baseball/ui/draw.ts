@@ -11,6 +11,8 @@ import {
   throwHandOf,
   typeOf,
   zoneOf,
+  speedOf,
+  MAX_EFFORT,
 } from '../rules/baseball';
 import {
   flightOf,
@@ -65,10 +67,11 @@ export function drawReach(
   g: CanvasRenderingContext2D,
   pick: number,
   miss: number,
-  type: number
+  type: number,
+  effort = false
 ) {
-  // 크게 어긋나면 (빨강) 이웃 칸 표시는 그만 (어디든 갈 수 있음), 구종마다 빗나가는 거리는 판정 (scatterReach)과 같게
-  const { reach } = scatterReach(miss, type);
+  // 크게 어긋나면 (빨강) 이웃 칸 표시는 그만 (어디든 갈 수 있음), 구종마다 빗나가는 거리는 판정 (scatterReach)과 같게 (전력투구면 더 넓게)
+  const { reach } = scatterReach(miss, type, effort);
   if (pick < 0 || reach === 0 || miss >= 0.35) return;
   const { rect } = gridLines();
   const c = gridCol(pick);
@@ -147,9 +150,13 @@ function drawTracer(
   g: CanvasRenderingContext2D,
   at: (k: number) => V,
   upTo: number,
-  fade: number
+  fade: number,
+  fire = false
 ) {
-  g.fillStyle = `rgba(111, 233, 255, ${(0.75 * fade).toFixed(3)})`;
+  // 전력투구는 빨간 궤적
+  g.fillStyle = fire
+    ? `rgba(255, 90, 60, ${(0.85 * fade).toFixed(3)})`
+    : `rgba(111, 233, 255, ${(0.75 * fade).toFixed(3)})`;
   const n = Math.max(1, Math.ceil(upTo * 40));
   const seen = new Set<number>();
   let prev = project(at(0));
@@ -187,7 +194,9 @@ export function drawPlay(g: CanvasRenderingContext2D, a: Anim, now: number) {
   // 투구 궤적 (설정에서 켜면): 놓은 곳부터 지금 공까지 지나온 길을 선으로, 존에 닿은 뒤 0.8초 동안 옅어지며 남음
   // (같은 칸으로 들어와도 커브는 위로 솟았다 떨어지고 슬라이더는 옆으로 꺾이는 모양이 보이게)
   const fade = t <= 1 ? 1 : 1 - (now - hitAt) / TRACER_MS;
-  if (fade > 0 && loadTracer()) drawTracer(g, at, Math.min(1, t), fade);
+  // 전력투구 빨간 궤적은 내가 던진 공만 (상대 공은 닿은 뒤 구속 표시로만)
+  const fire = !!a.mine && speedOf(a.pitch) === MAX_EFFORT;
+  if (fade > 0 && loadTracer()) drawTracer(g, at, Math.min(1, t), fade, fire);
   if (t <= 1 || !a.outcome) {
     if (t > 1.35) return;
     const p3 = at(t);

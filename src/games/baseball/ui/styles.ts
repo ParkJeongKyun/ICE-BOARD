@@ -246,6 +246,14 @@ export const Types = styled.div`
     background: ${C.ice};
     ${pixelBox('#ffffff')}
   }
+  /* 전력투구: 켜면 주황 (구종 고름과 다른 색으로 한눈에) */
+  .effort[aria-checked='true'] {
+    color: #ffb36b;
+    ${pixelBox('#ff8a5c')}
+    kbd {
+      background: #ffb36b;
+    }
+  }
   /* 휴대폰: 위쪽 한 줄로 작게 (경기장을 덜 가리게) */
   ${PHONE} {
     left: 0.3em;
@@ -309,7 +317,8 @@ export const PitchPad = styled.div`
     }
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    /* 구종 셋 + 전력이 터치 단추 높이 안에 */
+    gap: 6px;
     button {
       flex: 1;
       /* 세 개가 터치 단추 높이 안에 나눠 들어감 (투구 칸이 타격 칸보다 높아지지 않게) */
@@ -325,6 +334,12 @@ export const PitchPad = styled.div`
       color: ${C.ink};
       background: #ffe27a;
       ${pixelBox('#ffffff', '#b88a2a')}
+    }
+    /* 전력투구 (구종 셋 아래): 켜면 주황 */
+    .effort[data-on='true'] {
+      color: ${C.ink};
+      background: #ffb36b;
+      ${pixelBox('#ffffff', '#b8662a')}
     }
   }
   .throw {
@@ -571,6 +586,13 @@ export const SpeedTag = styled.div`
   }
   @media (prefers-reduced-motion: reduce) {
     animation: none;
+  }
+  /* 전력투구: 구속 숫자가 불꽃색 */
+  &[data-fire='true'] b {
+    color: #ff8a3c;
+    text-shadow:
+      0 0 0 #000,
+      1px 1px 0 #7a2a10;
   }
 `;
 

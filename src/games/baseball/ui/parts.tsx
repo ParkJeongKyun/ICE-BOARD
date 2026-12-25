@@ -2,7 +2,7 @@
  * 야구 판 작은 부품: 터치패드 (배트 자리), 조준점, 방금 공 칸, 볼카운트 점
  */
 import { useEffect, useRef, useState } from 'react';
-import styled from 'styled-components';
+import styled, { keyframes } from 'styled-components';
 import {
   gridRow,
   gridCol,
@@ -118,11 +118,17 @@ export function AimMark({
   y,
   unit,
   t0,
+  fire = false,
+  perfect = GREEN,
 }: {
   x: number;
   y: number;
   unit: number;
   t0: number | null;
+  /** 전력투구를 켬: 조준이 불꽃색이 되고 네 모서리에서 불씨가 솟음 */
+  fire?: boolean;
+  /** 딱 맞음 (하늘색·하얗게)으로 볼 어긋남 (전력투구는 절반) */
+  perfect?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   // 선 굵기: 도트 한 점보다 조금 굵게 (밝은 흙·잔디 위에서도 또렷하게)
@@ -142,7 +148,7 @@ export function AimMark({
       el.dataset.tone =
         miss === null
           ? 'rest'
-          : miss < GREEN
+          : miss < perfect
             ? 'hit'
             : miss < 0.35
               ? 'near'
@@ -156,11 +162,12 @@ export function AimMark({
     };
     tick();
     return () => cancelAnimationFrame(raf);
-  }, [t0, rest, spread]);
+  }, [t0, rest, spread, perfect]);
   return (
     <Aim
       ref={box}
       aria-hidden
+      data-fire={fire}
       style={{
         left: Math.round(x),
         top: Math.round(y),
@@ -172,9 +179,42 @@ export function AimMark({
       <i className="bl" />
       <i className="br" />
       <b />
+      {/* 불씨: 네 모서리 바깥에서 하나씩 솟았다 사라짐 (조준 안은 비워 가리지 않게) */}
+      {fire &&
+        SPARKS.map(([sx, sy, fx, fy, delay, dx], k) => (
+          <em
+            key={k}
+            style={{
+              left: `calc(var(--d) * ${sx} + var(--px) * ${fx})`,
+              top: `calc(var(--d) * ${sy} + var(--px) * ${fy})`,
+              animationDelay: `-${delay}s`,
+              ['--dx' as string]: `calc(var(--px) * ${dx})`,
+            }}
+          />
+        ))}
     </Aim>
   );
 }
+
+/**
+ * 불씨 [모서리 가로·세로 (-1·1: 조준 가운데에서 --d만큼), 거기서 더 옮김 (점 크기 배), 시작 늦춤 (초), 옆으로 흐르는 양]:
+ * 모서리마다 둘, 바깥쪽에서 위로 솟으며 노랑 → 주황 → 빨강으로 식어 사라짐
+ */
+const SPARKS: [number, number, number, number, number, number][] = [
+  [-1, -1, 0, -1, 0, -1],
+  [-1, -1, -1, 0, 0.5, -1],
+  [1, -1, -1, -1, 0.25, 1],
+  [1, -1, 0, 0, 0.75, 1],
+  [-1, 1, -1, -1, 0.125, -1],
+  [-1, 1, 0, 0, 0.625, -1],
+  [1, 1, 0, -1, 0.375, 1],
+  [1, 1, -1, 0, 0.875, 1],
+];
+const spark = keyframes`
+  0% { transform: translate(0, 0); opacity: 1; background: #ffe48a; }
+  50% { opacity: 1; background: #ff8a3c; }
+  100% { transform: translate(var(--dx), calc(var(--px) * -4)); opacity: 0; background: #ff4a3c; }
+`;
 
 const Aim = styled.div`
   --d: 0px;
@@ -192,6 +232,24 @@ const Aim = styled.div`
   }
   &[data-tone='far'] {
     --c: #ff6b78;
+  }
+  /* 전력투구: 쉴 때·가까울 때는 주황 불꽃, 딱 맞으면 하얗게 달아오름, 멀면 빨강 */
+  &[data-fire='true'] {
+    --c: #ff8a3c;
+    &[data-tone='hit'] {
+      --c: #fff3c4;
+    }
+    &[data-tone='far'] {
+      --c: #ff4a3c;
+    }
+  }
+  /* 불씨: 한 점 크기 네모 (도트 그림) */
+  em {
+    position: absolute;
+    width: var(--px);
+    height: var(--px);
+    opacity: 0;
+    animation: ${spark} 1s steps(5) infinite;
   }
   /* 가운데 점 (도트 두 점 크기: 짝수라 가운데에 정확히) */
   b {

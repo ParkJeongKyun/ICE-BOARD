@@ -9,6 +9,7 @@ import {
   aimOf,
   batHandOf,
   batter,
+  pitcher,
   BUNT,
   PULL,
   fenceAt,
@@ -59,6 +60,7 @@ export function useReplay(
     leftRef,
     say,
     hush,
+    me,
   }: {
     /** 지금 보이는 승부 (그리기 고리와 같이 씀) */
     anim: MutableRefObject<Anim | null>;
@@ -68,6 +70,8 @@ export function useReplay(
     leftRef: MutableRefObject<(side: Side) => boolean>;
     say: (text: string, big?: boolean) => void;
     hush: () => void;
+    /** 내 쪽 (내가 던진 공인지: 전력투구 불꽃은 던진 쪽 화면에서만) */
+    me: Side;
   }
 ) {
   const len = game.moves.length;
@@ -209,6 +213,8 @@ export function useReplay(
       outcome: last.outcome,
       wild: !!last.wild,
       left,
+      // 이 공을 던진 쪽: 공수가 바뀌었으면 지금 타자 쪽 (방금 수비하던 쪽)
+      mine: (turn ? batter(g) : pitcher(g)) === me,
       // 맞은 공이 날아갈 길 (엔진이 정한 타구 그대로)
       // 아웃이면 잡힌 곳에서 멈춤 (뜬공·직선타는 떨어지기 직전, 땅볼은 내야 끝), 굴러가는 공은 펜스에서
       path: last.ball

@@ -73,6 +73,8 @@ export type View = {
   meter: number | null;
   /** 고른 구종 (조준 모서리의 이웃 칸 표시: 구종마다 빗나가는 거리가 다름) */
   pickType: number;
+  /** 전력투구를 골랐음 (빗나갈 범위가 넓음) */
+  effort: boolean;
 };
 
 /**
@@ -181,7 +183,8 @@ export function useDrawLoop(
           g,
           pickZone,
           Math.abs(meterAt(meter, now) - 0.5) * 2,
-          view.current.pickType
+          view.current.pickType,
+          view.current.effort
         );
       if (a) drawPlay(g, a, now);
       // 배트: 칠 차례이거나 스윙을 보여 주는 중

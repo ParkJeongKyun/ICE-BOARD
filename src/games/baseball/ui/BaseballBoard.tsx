@@ -2,7 +2,7 @@
  * 야구 판 (캔버스 도트, 포수 뒤에서 본 모습, 3D 장면은 scene/): 화면만으로 (휴대폰은 판 아래 단추도: 투수 구종·던지기, 타자 터치패드·스윙)
  * - 투수 차례: 경기장의 코스 (9×9: 존 5×5 + 둘레 볼 두 겹)를 눌러 고르고, 같은 곳을 한 번 더 누르면 조준 모서리가 움직임
  *   → 모서리가 점에 붙을 때 누를수록 빠르고 정확하게, 어긋날수록 느리고 빗나감 (구속·빗나감은 던진 쪽이 정해 수에 담음)
- *   구종은 판을 시작할 때 고른 셋 (화면 왼쪽 위 칩, 휴대폰은 판 아래), 키보드: 1·2·3 구종 · 방향키·WASD 코스 · Space/Enter 던지기·멈추기
+ *   구종은 판을 시작할 때 고른 셋 (화면 왼쪽 위 칩, 휴대폰은 판 아래), 키보드: 1·2·3 구종 · 4 전력투구 · 방향키·WASD 코스 · Space/Enter 던지기·멈추기
  *   2분 피치 클락 (넘기면 볼 하나)
  * - 타자 쪽: 배트 자리를 9×9 어디로든 (투수가 고르는 동안에도), 공이 존에 닿는 순간 보내고 싶은 쪽으로 스윙
  *   당겨치기·밀어치기는 휘두르는 순간 고름: 화면 왼쪽 (3루 쪽)·오른쪽 (1루 쪽)으로 (우타는 왼쪽이 당겨치기, 좌타는 반대)
@@ -43,6 +43,9 @@ import {
   BASE_PITCH,
   TAKE,
   GREEN,
+  EFFORT_MISS,
+  MAX_EFFORT,
+  speedOf as levelOf,
   LATEST_MS,
   batHandOf,
   batter,
@@ -264,6 +267,7 @@ export default function BaseballBoard({
       leftRef,
       say,
       hush,
+      me,
     });
   useEffect(() => {
     setHold(setup || flying);
@@ -275,6 +279,8 @@ export default function BaseballBoard({
   const readyBat =
     !setup && rest !== 'turn' && game.result === null && batter(game) === me;
   const [type, setType] = useState(() => prefs.pitches[0]);
+  /** 전력투구 (MLB 더 쇼의 최대 노력): 고른 공 하나만 더 빠르게, 대신 제구가 나쁨 (던지면 다시 보통) */
+  const [effort, setEffort] = useState(false);
   const [zone, setZone] = useState(MIDDLE);
   /** 배트 자리 (9×9 칸: 존 밖까지 위아래·좌우), 판정은 이 칸으로 */
   const [aim, setAim] = useState(MIDDLE);
@@ -331,6 +337,7 @@ export default function BaseballBoard({
     mapLeft: false,
     meter: null,
     pickType: 0,
+    effort: false,
   });
   // 기다리는 투수 그림의 손·폼: 지금 던지는 쪽 (나면 내 선수, 상대면 상대가 알린 것·상대가 던진 공), 공수가 바뀌어도 쪽마다 따로
   const myMound = pitcher(game) === me;
@@ -367,6 +374,7 @@ export default function BaseballBoard({
     mapLeft: boxLeft,
     meter: pitching ? meter : null,
     pickType: type,
+    effort,
   };
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
@@ -420,6 +428,8 @@ export default function BaseballBoard({
         restUntil.current + wu * 0.5
       ),
       live: true,
+      // 내가 칠 차례가 아닌데 공이 날아옴: 내가 던진 공 (상대 타자가 치는 중)
+      mine: pitcher(game) === me,
     };
   }, [setup, batting, game.pending, len]);
 
@@ -556,11 +566,12 @@ export default function BaseballBoard({
    * 던지기: 처음 누르면 조준 모서리가 움직이기 시작, 한 번 더 누르면 그때 던짐
    * 가운데에서 멀수록 노린 칸에서 무작위로 빗나감 (빗나간 실제 칸을 수에 담아 두 쪽이 같음)
    */
-  /** 방금 던진 공의 타이밍 결과 (노린 칸 위에 잠깐: 완벽·좋음·아쉬움·빗나감) */
+  /** 방금 던진 공의 타이밍 결과 (노린 칸 위에 잠깐: 전력·완벽·좋음·아쉬움·빗나감) */
   const [grade, setGrade] = useState<{
     miss: number;
     zone: number;
     key: number;
+    effort: boolean;
   } | null>(null);
   useEffect(() => {
     if (!grade) return;
@@ -573,13 +584,14 @@ export default function BaseballBoard({
     if (meter === null) return setMeter(at);
     const miss = Math.abs(meterAt(meter, at) - 0.5) * 2;
     setMeter(null);
-    setGrade({ miss, zone, key: at });
-    // 잘 맞출수록 빠르고 정확하게, 어긋날수록 느리고 빗나감
+    setGrade({ miss, zone, key: at, effort });
+    // 잘 맞출수록 빠르고 정확하게, 어긋날수록 느리고 빗나감 (전력투구는 더 빠르지만 더 빗나감), 전력은 한 공만
+    setEffort(false);
     onMove(
       pitchMove(
         type,
-        scatter(zone, miss, type),
-        speedFor(miss),
+        scatter(zone, miss, type, Math.random, effort),
+        speedFor(miss, Math.random, effort),
         prefs.throws,
         prefs.slot
       )
@@ -738,6 +750,10 @@ export default function BaseballBoard({
       if (pitching) {
         if (k === '1' || k === '2' || k === '3')
           setType(prefs.pitches[Number(k) - 1]);
+        // 4: 구종 1·2·3 바로 옆 (손을 옮기지 않고 전력투구를 켜고 끔)
+        else if (k === '4' && meter === null) setEffort((v) => !v);
+        // Esc: 조준 모서리가 움직이는 중이면 던지기 취소 (다시 코스·구종을 고를 수 있음)
+        else if (k === 'Escape' && meter !== null) setMeter(null);
         else if (d) {
           const [gx, gy] = gridOf(zone);
           const z = zoneOfGrid(gx + d[0], gy + d[1]);
@@ -853,6 +869,44 @@ export default function BaseballBoard({
                   <kbd>{i + 1}</kbd> {L(PITCH_NAMES[k], TYPE_EN[k])}
                 </button>
               ))}
+              {/* 보통/전력 고르기, 조준 모서리가 움직이는 동안은 같은 자리에서 던지기 취소 (단추 크기·자리는 그대로) */}
+              {meter === null ? (
+                <button
+                  className="effort"
+                  aria-label={L('전력투구', 'Max effort')}
+                  role="switch"
+                  aria-checked={effort}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onClick={() => setEffort((v) => !v)}
+                >
+                  <kbd>4</kbd>{' '}
+                  <SteadyLabel
+                    texts={[
+                      L('보통', 'Normal'),
+                      L('전력', 'Max'),
+                      L('취소', 'Cancel'),
+                    ]}
+                    show={effort ? 1 : 0}
+                  />
+                </button>
+              ) : (
+                <button
+                  className="effort cancel"
+                  aria-label={L('던지기 취소', 'Cancel pitch')}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onClick={() => setMeter(null)}
+                >
+                  <kbd>Esc</kbd>{' '}
+                  <SteadyLabel
+                    texts={[
+                      L('보통', 'Normal'),
+                      L('전력', 'Max'),
+                      L('취소', 'Cancel'),
+                    ]}
+                    show={2}
+                  />
+                </button>
+              )}
               <button
                 className="throw"
                 // 누르는 순간에 던짐 (click은 뗄 때라 누르고 있던 만큼 늦음), 키보드로 누른 click (detail 0)만 따로
@@ -873,13 +927,15 @@ export default function BaseballBoard({
             (() => {
               const r = cellRect(grade.zone);
               const [text, tone] =
-                grade.miss < GREEN
-                  ? [L('완벽!', 'Perfect!'), '#6fe9ff']
-                  : grade.miss < 0.25
-                    ? [L('좋음', 'Good'), '#ffd36b']
-                    : grade.miss < 0.5
-                      ? [L('아쉬움', 'Close'), '#ffb36b']
-                      : [L('빗나감', 'Wild'), '#ff6b78'];
+                grade.effort && grade.miss < EFFORT_MISS
+                  ? [L('전력 · 완벽!', 'Max · Perfect!'), '#ffffff']
+                  : !grade.effort && grade.miss < GREEN
+                    ? [L('완벽!', 'Perfect!'), '#6fe9ff']
+                    : grade.miss < 0.25
+                      ? [L('좋음', 'Good'), '#ffd36b']
+                      : grade.miss < 0.5
+                        ? [L('아쉬움', 'Close'), '#ffb36b']
+                        : [L('빗나감', 'Wild'), '#ff6b78'];
               return (
                 <span
                   key={grade.key}
@@ -904,6 +960,8 @@ export default function BaseballBoard({
                   y={(r.y + (r.h + 1) / 2) * scale}
                   unit={scale}
                   t0={meter}
+                  fire={effort}
+                  perfect={effort ? EFFORT_MISS : GREEN}
                 />
               );
             })()}
@@ -961,6 +1019,8 @@ export default function BaseballBoard({
                 key={`speed-${speedTag.at}`}
                 aria-live="polite"
                 data-flip={speedTag.left}
+                // 전력투구였으면 구속이 불꽃색 (상대도 공이 닿은 뒤에야 앎)
+                data-fire={levelOf(speedTag.pitch) === MAX_EFFORT}
               >
                 <b>{speedOf(speedTag.kmh)}</b>
                 <small>{speedLabel()}</small>
@@ -1001,6 +1061,44 @@ export default function BaseballBoard({
                 {L(PITCH_NAMES[k], TYPE_EN[k])}
               </button>
             ))}
+            {meter === null ? (
+              <button
+                className="effort"
+                aria-label={L('전력투구', 'Max effort')}
+                role="switch"
+                aria-checked={effort}
+                data-on={effort}
+                disabled={!pitching}
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => setEffort((v) => !v)}
+              >
+                <SteadyLabel
+                  texts={[
+                    L('보통', 'Normal'),
+                    L('전력', 'Max'),
+                    L('취소', 'Cancel'),
+                  ]}
+                  show={effort ? 1 : 0}
+                />
+              </button>
+            ) : (
+              // 조준 모서리가 움직이는 동안: 같은 자리에서 던지기 취소
+              <button
+                className="effort cancel"
+                aria-label={L('던지기 취소', 'Cancel pitch')}
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => setMeter(null)}
+              >
+                <SteadyLabel
+                  texts={[
+                    L('보통', 'Normal'),
+                    L('전력', 'Max'),
+                    L('취소', 'Cancel'),
+                  ]}
+                  show={2}
+                />
+              </button>
+            )}
           </div>
           <button
             className="throw"

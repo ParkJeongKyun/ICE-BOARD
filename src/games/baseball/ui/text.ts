@@ -233,8 +233,8 @@ export function hintText({
             ? touch
               ? meter !== null
                 ? L(
-                    '모서리가 점에 붙을 때 [멈춰 던지기]',
-                    'Tap Release when the corners close on the dot'
+                    '모서리가 점에 붙을 때 [멈춰 던지기] · [취소]로 그만',
+                    'Tap Release when the corners close on the dot · Cancel to stop'
                   )
                 : L(
                     '경기장을 눌러 코스, 구종 고르고 [던지기]',
@@ -242,12 +242,12 @@ export function hintText({
                   )
               : meter !== null
                 ? L(
-                    '모서리가 점에 붙을 때 Space나 클릭',
-                    'Space/click when the corners close on the dot'
+                    '모서리가 점에 붙을 때 Space나 클릭 · Esc 취소',
+                    'Space/click when the corners close on the dot · Esc to cancel'
                   )
                 : L(
-                    '코스: 클릭·방향키 · 구종: 1·2·3 · 한 번 더 클릭해 던지기',
-                    'Spot: click/arrows · Pitch: 1·2·3 · click again to throw'
+                    '코스: 클릭·방향키 · 구종: 1·2·3 · 전력: 4 · 한 번 더 클릭해 던지기',
+                    'Spot: click/arrows · Pitch: 1·2·3 · Max: 4 · click again to throw'
                   )
             : batting
               ? touch
