@@ -44,6 +44,12 @@ const server = http
   })
   .listen(8080);
 const URL = 'http://localhost:8080/0x1ce/';
+/** 첫 화면에서 게임 열기: 다른 게임 화면에 있으면 먼저 게임 목록으로 */
+async function pickGame(p, name) {
+  const back = p.getByRole('button', { name: /게임 목록으로|Back to games/ });
+  if (await back.isVisible().catch(() => false)) await back.click();
+  await p.getByRole('button', { name, exact: true }).click();
+}
 await mkdir('/work/nat-lab/shots', { recursive: true });
 const shot = (page, name) =>
   page.screenshot({ path: `/work/nat-lab/shots/${name}.png` });
@@ -89,9 +95,9 @@ try {
   const a = await ctx.newPage();
   await a.goto(URL);
   // 처음 고른 게임은 야구: 오목으로 바꿔서
-  await a.getByRole('radio', { name: '오목' }).click();
+  await pickGame(a, '오목');
   await a
-    .getByRole('button', { name: '온라인 방 만들기', exact: true })
+    .getByRole('button', { name: '방 만들기', exact: true })
     .click();
   await a.waitForFunction(
     () =>
@@ -247,9 +253,9 @@ try {
   // 2) 장기: 졸을 마우스로 고르고 바로 앞 자리를 누름 (3D, 졸 그림이 그 자리를 덮음)
   const c = await browser.newPage({ viewport: { width: 1100, height: 900 } });
   await c.goto(URL);
-  await c.getByRole('radio', { name: '장기' }).click();
+  await pickGame(c, '장기');
   await c
-    .getByRole('button', { name: '한 화면에서 둘이', exact: true })
+    .getByRole('button', { name: '둘이 시작', exact: true })
     .click();
   await c.getByRole('button', { name: '마상마상', exact: true }).click();
   await c.getByRole('button', { name: '마상마상', exact: true }).click();
@@ -393,8 +399,8 @@ try {
   // 2-2) 체스 3D 끌어 놓기: 마우스는 커서가 가리키는 칸에, 손가락은 기물 발밑 (손가락 위) 칸에 놓임
   const ch = await browser.newPage({ viewport: { width: 1100, height: 900 } });
   await ch.goto(URL);
-  await ch.getByRole('radio', { name: '체스' }).click();
-  await ch.getByRole('button', { name: '한 화면에서 둘이', exact: true }).click();
+  await pickGame(ch, '체스');
+  await ch.getByRole('button', { name: '둘이 시작', exact: true }).click();
   await ch.waitForTimeout(500);
   const ccv = ch.locator('canvas[role=grid]');
   const grabC = () => ch.evaluate(() => { const cv = document.querySelector('canvas[role=grid]'); return Array.from(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data); });
@@ -511,8 +517,8 @@ try {
   // 4) 원카드: 컴퓨터와 몇 수 (낼 수 있는 카드를 내거나 받기)
   const d = await browser.newPage({ viewport: { width: 1100, height: 900 } });
   await d.goto(URL);
-  await d.getByRole('radio', { name: '원카드' }).click();
-  await d.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await pickGame(d, '원카드');
+  await d.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
   await d.waitForSelector('[aria-label="내 패"] button', { timeout: 10000 });
   let plays = 0;
   for (let k = 0; k < 12; k++) {
@@ -560,9 +566,9 @@ try {
   });
   const h = await ctx2.newPage();
   await h.goto(URL);
-  await h.getByRole('radio', { name: '원카드' }).click();
+  await pickGame(h, '원카드');
   await h
-    .getByRole('button', { name: '온라인 방 만들기', exact: true })
+    .getByRole('button', { name: '방 만들기', exact: true })
     .click();
   await h.waitForFunction(
     () =>
@@ -650,7 +656,7 @@ try {
     check(url.includes('github.com/ParkJeongKyun/ICE-BOARD/issues/new') && url.includes('template=bug_report.yml') && url.includes('environment='), `설정: 버그 제보가 GitHub 이슈 양식을 엶 (${url.slice(0, 80)})`);
   }
   await e.keyboard.press('Escape');
-  await e.getByRole('radio', { name: '체스' }).click();
+  await pickGame(e, '체스');
   await e.getByRole('button', { name: '규칙', exact: true }).click();
   check(
     (await e.locator('[role=dialog] img').count()) >= 12,
@@ -658,7 +664,7 @@ try {
   );
   await shot(e, 'rules-chess');
   await e.keyboard.press('Escape');
-  await e.getByRole('radio', { name: '장기' }).click();
+  await pickGame(e, '장기');
   await e.getByRole('button', { name: '규칙', exact: true }).click();
   await e.waitForTimeout(400);
   check(
@@ -674,8 +680,8 @@ try {
   await ph.goto(URL);
   await ph.waitForTimeout(500);
   await shot(ph, 'home-phone');
-  await ph.getByRole('radio', { name: '원카드' }).click();
-  await ph.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await pickGame(ph, '원카드');
+  await ph.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
   await ph.waitForSelector('[aria-label="내 패"] button', { timeout: 10000 });
   await ph.waitForTimeout(800);
   await shot(ph, 'onecard-phone');
@@ -689,10 +695,10 @@ try {
   // 7) 오셀로: 컴퓨터와 마우스로 몇 수 (둘 수 있는 칸 = 화면의 점은 캔버스라, 키보드 커서로 둘 수 있는 칸을 찾아 둠)
   const o = await browser.newPage({ viewport: { width: 1000, height: 900 } });
   await o.goto(URL);
-  await o.getByRole('radio', { name: '오셀로' }).click();
+  await pickGame(o, '오셀로');
   // 내 쪽 고르기: 백 (나중) → 컴퓨터 (흑)가 먼저 둠
-  await o.getByRole('radio', { name: '백', exact: true }).click();
-  await o.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await o.getByRole('radio', { name: '백(나중)', exact: true }).click();
+  await o.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
   await o.waitForTimeout(1500);
   const sideLabel = await o.locator('text=나(백)').count();
   check(sideLabel === 1, '쪽 고르기: 오셀로 백으로 시작 (컴퓨터가 흑)');
@@ -740,15 +746,15 @@ try {
   // 8) 배틀십: 배치 확정 → 상대 바다 몇 칸 쏘기
   const bs = await browser.newPage({ viewport: { width: 1100, height: 900 } });
   await bs.goto(URL);
-  await bs.getByRole('radio', { name: '배틀십' }).click();
+  await pickGame(bs, '배틀십');
   check(
     (await bs
-      .getByRole('button', { name: '한 화면에서 둘이', exact: true })
+      .getByRole('button', { name: '둘이 시작', exact: true })
       .count()) === 0,
     '배틀십엔 한 화면 둘이 없음'
   );
-  await bs.getByRole('radio', { name: '선공', exact: true }).click();
-  await bs.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await bs.getByRole('radio', { name: '먼저', exact: true }).click();
+  await bs.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
   await bs.getByRole('button', { name: '다시 놓기', exact: true }).click();
   await shot(bs, 'battle-place');
   await bs.getByRole('button', { name: '이대로 확정', exact: true }).click();
@@ -792,11 +798,11 @@ try {
   // 8) 야구: 컴퓨터와 (홈 = 먼저 던짐) 공 셋 던지기 → 원정 (먼저 침)으로 바꿔 공 하나 치기
   const bb = await browser.newPage({ viewport: { width: 1000, height: 900 } });
   await bb.goto(URL);
-  await bb.getByRole('radio', { name: '야구' }).click();
+  await pickGame(bb, '야구');
   // 한 화면 둘이가 안 되는 게임은 단추가 아예 없음 (비활성 대신 숨김)
-  check((await bb.getByRole('button', { name: /한 화면에서 둘이/ }).count()) === 0, '야구엔 한 화면 둘이 없음');
+  check((await bb.getByRole('button', { name: /둘이 시작/ }).count()) === 0, '야구엔 한 화면 둘이 없음');
   await bb.getByRole('radio', { name: '홈(먼저 던짐)' }).click();
-  await bb.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await bb.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
   // 판 시작: 내 선수 고르기 (좌투·사이드암, 구종 커브 → 체인지업: 직구·슬라이더·체인지업, 3번 키가 체인지업), 고르는 동안 컴퓨터도 기다림
   const pick = bb.getByRole('dialog', { name: '내 선수 고르기' });
   await pick.waitFor({ timeout: 10000 });
@@ -886,9 +892,9 @@ try {
   // 타자: 컴퓨터가 잇달아 던지는지 (두 번째 공에서 멈추던 버그), 키보드로 높이 맞추고 Space로 침
   await bb.evaluate(() => localStorage.clear());
   await bb.goto(URL + '?' + Math.random());
-  await bb.getByRole('radio', { name: '야구' }).click();
+  await pickGame(bb, '야구');
   await bb.getByRole('radio', { name: '원정(먼저 침)' }).click();
-  await bb.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await bb.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
   await playBall(bb);
   const movesNow = () => bb.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
   let swung = 0;
@@ -911,9 +917,9 @@ try {
   {
     const cp = await browser.newPage({ viewport: { width: 1000, height: 900 } });
     await cp.goto(URL);
-    await cp.getByRole('radio', { name: '야구' }).click();
+    await pickGame(cp, '야구');
     await cp.getByRole('radio', { name: '원정(먼저 침)' }).click();
-    await cp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+    await cp.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
     const aiMoves = () => cp.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
     // 내 선수를 고르는 동안 컴퓨터는 안 던짐
     await cp.waitForTimeout(6000);
@@ -930,9 +936,9 @@ try {
     const pc = await browser.newPage({ viewport: { width: 1000, height: 900 } });
     await pc.clock.install();
     await pc.goto(URL);
-    await pc.getByRole('radio', { name: '야구' }).click();
+    await pickGame(pc, '야구');
     await pc.getByRole('radio', { name: '홈(먼저 던짐)' }).click();
-    await pc.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+    await pc.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
     await playBall(pc);
     await pc.getByRole('button', { name: '던지기', exact: true }).waitFor({ timeout: 10000 });
     await pc.clock.fastForward(5_000);
@@ -943,16 +949,18 @@ try {
       await pc.clock.runFor(500);
       hurry = await pc.locator('[aria-label^="피치 클락"]').getAttribute('data-hurry');
     }
-    await pc.clock.fastForward(11_000);
+    // 마지막은 건너뛰지 않고 흘려보냄 (건너뛰면 시계를 다시 그리는 타이머가 가끔 한 번만 돌고 멈춘 것처럼 보임)
+    await pc.clock.runFor(11_000);
     // 위반 수가 저장될 때까지 시계를 조금씩 더 돌림 (그리기·저장이 한 박자 늦을 수 있음)
     for (let k = 0; k < 60; k++) {
       await pc.clock.runFor(500);
       const n = await pc.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves?.length ?? 0);
       if (n > 0) break;
     }
+    const left = (await pc.locator('[aria-label^="피치 클락"]').textContent().catch(() => ''))?.trim();
     const ball = await pc.locator('.dots[data-tone="ball"] i[data-on="true"]').count();
     const saved = await pc.evaluate(() => JSON.parse(localStorage.getItem('ice-board/save/ai') ?? 'null')?.moves ?? []);
-    check(hurry === 'true' && ball === 1 && saved[0] === 1, `야구 피치 클락: 10초 남으면 빨갛게, 2분이 지나면 볼 하나 (빨강 ${hurry}, 볼 ${ball}, 기록 ${JSON.stringify(saved)})`);
+    check(hurry === 'true' && ball === 1 && saved[0] === 1, `야구 피치 클락: 10초 남으면 빨갛게, 2분이 지나면 볼 하나 (빨강 ${hurry}, 볼 ${ball}, 기록 ${JSON.stringify(saved)}, 시계 '${left}')`);
     await pc.close();
   }
 
@@ -961,9 +969,9 @@ try {
     const mc = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ko-KR' });
     const mp = await mc.newPage();
     await mp.goto(URL);
-    await mp.getByRole('radio', { name: '야구' }).click();
+    await pickGame(mp, '야구');
     await mp.getByRole('radio', { name: '원정(먼저 침)' }).click();
-    await mp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+    await mp.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
     await playBall(mp);
     // 터치패드: 천천히 아래로 두 칸만큼 (한 칸 16px, 천천히라 가속 없음) 끌기 → 두 칸 아래
     const pad = mp.getByRole('group', { name: '배트 자리 터치패드' });
@@ -1005,9 +1013,9 @@ try {
     const pc2 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ko-KR' });
     const pp = await pc2.newPage();
     await pp.goto(URL);
-    await pp.getByRole('radio', { name: '야구' }).click();
+    await pickGame(pp, '야구');
     await pp.getByRole('radio', { name: '홈(먼저 던짐)' }).click();
-    await pp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+    await pp.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
     const pick = pp.getByRole('dialog', { name: '내 선수 고르기' });
     await pick.getByRole('button', { name: '커브 빼기', exact: true }).click();
     await pick.getByRole('button', { name: '스위퍼 고르기', exact: true }).click();
@@ -1037,8 +1045,8 @@ try {
     const gc = await browser.newContext({ viewport: { width: 1000, height: 900 }, locale: 'ko-KR' });
     const hp = await hc.newPage();
     await hp.goto(URL);
-    await hp.getByRole('radio', { name: '야구' }).click();
-    await hp.getByRole('button', { name: '온라인 방 만들기', exact: true }).click();
+    await pickGame(hp, '야구');
+    await hp.getByRole('button', { name: '방 만들기', exact: true }).click();
     await hp.waitForFunction(() => /^[A-Z0-9]{6}$/.test(document.querySelector('[aria-label="방 번호"]')?.textContent ?? ''), null, { timeout: 20000 });
     const room = (await hp.locator('[aria-label="방 번호"]').textContent()).trim();
     const gp = await gc.newPage();
@@ -1113,7 +1121,7 @@ try {
   // 9) 테트리스 (혼자 하기): 시작 → 이동·회전·바로 떨어뜨리기로 점수 → 일시정지·계속
   const tt = await browser.newPage({ viewport: { width: 1000, height: 900 } });
   await tt.goto(URL);
-  await tt.getByRole('radio', { name: '테트리스' }).click();
+  await pickGame(tt, '테트리스');
   await tt.getByRole('button', { name: '테트리스 시작', exact: true }).click();
   await tt.waitForSelector('canvas[role=img]');
   for (let k = 0; k < 8; k++) {
@@ -1136,7 +1144,7 @@ try {
     const tc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'ko-KR' });
     const tp = await tc.newPage();
     await tp.goto(URL);
-    await tp.getByRole('radio', { name: '테트리스' }).click();
+    await pickGame(tp, '테트리스');
     await tp.getByRole('button', { name: '테트리스 시작', exact: true }).click();
     await tp.waitForSelector('canvas[role=img]');
     const scoreNow = async () => +(await tp.locator('header span:has-text("점수") b').first().textContent()).replace(/,/g, '');
@@ -1169,8 +1177,8 @@ try {
     let loads = 0;
     fp.on('load', () => loads++);
     await fp.goto(URL);
-    await fp.getByRole('radio', { name: '오셀로' }).click();
-    await fp.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+    await pickGame(fp, '오셀로');
+    await fp.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
     const alert = fp.getByRole('alert').filter({ hasText: '화면을 불러오지 못했어요' });
     await alert.waitFor({ timeout: 15000 });
     check(loads >= 2 && (await alert.getByRole('button', { name: '새로고침' }).count()) === 1,
@@ -1178,44 +1186,16 @@ try {
     await fc.close();
   }
 
-  // 9-3) 같은 와이파이 연결: 켜기 전엔 연결 후보가 xxxx.local (내부 IP 숨김), 마이크 권한을 받고 나면 진짜 내부 IP
+  // 9-3) 같은 와이파이 연결 (마이크 권한으로 내부 IP 보이기)은 뺐음: 방 화면에 그 칸이 없음
   {
-    const fb = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
-    const lc = await fb.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR' });
-    const lp = watch(await lc.newPage());
+    const lp = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await lp.goto(URL);
-    const hosts = () => lp.evaluate(async () => {
-      const pc = new RTCPeerConnection();
-      pc.createDataChannel('x');
-      const out = [];
-      // onicecandidate (PeerJS 방식)과 addEventListener 두 길 모두 거르는지
-      pc.onicecandidate = (e) => e.candidate && / typ host/.test(e.candidate.candidate) && out.push(e.candidate.address ?? '');
-      pc.addEventListener('icecandidate', (e) => e.candidate && / typ host/.test(e.candidate.candidate) && out.push(e.candidate.address ?? ''));
-      await pc.setLocalDescription(await pc.createOffer());
-      await new Promise((r) => setTimeout(r, 1200));
-      pc.close();
-      return out;
-    });
-    const before = await hosts();
+    await pickGame(lp, '오목');
     await lp.getByRole('button', { name: '방 들어가기', exact: true }).click();
-    // 권한 창에서 '허용'을 누른 것처럼
-    await lc.grantPermissions(['microphone'], { origin: new globalThis.URL(URL).origin });
-    await lp.getByRole('button', { name: '같은 와이파이 연결 켜기' }).click();
-    await lp.getByText('같은 와이파이 연결 켜짐').waitFor({ timeout: 5000 });
-    const after = await hosts();
-    await shot(lp, 'lan-on');
-    check(before.every((a) => a.endsWith('.local')) && after.length > 0 && after.every((a) => !a.endsWith('.local')),
-      `같은 와이파이 연결: 켜기 전 후보 ${JSON.stringify(before)} → 켠 뒤 ${JSON.stringify(after)} (내부 IP)`);
-    // 끄기: 마이크 권한이 남아 있어도 이 앱은 진짜 내부 주소 후보를 내보내지 않음, 새로 들어와도 꺼진 채
-    await lp.getByRole('switch', { name: '같은 와이파이 연결' }).click();
-    await lp.getByRole('button', { name: '같은 와이파이 연결 켜기' }).waitFor({ timeout: 5000 });
-    const off = await hosts();
-    await lp.reload();
-    await lp.getByRole('button', { name: '방 들어가기', exact: true }).click();
-    const stillOff = await lp.getByRole('button', { name: '같은 와이파이 연결 켜기' }).waitFor({ timeout: 5000 }).then(() => true, () => false);
-    check(off.every((a) => a.endsWith('.local')) && stillOff,
-      `같은 와이파이 연결 끄기: 끈 뒤 후보 ${JSON.stringify(off)} (내부 IP 없음), 새로 고쳐도 꺼짐 ${stillOff}`);
-    await fb.close();
+    await lp.waitForTimeout(800);
+    const lan = await lp.getByText(/같은 와이파이 연결/).count();
+    check(lan === 0, `방 화면에 같은 와이파이 연결 칸 없음 (${lan})`);
+    await lp.close();
   }
 
   // 9-4) 초대 링크 미리 보기: 게임 초대 페이지 (i/체스.html)는 og 태그 (제목·그림)를 갖고, 열면 # 뒤를 들고 본 화면 방 들어가기로
@@ -1246,8 +1226,8 @@ try {
   // 채팅 화면: 팝업 (넓은 화면은 오른쪽 아래 작은 창, 휴대폰은 아래 시트), 열고 닫아도 판은 그대로
   const w = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   await w.goto(URL);
-  await w.getByRole('radio', { name: '오목' }).click();
-  await w.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await pickGame(w, '오목');
+  await w.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
   await w.waitForTimeout(400);
   const boardBox = () => w.locator('canvas[role=grid]').boundingBox();
   const before2 = JSON.stringify(await boardBox());
@@ -1300,8 +1280,8 @@ try {
     deviceScaleFactor: 2,
   });
   await ph2.goto(URL);
-  await ph2.getByRole('radio', { name: '오목' }).click();
-  await ph2.getByRole('button', { name: '컴퓨터와 하기', exact: true }).click();
+  await pickGame(ph2, '오목');
+  await ph2.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
   await ph2.getByRole('button', { name: /^채팅/ }).click();
   await ph2.keyboard.type('휴대폰 채팅');
   await ph2.keyboard.press('Enter');
@@ -1317,12 +1297,12 @@ try {
   await en.goto(URL);
   await en.waitForSelector('h1');
   const lang = await en.evaluate(() => document.documentElement.lang);
-  const enOk = await en.getByRole('button', { name: /computer/i }).count();
+  const enOk = await en.getByRole('button', { name: 'Settings', exact: true }).count();
   await shot(en, 'home-en');
   await en.getByRole('button', { name: 'Settings', exact: true }).click();
   await en.getByRole('radio', { name: '한국어' }).click();
   await en.keyboard.press('Escape');
-  const koOk = await en.getByRole('button', { name: '컴퓨터와 하기', exact: true }).count();
+  const koOk = await en.getByRole('button', { name: '설정', exact: true }).count();
   check(lang === 'en' && enOk > 0 && koOk === 1, `영어: 기기 말이 영어면 영어 화면 (lang=${lang}), 설정에서 한국어로 바꾸면 바로 바뀜`);
 } catch (e) {
   console.log('ERROR', e.message);

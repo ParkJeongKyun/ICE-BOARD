@@ -28,8 +28,8 @@ const URL = 'http://localhost:8088/0x1ce/';
 /** 화면 말: 한국어·영어 (영어 글은 더 길어 잘리기 쉬움), LANG_AUDIT=ko 또는 en으로 하나만 */
 const LANGS = (process.env.LANG_AUDIT ?? 'ko,en').split(',');
 const T = {
-  ko: { baseball: '야구', home: '홈(먼저 던짐)', away: '원정(먼저 침)', cpu: '컴퓨터와 하기', play: '이 선수로 시작', pitch: /던지기/, pitchIdle: /^던지기$/, pull: '당겨치기', settings: '설정', rules: '규칙', derby: /홈런더비/, derbyStart: /홈런더비 시작/ },
-  en: { baseball: 'Baseball', home: 'Home (pitch first)', away: 'Away (bat first)', cpu: 'Play vs computer', play: 'Play ball', pitch: /Pitch|Release/, pitchIdle: /^Pitch$/, pull: 'Pull', settings: 'Settings', rules: 'Rules', derby: /Home Run Derby/, derbyStart: /Start Home Run Derby/ },
+  ko: { baseball: '야구', home: '홈(먼저 던짐)', away: '원정(먼저 침)', cpu: '컴퓨터와 시작', play: '이 선수로 시작', pitch: /던지기/, pitchIdle: /^던지기$/, pull: '당겨치기', settings: '설정', rules: '규칙', derby: /홈런더비/, derbyStart: /홈런더비 시작/ },
+  en: { baseball: 'Baseball', home: 'Home (pitch first)', away: 'Away (bat first)', cpu: 'Start vs computer', play: 'Play ball', pitch: /Pitch|Release/, pitchIdle: /^Pitch$/, pull: 'Pull', settings: 'Settings', rules: 'Rules', derby: /Home Run Derby/, derbyStart: /Start Home Run Derby/ },
 };
 await mkdir(SHOTS, { recursive: true });
 
@@ -83,6 +83,8 @@ const scan = (page) =>
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       if (el.closest('[aria-hidden="true"]')) continue;
+      // 화면 읽기 전용 글 (1×1로 숨김)은 일부러 잘라 둔 것
+      if (r.width <= 1 || r.height <= 1) continue;
       const text = (el.innerText || '').trim();
       // 글이 칸보다 김 (잘리거나 … )
       if (text && el.children.length === 0 && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2) &&
@@ -120,6 +122,8 @@ const shifts = (a, b) => {
     if (!b[k]) continue;
     const p = a[k];
     const q = b[k];
+    // 가운데 맞춘 글이 바뀌기만 함 (같은 줄, 같은 높이): 글 칸 너비만 달라지고 다른 것은 안 움직임
+    if (p.t !== q.t && Math.abs(p.y - q.y) <= 1 && Math.abs(p.h - q.h) <= 1 && Math.abs(p.x + p.w / 2 - (q.x + q.w / 2)) <= 2) continue;
     const moved = Math.abs(p.x - q.x) > 1 || Math.abs(p.y - q.y) > 1;
     const sized = Math.abs(p.w - q.w) > 1 || Math.abs(p.h - q.h) > 1;
     if (moved || sized)
@@ -146,7 +150,7 @@ for (const d0 of DEVICES) {
     await step('첫 화면', '0-home');
 
     // 야구: 홈 (먼저 던짐)
-    await page.getByRole('radio', { name: t.baseball }).click();
+    await page.getByRole('button', { name: t.baseball, exact: true }).click();
     await page.waitForTimeout(200);
     await step('첫 화면 (야구 고름)', '1-home-baseball');
     await page.getByRole('radio', { name: t.home }).click();
@@ -181,7 +185,7 @@ for (const d0 of DEVICES) {
     await page.goto(URL + '?' + Math.random());
     await page.evaluate(() => localStorage.removeItem('ice-board/save/ai'));
     await page.goto(URL + '?' + Math.random());
-    await page.getByRole('radio', { name: t.baseball }).click();
+    await page.getByRole('button', { name: t.baseball, exact: true }).click();
     await page.getByRole('radio', { name: t.away }).click();
     await page.getByRole('button', { name: t.cpu, exact: true }).click();
     await page.getByRole('button', { name: t.play }).click();
@@ -214,7 +218,7 @@ for (const d0 of DEVICES) {
     // 홈런더비: 시작 → 선수 고르기 → 스윙 몇 번 (출렁임·잘림), 하던 판이 이어서 열리지 않게 저장을 지우고
     await page.evaluate(() => localStorage.clear());
     await page.goto(URL + '?' + Math.random());
-    await page.getByRole('radio', { name: t.derby }).first().click();
+    await page.getByRole('button', { name: t.derby, exact: true }).click();
     await page.waitForTimeout(300);
     await step('첫 화면 (홈런더비 고름)', 'a-derby-home');
     await page.getByRole('button', { name: t.derbyStart }).click();

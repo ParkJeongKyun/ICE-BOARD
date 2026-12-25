@@ -50,16 +50,16 @@ let finished = 0;
 let runs = 0;
 for (const [vname, opts] of Object.entries(VIEWS)) {
   for (const [id, name] of GAMES) {
-    for (const mode of ['컴퓨터와 하기', '한 화면에서 둘이']) {
-      if (mode === '한 화면에서 둘이' && (QUICK || ['onecard', 'battle', 'baseball'].includes(id))) continue;
+    for (const mode of ['컴퓨터와 시작', '둘이 시작']) {
+      if (mode === '둘이 시작' && (QUICK || ['onecard', 'battle', 'baseball'].includes(id))) continue;
       const ctx = await browser.newContext(opts);
       const page = await ctx.newPage();
-      const tag = `${vname}/${id}/${mode === '컴퓨터와 하기' ? 'ai' : 'local'}`;
+      const tag = `${vname}/${id}/${mode === '컴퓨터와 시작' ? 'ai' : 'local'}`;
       page.on('pageerror', (e) => errors.push(`${tag}: ${e.message}`));
       page.on('console', (m) => m.type() === 'error' && errors.push(`${tag} console: ${m.text().slice(0, 160)}`));
       await page.goto(URL);
       await page.getByRole('radio', { name }).click();
-      if (mode === '컴퓨터와 하기') await page.getByRole('radio', { name: '쉬움' }).click().catch(() => {});
+      if (mode === '컴퓨터와 시작') await page.getByRole('radio', { name: '쉬움' }).click().catch(() => {});
       await page.getByRole('button', { name: mode, exact: true }).click();
       await sleep(500);
       runs++;
@@ -120,7 +120,7 @@ for (const [vname, opts] of Object.entries(VIEWS)) {
   page.on('pageerror', (e) => errors.push(`${vname}/tetris: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${vname}/tetris console: ${m.text().slice(0, 160)}`));
   await page.goto(URL);
-  await page.getByRole('radio', { name: '테트리스' }).click();
+  await page.getByRole('button', { name: '테트리스', exact: true }).click();
   await page.getByRole('button', { name: '테트리스 시작', exact: true }).click();
   await sleep(400);
   const keys = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'x', 'z', 'c', ' ', 'p'];

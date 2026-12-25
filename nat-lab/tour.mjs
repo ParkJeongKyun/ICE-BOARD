@@ -82,7 +82,7 @@ for (const [vname, opts] of Object.entries(views)) {
     await shot(`10-${id}-rules`);
     await page.keyboard.press('Escape');
     await page
-      .getByRole('button', { name: '컴퓨터와 하기', exact: true })
+      .getByRole('button', { name: '컴퓨터와 시작', exact: true })
       .click();
     await sleep(1200);
     // 진행 중 모습: 판마다 몇 수 (상차림·배치는 버튼으로)
@@ -112,7 +112,7 @@ for (const [vname, opts] of Object.entries(views)) {
   // 온라인: 방 만들기 (P2P·서버로 연결)·방 들어가기
   await home(page);
   await page
-    .getByRole('button', { name: '온라인 방 만들기', exact: true })
+    .getByRole('button', { name: '방 만들기', exact: true })
     .click();
   await sleep(4000);
   await shot('30-room-host');
@@ -126,9 +126,9 @@ for (const [vname, opts] of Object.entries(views)) {
   await shot('32-room-guest');
   // 결과 창: 오목 한 화면 둘이로 다섯 줄
   await home(page);
-  await page.getByRole('radio', { name: '오목' }).click();
+  await page.getByRole('button', { name: '오목', exact: true }).click();
   await page
-    .getByRole('button', { name: '한 화면에서 둘이', exact: true })
+    .getByRole('button', { name: '둘이 시작', exact: true })
     .click();
   await sleep(500);
   const cv = page.locator('canvas[role=grid]');
@@ -150,7 +150,7 @@ for (const [vname, opts] of Object.entries(views)) {
   const ctx = await browser.newContext(opts);
   const page = await ctx.newPage();
   await home(page);
-  await page.getByRole('radio', { name: '테트리스' }).click();
+  await page.getByRole('button', { name: '테트리스', exact: true }).click();
   await page.screenshot({ path: `${OUT}/${vname}-05-home-tetris.png`, fullPage: true });
   await page.getByRole('button', { name: '테트리스 시작', exact: true }).click();
   await sleep(400);
@@ -172,7 +172,7 @@ for (const [vname, opts] of Object.entries(views)) {
   await page.goto(URL + '?' + Math.random());
   await page.waitForSelector('h1');
   await page.screenshot({ path: `${OUT}/en-01-home.png`, fullPage: true });
-  await page.getByRole('radio', { name: /chess/i }).first().click();
+  await page.getByRole('button', { name: /^chess$/i }).first().click();
   await page.getByRole('button', { name: /computer/i }).first().click();
   await sleep(1200);
   await page.screenshot({ path: `${OUT}/en-20-chess.png`, fullPage: true });
@@ -186,7 +186,7 @@ for (const [vname, opts] of Object.entries(views)) {
   const ctx = await browser.newContext(views.phone);
   const page = await ctx.newPage();
   await home(page);
-  await page.getByRole('radio', { name: '테트리스' }).click();
+  await page.getByRole('button', { name: '테트리스', exact: true }).click();
   await page.getByRole('button', { name: '테트리스 시작', exact: true }).click();
   await sleep(400);
   await page.getByRole('button', { name: '일시정지' }).click();
@@ -205,7 +205,7 @@ for (const [vname, opts] of Object.entries(views)) {
   await page.goto(URL);
   await page.evaluate(() => localStorage.clear());
   await page.goto(URL + '?' + Math.random());
-  await page.getByRole('radio', { name: 'Tetris' }).click();
+  await page.getByRole('button', { name: 'Tetris', exact: true }).click();
   await page.getByRole('button', { name: /start tetris/i }).click();
   await sleep(600);
   await page.screenshot({ path: `${OUT}/en-60-tetris.png`, fullPage: true });
@@ -216,8 +216,8 @@ for (const [vname, opts] of Object.entries(views)) {
   const ctx = await browser.newContext(views.phone);
   const h = await ctx.newPage();
   await home(h);
-  await h.getByRole('radio', { name: '체스' }).click();
-  await h.getByRole('button', { name: '온라인 방 만들기', exact: true }).click();
+  await h.getByRole('button', { name: '체스', exact: true }).click();
+  await h.getByRole('button', { name: '방 만들기', exact: true }).click();
   await h.waitForFunction(() => /^[A-Z0-9]{6}$/.test(document.querySelector('[aria-label="방 번호"]')?.textContent ?? ''), null, { timeout: 20000 });
   const room = (await h.locator('[aria-label="방 번호"]').textContent()).trim();
   const g = await ctx.newPage();
