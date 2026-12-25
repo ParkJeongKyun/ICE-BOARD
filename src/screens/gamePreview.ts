@@ -54,3 +54,30 @@ const STILL: Record<PickId, string> = {
 
 export const previewImg = (g: PickId) => IMG[g];
 export const previewStill = (g: PickId) => STILL[g];
+
+/** 미리 받은 그림 (받는 중인 것까지): 같은 그림을 두 번 받지 않게, 그리고 받는 동안 브라우저가 버리지 않게 */
+const fetched = new Map<string, HTMLImageElement>();
+function fetchImg(url: string) {
+  if (fetched.has(url)) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = url;
+  fetched.set(url, img);
+}
+/** 움직이는 그림을 미리 받아도 되는지: 데이터 절약 모드·느린 연결이면 누를 때만 */
+const roomy = () => {
+  const c = (
+    navigator as { connection?: { saveData?: boolean; effectiveType?: string } }
+  ).connection;
+  return !c?.saveData && !/2g/.test(c?.effectiveType ?? '');
+};
+/** 게임 칸에 손가락·마우스가 닿음: 그 게임 화면의 움직이는 그림부터 받기 시작 (누르기 전에) */
+export const warmPreview = (g: PickId) => fetchImg(IMG[g]);
+/**
+ * 게임 목록이 뜬 뒤 쉬는 틈에: 멈춘 그림 (작음) 먼저 전부, 넉넉한 연결이면 움직이는 그림도 차례로
+ * → 게임 화면을 열 때 그림 칸이 비었다 뜨며 깜빡이지 않게
+ */
+export function preloadPreviews(order: PickId[]) {
+  order.forEach((g) => fetchImg(STILL[g]));
+  if (roomy()) order.forEach((g) => fetchImg(IMG[g]));
+}

@@ -30,7 +30,13 @@ import { L, getLang } from '../app/i18n';
 import { openBugReport } from '../app/bugReport';
 import { distText, useDistUnit } from '../app/units';
 import { gameIcon } from './gameIcon';
-import { previewImg, previewStill } from './gamePreview';
+import {
+  preloadPreviews,
+  previewImg,
+  previewStill,
+  warmPreview,
+} from './gamePreview';
+import { whenIdle } from '../components/lazyLoad';
 import AsciiLogo from './AsciiLogo';
 import { isFontReady, whenFontReady } from '../games/janggi/pixel';
 import Rules from './Rules';
@@ -111,6 +117,8 @@ export default function Home({
     setOpen(true);
     history.pushState({ iceBoardGame: g }, '');
   };
+  // 게임 목록이 뜬 뒤 쉬는 틈에 미리보기 그림을 받아 둠 (게임 화면을 열 때 그림이 늦게 떠 깜빡이지 않게)
+  useEffect(() => whenIdle(() => preloadPreviews(PICK_ORDER)), []);
   // 키보드로 오가도 초점이 제자리에: 게임 화면은 뒤로 단추, 격자는 방금 연 게임
   const wasOpen = useRef(open);
   useEffect(() => {
@@ -213,6 +221,9 @@ export default function Home({
                 key={g}
                 className="game"
                 data-game={g}
+                onPointerEnter={() => warmPreview(g)}
+                onPointerDown={() => warmPreview(g)}
+                onFocus={() => warmPreview(g)}
                 onClick={() => openGame(g)}
               >
                 <img src={gameIcon(g, font)} alt="" />
@@ -251,7 +262,12 @@ export default function Home({
               media="(prefers-reduced-motion: reduce)"
               srcSet={previewStill(kind)}
             />
-            <img src={previewImg(kind)} alt="" />
+            {/* 움직이는 그림이 오기 전에도 빈칸이 아니게: 멈춘 그림을 밑에 깔아 둠 */}
+            <img
+              src={previewImg(kind)}
+              alt=""
+              style={{ backgroundImage: `url(${previewStill(kind)})` }}
+            />
           </picture>
         </figure>
       )}
@@ -597,8 +613,11 @@ const Wrap = styled.main`
         height: 10rem;
       }
       object-fit: contain;
-      /* 판 장면의 바탕 (화면 바탕색)과 같게: 그림 둘레가 이어져 보이게 */
-      background: ${C.bg};
+      /* 판 장면의 바탕 (화면 바탕색)과 같게: 그림 둘레가 이어져 보이게, 멈춘 그림은 움직이는 그림과 같은 자리·크기로 밑에 */
+      background-color: ${C.bg};
+      background-position: center;
+      background-size: contain;
+      background-repeat: no-repeat;
     }
   }
   /* 게임 격자: 휴대폰 3칸, 넓으면 5칸 (10개가 두 줄) */
