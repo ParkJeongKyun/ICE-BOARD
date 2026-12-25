@@ -50,8 +50,8 @@ let finished = 0;
 let runs = 0;
 for (const [vname, opts] of Object.entries(VIEWS)) {
   for (const [id, name] of GAMES) {
-    for (const mode of ['컴퓨터와 시작', '둘이 시작']) {
-      if (mode === '둘이 시작' && (QUICK || ['onecard', 'battle', 'baseball'].includes(id))) continue;
+    for (const mode of ['컴퓨터와 시작', '한 기기에서 둘이 시작']) {
+      if (mode === '한 기기에서 둘이 시작' && (QUICK || ['onecard', 'battle', 'baseball'].includes(id))) continue;
       const ctx = await browser.newContext(opts);
       const page = await ctx.newPage();
       const tag = `${vname}/${id}/${mode === '컴퓨터와 시작' ? 'ai' : 'local'}`;

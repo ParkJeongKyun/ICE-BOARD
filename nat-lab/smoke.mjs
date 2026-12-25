@@ -255,7 +255,7 @@ try {
   await c.goto(URL);
   await pickGame(c, '장기');
   await c
-    .getByRole('button', { name: '둘이 시작', exact: true })
+    .getByRole('button', { name: '한 기기에서 둘이 시작', exact: true })
     .click();
   await c.getByRole('button', { name: '마상마상', exact: true }).click();
   await c.getByRole('button', { name: '마상마상', exact: true }).click();
@@ -400,7 +400,7 @@ try {
   const ch = await browser.newPage({ viewport: { width: 1100, height: 900 } });
   await ch.goto(URL);
   await pickGame(ch, '체스');
-  await ch.getByRole('button', { name: '둘이 시작', exact: true }).click();
+  await ch.getByRole('button', { name: '한 기기에서 둘이 시작', exact: true }).click();
   await ch.waitForTimeout(500);
   const ccv = ch.locator('canvas[role=grid]');
   const grabC = () => ch.evaluate(() => { const cv = document.querySelector('canvas[role=grid]'); return Array.from(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data); });
@@ -749,7 +749,7 @@ try {
   await pickGame(bs, '배틀십');
   check(
     (await bs
-      .getByRole('button', { name: '둘이 시작', exact: true })
+      .getByRole('button', { name: '한 기기에서 둘이 시작', exact: true })
       .count()) === 0,
     '배틀십엔 한 화면 둘이 없음'
   );
@@ -800,7 +800,7 @@ try {
   await bb.goto(URL);
   await pickGame(bb, '야구');
   // 한 화면 둘이가 안 되는 게임은 단추가 아예 없음 (비활성 대신 숨김)
-  check((await bb.getByRole('button', { name: /둘이 시작/ }).count()) === 0, '야구엔 한 화면 둘이 없음');
+  check((await bb.getByRole('button', { name: /한 기기에서 둘이 시작/ }).count()) === 0, '야구엔 한 화면 둘이 없음');
   await bb.getByRole('radio', { name: '홈(먼저 던짐)' }).click();
   await bb.getByRole('button', { name: '컴퓨터와 시작', exact: true }).click();
   // 판 시작: 내 선수 고르기 (좌투·사이드암, 구종 커브 → 체인지업: 직구·슬라이더·체인지업, 3번 키가 체인지업), 고르는 동안 컴퓨터도 기다림

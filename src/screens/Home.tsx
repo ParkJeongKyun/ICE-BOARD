@@ -30,7 +30,7 @@ import { L, getLang } from '../app/i18n';
 import { openBugReport } from '../app/bugReport';
 import { distText, useDistUnit } from '../app/units';
 import { gameIcon } from './gameIcon';
-import { previewImg, previewStill, previewText } from './gamePreview';
+import { previewImg, previewStill } from './gamePreview';
 import AsciiLogo from './AsciiLogo';
 import { isFontReady, whenFontReady } from '../games/janggi/pixel';
 import Rules from './Rules';
@@ -244,7 +244,7 @@ export default function Home({
       )}
 
       {open && (
-        // 무슨 게임인지: 실제로 노는 장면 (움직이는 그림) + 한 줄 설명
+        // 무슨 게임인지: 실제로 노는 장면 (움직이는 그림)
         <figure className="preview">
           <picture>
             <source
@@ -253,7 +253,6 @@ export default function Home({
             />
             <img src={previewImg(kind)} alt="" />
           </picture>
-          <figcaption>{previewText(kind)}</figcaption>
         </figure>
       )}
 
@@ -279,11 +278,15 @@ export default function Home({
           {/* 한 기기에서 둘이가 안 되는 게임 (패·배치를 숨겨야 하는 원카드·배틀십, 야구)은 칸을 안 보임 */}
           {GAMES[game].hotSeat && (
             <Mode
+              inline
               title={L('한 기기에서 둘이', 'Two players, one device')}
               desc={L('기기 하나로 번갈아 둬요.', 'Take turns on this device.')}
             >
-              <Button onClick={() => onPick('local')}>
-                {L('둘이 시작', 'Start')}
+              <Button
+                aria-label={L('한 기기에서 둘이 시작', 'Start two players')}
+                onClick={() => onPick('local')}
+              >
+                {L('시작', 'Start')}
               </Button>
             </Mode>
           )}
@@ -315,8 +318,11 @@ export default function Home({
                 onPick={onSide}
               />
             </div>
-            <Button onClick={() => start('ai')}>
-              {L('컴퓨터와 시작', 'Start vs computer')}
+            <Button
+              aria-label={L('컴퓨터와 시작', 'Start vs computer')}
+              onClick={() => start('ai')}
+            >
+              {L('시작', 'Start')}
             </Button>
           </Mode>
         </>
@@ -436,17 +442,25 @@ const LEVELS = Object.keys(LEVEL_NAME) as Level[];
 function Mode({
   title,
   desc,
+  inline = false,
   children,
 }: {
   title: string;
   desc?: string;
+  /** 한 줄로: 왼쪽 제목·설명, 오른쪽 단추 (단추 하나뿐인 칸, 세로 자리를 아낌) */
+  inline?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
-  return (
-    <section className="mode" aria-labelledby={id}>
+  const head = (
+    <>
       <h2 id={id}>{title}</h2>
       {desc && <p className="desc">{desc}</p>}
+    </>
+  );
+  return (
+    <section className="mode" data-inline={inline} aria-labelledby={id}>
+      {inline ? <div className="head">{head}</div> : head}
       {children}
     </section>
   );
@@ -578,15 +592,13 @@ const Wrap = styled.main`
       display: block;
       width: 100%;
       height: 11rem;
+      /* 휴대폰: 세 칸이 한 화면에 들어오게 그림은 낮게 */
+      @media (max-width: 640px) {
+        height: 10rem;
+      }
       object-fit: contain;
       /* 판 장면의 바탕 (화면 바탕색)과 같게: 그림 둘레가 이어져 보이게 */
       background: ${C.bg};
-    }
-    figcaption {
-      font-size: 0.88em;
-      line-height: 1.45;
-      color: ${C.sub};
-      word-break: keep-all;
     }
   }
   /* 게임 격자: 휴대폰 3칸, 넓으면 5칸 (10개가 두 줄) */
@@ -679,8 +691,8 @@ const Wrap = styled.main`
   .mode {
     display: flex;
     flex-direction: column;
-    gap: 0.6em;
-    padding: 0.9em 0.9em 0.6em;
+    gap: 0.5em;
+    padding: 0.75em 0.8em 0.5em;
     background: ${C.panelSoft};
     h2 {
       margin: 0;
@@ -697,6 +709,27 @@ const Wrap = styled.main`
     }
     > button {
       min-height: 3em;
+    }
+    /* 한 줄 칸: 제목·설명 | 단추 */
+    &[data-inline='true'] {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.8em;
+      .head {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.2em;
+      }
+      .desc {
+        margin: 0;
+      }
+      > button {
+        flex: none;
+        min-width: 7.5em;
+        min-height: 2.8em;
+      }
     }
     .best {
       margin: 0;
@@ -736,6 +769,33 @@ const Wrap = styled.main`
     .game img {
       width: 60px;
       height: 45px;
+    }
+  }
+  /* 게임 화면이 낮은 휴대폰 (아이폰 SE·주소창이 큰 브라우저)에서도 스크롤 없이: 간격·그림을 더 줄임 */
+  &[data-view='game'] {
+    @media (max-width: 640px) {
+      gap: 0.7em;
+      padding-top: max(0.8em, env(safe-area-inset-top));
+      header {
+        margin-bottom: 0;
+      }
+    }
+    @media (max-width: 640px) and (max-height: 760px) {
+      .preview img {
+        height: 8rem;
+      }
+    }
+    /* 낮은 노트북 화면 (720px쯤) */
+    @media (min-width: 641px) and (max-height: 800px) {
+      gap: 0.7em;
+      .preview img {
+        height: 10rem;
+      }
+    }
+    @media (max-width: 640px) and (max-height: 680px) {
+      .preview img {
+        height: 6.5rem;
+      }
     }
   }
 `;

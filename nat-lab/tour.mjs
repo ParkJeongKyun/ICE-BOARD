@@ -128,7 +128,7 @@ for (const [vname, opts] of Object.entries(views)) {
   await home(page);
   await page.getByRole('button', { name: '오목', exact: true }).click();
   await page
-    .getByRole('button', { name: '둘이 시작', exact: true })
+    .getByRole('button', { name: '한 기기에서 둘이 시작', exact: true })
     .click();
   await sleep(500);
   const cv = page.locator('canvas[role=grid]');
