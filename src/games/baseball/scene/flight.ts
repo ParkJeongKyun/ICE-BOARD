@@ -57,9 +57,14 @@ export function pitchAt(
   hand = 0,
   slot = 0
 ): V {
-  T ??= flightTime(kmhOf(type, 2, slot), slot);
+  const T0 = flightTime(kmhOf(type, 2, slot), slot);
+  T ??= T0;
+  // 회전이 만드는 힘은 빠르기의 제곱에 비례: 표의 가속 (가운데 구속)에서 중력을 뺀 몫을 (빠르기 비)²만큼
+  //  → 같은 구종이면 빠르든 느리든 휘는 양은 거의 같음 (실제처럼), 중력만큼 떨어지는 것은 느릴수록 더
+  const k = (T0 / T) ** 2;
   const acc = ACC[slot][type];
-  const a: V = hand ? [-acc[0], acc[1], acc[2]] : [...acc];
+  const spin: V = [acc[0] * k, (acc[1] + GRAVITY) * k - GRAVITY, acc[2] * k];
+  const a: V = hand ? [-spin[0], spin[1], spin[2]] : spin;
   const to = targetOf(zone);
   const from = releasePoint(hand, slot);
   // 공기 저항: 날아가는 쪽 반대로 고르게 느려짐 (놓을 때 빠르기의 PITCH_SLOW만큼 홈에서 느림): 처음엔 빨리, 홈 앞에선 조금 느리게 다가옴
