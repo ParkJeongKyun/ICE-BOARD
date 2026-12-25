@@ -83,6 +83,14 @@ export function useReplay(
    * 공수 교대 때는 더 길게 쉬고 그동안 배트도 숨김 ('turn': 투수·타자 그림이 겹치지 않게)
    */
   const [rest, setRest] = useState<'play' | 'turn' | null>(null);
+  /**
+   * 공수 교대인데 방금 승부 (공·타구)가 아직 끝나지 않음: 그동안은 그 승부의 투수·타자를 그대로 그림
+   * (세 번째 아웃 타구가 날아가는 중에 새 투수로 바뀌거나 타자가 사라지지 않게), 끝나면 교대
+   */
+  const [holdSides, setHoldSides] = useState(false);
+  const sideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
   /** 쉼이 끝나는 때 (performance.now): 다음 투구·와인드업은 이 뒤에 */
   const restUntil = useRef(0);
 
@@ -113,6 +121,7 @@ export function useReplay(
     () => () => {
       clearTimeout(restTimer.current);
       clearTimeout(turnTimer.current);
+      clearTimeout(sideTimer.current);
     },
     []
   );
@@ -152,6 +161,8 @@ export function useReplay(
       };
       restFor(0, false);
       clearTimeout(turnTimer.current);
+      clearTimeout(sideTimer.current);
+      setHoldSides(false);
       anim.current = null;
       clearTimeout(sayTimer.current);
       // 물린 공의 타격음·포구음이 뒤늦게 나지 않게
@@ -267,6 +278,10 @@ export function useReplay(
       flight +
       (HIT.includes(last.outcome) ? Math.max(1900, air) : 1100);
     restFor(settled + (turn ? TURN_REST : 0), turn);
+    clearTimeout(sideTimer.current);
+    setHoldSides(turn && settled > now);
+    if (turn && settled > now)
+      sideTimer.current = setTimeout(() => setHoldSides(false), settled - now);
     clearTimeout(turnTimer.current);
     if (turn && g.result === null)
       turnTimer.current = setTimeout(
@@ -370,5 +385,5 @@ export function useReplay(
     if (!holding.current) setShown(game);
   }, [game]);
 
-  return { shown, speedTag, rest, restUntil, shake, flying };
+  return { shown, speedTag, rest, restUntil, shake, flying, holdSides };
 }

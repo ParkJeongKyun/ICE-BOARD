@@ -49,6 +49,7 @@ export const Wrap = styled.div`
     > .score {
       grid-area: score;
       align-self: stretch;
+      width: 100%;
       overflow: hidden;
       flex-wrap: wrap;
       gap: 0.2em 0.5em;
@@ -57,6 +58,7 @@ export const Wrap = styled.div`
     }
     > .clock {
       grid-area: clock;
+      width: 100%;
       display: flex;
       flex-direction: column;
       align-items: flex-end;
@@ -580,7 +582,8 @@ export const Clock = styled.div`
   grid-template-columns: 4.2em minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.4em;
-  width: 100%;
+  /* 점수판처럼 경기장보다 넓지 않게 */
+  width: min(100%, max(var(--field-w, 100%), 20rem));
   padding: 0 0.3em;
   font-size: 0.8em;
   /* 줄 높이를 고정 (피치 클락의 ⏱가 다른 글꼴이라 보일 때만 줄이 높아져 경기장이 2px 움직이지 않게) */
@@ -637,11 +640,12 @@ export const Board = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 0.6em;
-  width: 100%;
+  /* 경기장보다 넓지 않게 (경기장이 아주 작아도 글이 눌리지 않게 20rem까지는 둠) */
+  width: min(100%, max(var(--field-w, 100%), 20rem));
   padding: 0.35em 0.7em;
   font-size: 0.85em;
-  background: ${C.panel};
-  ${pixelBox(C.line)}
+  /* 점수판은 테두리 없이 바탕만 (누르는 것이 아님) */
+  background: ${C.panelSoft};
   .inn {
     color: ${C.ice};
     small {

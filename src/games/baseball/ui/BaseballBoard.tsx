@@ -19,7 +19,13 @@
  * - 상대·컴퓨터가 친 승부는 다시 보여 줌 (투구 → 스윙 → 결과), 결과는 큰 글 (당겨친 안타·땅볼 아웃·희생번트 등)
  * 위에 점수판 (회·초말, 원정 : 홈, 볼·스트라이크·아웃, 주자), 피치 클락·직전 공·투구 수
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { useReplay } from './replay';
 import { useDrawLoop, type View } from './drawLoop';
 import { cellRect } from './draw';
@@ -251,13 +257,14 @@ export default function BaseballBoard({
   leftRef.current = leftOf;
   /** 마지막 승부 (결과가 난 공) */
   const last = game.last;
-  const { shown, speedTag, rest, restUntil, shake, flying } = useReplay(game, {
-    anim,
-    marks,
-    leftRef,
-    say,
-    hush,
-  });
+  const { shown, speedTag, rest, restUntil, shake, flying, holdSides } =
+    useReplay(game, {
+      anim,
+      marks,
+      leftRef,
+      say,
+      hush,
+    });
   useEffect(() => {
     setHold(setup || flying);
     return () => setHold(false);
@@ -327,19 +334,35 @@ export default function BaseballBoard({
   });
   // 기다리는 투수 그림의 손·폼: 지금 던지는 쪽 (나면 내 선수, 상대면 상대가 알린 것·상대가 던진 공), 공수가 바뀌어도 쪽마다 따로
   const myMound = pitcher(game) === me;
+  // 공수 교대 직전 승부가 아직 보이는 중: 그 승부의 투수 (지금 타자 쪽)·타자 (지금 투수 쪽)를 그대로
+  const held = holdSides && last && last.pitch !== CLOCK ? last : null;
+  const heldBatter = pitcher(game);
+  const heldBats =
+    held && held.swing !== TAKE
+      ? batHandOf(held.swing)
+      : heldBatter === me
+        ? prefs.bats
+        : oppBats;
   view.current = {
     pickZone: pitching ? zone : -1,
     aim,
-    bat: readyBat,
+    bat: held ? heldBatter === me : readyBat,
     bunt,
-    batHand: prefs.bats,
+    batHand: held && heldBatter === me ? (heldBats ?? prefs.bats) : prefs.bats,
     // 상대가 치는 중이면 상대 손 (모르면 그리지 않음): 공을 던지기 전부터 타석 쪽이 보이게
-    oppBat:
-      !setup && game.result === null && batter(game) !== me && rest !== 'turn'
+    oppBat: held
+      ? heldBatter !== me
+        ? heldBats
+        : null
+      : !setup && game.result === null && batter(game) !== me && rest !== 'turn'
         ? oppBats
         : null,
-    pitcherHand: myMound ? prefs.throws : oppThrows,
-    pitcherSlot: myMound ? prefs.slot : oppSlot,
+    pitcherHand: held
+      ? throwHandOf(held.pitch)
+      : myMound
+        ? prefs.throws
+        : oppThrows,
+    pitcherSlot: held ? slotOf(held.pitch) : myMound ? prefs.slot : oppSlot,
     derby: !!derby,
     mapLeft: boxLeft,
     meter: pitching ? meter : null,
@@ -776,7 +799,8 @@ export default function BaseballBoard({
     result: game.result,
   });
   return (
-    <Wrap>
+    // --field-w: 경기장 (캔버스) 너비, 점수판이 그보다 넓어지지 않게
+    <Wrap style={{ '--field-w': `${W * scale}px` } as CSSProperties}>
       <ScoreBoard
         shown={shown}
         game={game}
