@@ -236,8 +236,10 @@ export const isGameId = (x: unknown): x is GameId =>
  * - 야구 12: 번트가 위아래 두 줄까지 닿음 (한 줄 어긋나도 대개 굴림)
  * - 야구 13: 휘두를 때 배트가 가로 4칸 (배트 끝 쪽으로 한 칸 더), 아웃은 타구가 가는 곳과 수비 자리로 정함 (정면은 아웃, 사이는 안타)
  * - 야구 14: 구속을 메이저리그 평균에 맞춤 (커브·너클 커브·12-6 커브·체인지업 계열은 빠르게, 스플리터는 느리게), 전력투구 단계 (포심 최고 160)
+ * - 야구 15: 구속 한 단계 2km/h (포심 149~157), 전력투구는 투수가 고름 (완벽하면 스리쿼터 포심 161, 아니면 한 단계 빠르고 더 빗나감),
+ *   휨은 Statcast 실제 값 (폼마다 모델 투수 야마모토·오타니·톰슨·로저스가 던지는 구종은 그 투수 값)
  */
-const RULE_VER: Partial<Record<GameId, number>> = { baseball: 14 };
+const RULE_VER: Partial<Record<GameId, number>> = { baseball: 15 };
 export const ruleVer = (kind: GameId) => RULE_VER[kind] ?? 0;
 
 /** 마지막 n수 무르기 (무를 수 없는 앞 수는 남김) */

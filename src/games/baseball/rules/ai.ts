@@ -211,10 +211,14 @@ function pitchFor(g: Baseball, level: Level) {
   // 사람처럼 조금씩 빗나감
   const [lo, hi] = CONTROL[level];
   const miss = lo + Math.random() * (hi - lo);
+  // 결정적인 순간 (2스트라이크)에 가끔 전력투구: 어려움일수록 자주 (빠른 대신 제구가 나빠짐)
+  const effort =
+    g.strikes === 2 &&
+    Math.random() < (level === 'hard' ? 0.35 : level === 'normal' ? 0.15 : 0);
   return pitchMove(
     type,
-    scatter(zone, miss, type),
-    speedFor(miss),
+    scatter(zone, miss, type, Math.random, effort),
+    speedFor(miss, Math.random, effort),
     me.throws,
     me.slot
   );
@@ -230,9 +234,9 @@ const EYE: Record<
   Level,
   { zSwing: number; oSwing: number; fool: number; spread: number; sd: number }
 > = {
-  easy: { zSwing: 0.62, oSwing: 0.3, fool: 3.8, spread: 1.3, sd: 145 },
-  normal: { zSwing: 0.66, oSwing: 0.24, fool: 3.2, spread: 1.1, sd: 112 },
-  hard: { zSwing: 0.7, oSwing: 0.19, fool: 2.9, spread: 1, sd: 100 },
+  easy: { zSwing: 0.62, oSwing: 0.3, fool: 3.8, spread: 1.3, sd: 160 },
+  normal: { zSwing: 0.66, oSwing: 0.24, fool: 3.2, spread: 1.1, sd: 120 },
+  hard: { zSwing: 0.7, oSwing: 0.19, fool: 2.9, spread: 1, sd: 107 },
 };
 
 function swingFor(g: Baseball, level: Level) {

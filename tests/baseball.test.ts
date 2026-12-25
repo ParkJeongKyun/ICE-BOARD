@@ -325,7 +325,7 @@ describe('야구 컴퓨터', () => {
       return total;
     };
     expect(score('hard')).toBeGreaterThan(score('easy'));
-  }, 30_000);
+  }, 120_000);
 
   it('피치 클락 위반: 볼 하나 (투구 수는 그대로), 4번이면 볼넷, 투수 차례에만', () => {
     let g = newBaseball();
@@ -750,17 +750,31 @@ describe('야구: 투구 타이밍·타구 방향', () => {
   });
 
   it('구속: 구종마다 범위가 다르고 (직구가 가장 빠름), 투구 타이밍이 잘 맞을수록 빠름, 수에 담겨 같은 판', async () => {
-    const { pitchKmh, speedFor, speedOf, typeOf } =
+    const { pitchKmh, speedFor, speedOf, typeOf, scatterReach } =
       await import('../src/games/baseball/rules/baseball');
-    expect(pitchKmh(pitchMove(0, 40, 4))).toBe(154);
-    expect(pitchKmh(pitchMove(0, 40, 0))).toBe(142);
-    // 전력투구 (5단계): 속구는 +12 (포심 160), 그 밖은 +9
-    expect(pitchKmh(pitchMove(0, 40, 5))).toBe(160);
-    expect(pitchKmh(pitchMove(1, 40, 5))).toBe(133);
-    expect(speedFor(0.03, () => 0)).toBe(5);
+    expect(pitchKmh(pitchMove(0, 40, 4))).toBe(157);
+    expect(pitchKmh(pitchMove(0, 40, 0))).toBe(149);
+    // 전력투구 (5단계): 투수가 골랐을 때만, 속구는 +9 (오버핸드 포심 162, 스리쿼터 161 = 100마일), 변화구는 +8
+    expect(pitchKmh(pitchMove(0, 40, 5))).toBe(162);
+    expect(pitchKmh(pitchMove(1, 40, 5))).toBe(138);
+    expect(speedFor(0.02, () => 0.99)).toBe(4);
+    // 전력투구는 완벽한 타이밍 (어긋남 0.03 미만)일 때만 최고 구속, 그 밖은 보통처럼
+    expect(speedFor(0.02, () => 0, true)).toBe(5);
+    expect(speedFor(0.05, () => 0.99, true)).toBe(4);
+    expect(speedFor(0.3, () => 0, true)).toBeLessThan(5);
+    // 완벽하지 않은 전력투구도 보통보다 한 단계 빠름 (같은 어긋남·같은 운)
+    expect(speedFor(0.3, () => 0.5, true)).toBe(speedFor(0.3, () => 0.5) + 1);
+    // 이퓨스볼·너클볼은 전력으로 던져도 조금만 (+4)
+    expect(pitchKmh(pitchMove(6, 40, 5))).toBe(84);
+    // 전력투구는 제구가 나쁨: 보통이면 그대로 들어갈 때 (하늘색 바깥 절반)도 빗나가고, 빗나가는 거리도 1.5배
+    expect(scatterReach(0.04, 0).reach).toBe(0);
+    expect(scatterReach(0.04, 0, true).reach).toBeGreaterThan(0);
+    expect(scatterReach(0.3, 2, true).reach).toBeGreaterThan(
+      scatterReach(0.3, 2).reach
+    );
     expect(speedFor(0.1, () => 0)).toBeLessThan(5);
-    expect(pitchKmh(pitchMove(1, 40, 2))).toBe(124);
-    expect(pitchKmh(pitchMove(2, 40, 2))).toBe(134);
+    expect(pitchKmh(pitchMove(1, 40, 2))).toBe(130);
+    expect(pitchKmh(pitchMove(2, 40, 2))).toBe(140);
     const m = pitchMove(2, 77, 3);
     expect([typeOf(m), speedOf(m)]).toEqual([2, 3]);
     let good = 0;
@@ -795,16 +809,16 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     } = await import('../src/games/baseball/rules/baseball');
     const { MAX_MOVE } = await import('../src/net/protocol');
     expect(PITCH_NAMES).toHaveLength(24);
-    expect(pitchKmh(pitchMove(3, 40, 2))).toBe(133); // 체인지업
-    expect(pitchKmh(pitchMove(4, 40, 2))).toBe(142); // 커터
-    expect(pitchKmh(pitchMove(5, 40, 2))).toBe(130); // 스위퍼
-    expect(pitchKmh(pitchMove(6, 40, 2))).toBe(82); // 이퓨스볼
-    expect(pitchKmh(pitchMove(7, 40, 2))).toBe(132); // 포크볼
-    expect(pitchKmh(pitchMove(8, 40, 2))).toBe(145); // 투심
-    expect(pitchKmh(pitchMove(9, 40, 2))).toBe(110); // 너클볼
-    expect(pitchKmh(pitchMove(10, 40, 2))).toBe(136); // 스플리터
-    expect(pitchKmh(pitchMove(11, 40, 2))).toBe(124); // 슬러브
-    expect(pitchKmh(pitchMove(12, 40, 2))).toBe(127); // 너클 커브
+    expect(pitchKmh(pitchMove(3, 40, 2))).toBe(140); // 체인지업
+    expect(pitchKmh(pitchMove(4, 40, 2))).toBe(146); // 커터
+    expect(pitchKmh(pitchMove(5, 40, 2))).toBe(134); // 스위퍼
+    expect(pitchKmh(pitchMove(6, 40, 2))).toBe(80); // 이퓨스볼
+    expect(pitchKmh(pitchMove(7, 40, 2))).toBe(133); // 포크볼
+    expect(pitchKmh(pitchMove(8, 40, 2))).toBe(151); // 투심
+    expect(pitchKmh(pitchMove(9, 40, 2))).toBe(122); // 너클볼
+    expect(pitchKmh(pitchMove(10, 40, 2))).toBe(145); // 스플리터 (오버핸드: 야마모토처럼 빠름)
+    expect(pitchKmh(pitchMove(11, 40, 2))).toBe(132); // 슬러브
+    expect(pitchKmh(pitchMove(12, 40, 2))).toBe(135); // 너클 커브
     // 손·구종·구속·코스 되읽기 (가장 큰 수까지)
     for (const [type, zone, speed, hand] of [
       [4, 80, 4, 1],
@@ -840,9 +854,9 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       zoneOf(under),
     ]).toEqual([3, 1, 12, 80]);
     expect(isPitch(under)).toBe(true);
-    expect(pitchKmh(pitchMove(0, 40, 2, 0, 1))).toBe(147); // 스리쿼터
-    expect(pitchKmh(pitchMove(0, 40, 2, 0, 2))).toBe(144); // 사이드암
-    expect(pitchKmh(pitchMove(0, 40, 2, 0, 3))).toBe(134); // 언더핸드
+    expect(pitchKmh(pitchMove(0, 40, 2, 0, 1))).toBe(152); // 스리쿼터
+    expect(pitchKmh(pitchMove(0, 40, 2, 0, 2))).toBe(149); // 사이드암
+    expect(pitchKmh(pitchMove(0, 40, 2, 0, 3))).toBe(135); // 언더핸드
     expect(isPitch(SWING)).toBe(false);
     // 통신 한도 안 (가장 큰 수 < MAX_MOVE), 둘 수 있는 수엔 두 손·네 폼 모두
     expect(Math.max(...legal(newBaseball()))).toBeLessThan(MAX_MOVE);

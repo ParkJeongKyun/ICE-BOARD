@@ -68,10 +68,11 @@ export function pitchAt(
   const to = targetOf(zone);
   const from = releasePoint(hand, slot);
   // 공기 저항: 날아가는 쪽 반대로 고르게 느려짐 (놓을 때 빠르기의 PITCH_SLOW만큼 홈에서 느림): 처음엔 빨리, 홈 앞에선 조금 느리게 다가옴
+  // 옆·위아래 가속 (표)은 Statcast 측정값이라 공기 저항의 옆·위아래 몫이 이미 들어 있음: 여기서는 앞쪽 (z)으로만 더함 (두 번 세지 않게)
   const d = sub(to, from);
   const len = Math.hypot(...d);
   const vStart = len / T / (1 - PITCH_SLOW / 2);
-  const a2 = add(a, mul(d, -(PITCH_SLOW * vStart) / T / len));
+  const a2 = add(a, [0, 0, (d[2] * -(PITCH_SLOW * vStart)) / T / len]);
   const v0 = mul(sub(d, mul(a2, 0.5 * T * T)), 1 / T);
   const p = add(add(from, mul(v0, t)), mul(a2, 0.5 * t * t));
   if (type !== KNUCKLE) return p;

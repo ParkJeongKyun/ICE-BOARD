@@ -81,8 +81,10 @@ describe('야구 공 궤적', () => {
     for (let slot = 0; slot < 4; slot++)
       for (const hand of [0, 1]) {
         const side = hand ? -1 : 1;
-        for (const t of [2, 5, 11, 4])
+        for (const t of [2, 5, 11])
           expect(breakOf(t, slot, hand)[0] * side).toBeGreaterThan(0.03);
+        // 커터는 글러브 쪽으로 조금만 (메이저리그 평균 약 2인치)
+        expect(breakOf(4, slot, hand)[0] * side).toBeGreaterThan(0);
         for (const t of [3, 8])
           expect(breakOf(t, slot, hand)[0] * side).toBeLessThan(-0.1);
         // 스위퍼가 슬라이더보다 옆으로 더
@@ -95,8 +97,8 @@ describe('야구 공 궤적', () => {
   it('폼마다: 오버핸드는 세로, 사이드암은 가로가 큼, 언더핸드 직구는 아래에서 위로 날아옴, 떨어지는 공은 직구보다 많이 떨어짐', () => {
     const [ox, oy] = breakOf(1, 0); // 오버핸드 커브
     expect(Math.abs(oy)).toBeGreaterThan(Math.abs(ox) * 3);
-    const [sx, sy] = breakOf(1, 2); // 사이드암 커브: 오버핸드 커브보다 옆으로 훨씬, 덜 떨어짐
-    expect(Math.abs(sx)).toBeGreaterThan(Math.abs(ox) * 3);
+    const [sx, sy] = breakOf(1, 2); // 사이드암 커브: 오버핸드 커브 (11-5, 옆으로 조금)보다 옆으로 훨씬, 덜 떨어짐
+    expect(Math.abs(sx)).toBeGreaterThan(Math.abs(ox) * 2);
     expect(sy).toBeGreaterThan(oy);
     // 언더핸드 직구: 무릎 높이에서 놓아 존 가운데까지 위로 날아옴
     const T = flightOf(pitchMove(0, 40, 2, 0, 3));
@@ -107,9 +109,10 @@ describe('야구 공 궤적', () => {
     for (let slot = 0; slot < 3; slot++)
       for (const t of slot < 2 ? [1, 7, 10, 12] : [7, 10, 12])
         expect(breakOf(t, slot)[1]).toBeLessThan(breakOf(0, slot)[1] - 0.2);
-    // 너클 커브는 커브보다 빠르면서 거의 같이 (15cm 안) 떨어지고, 포크볼은 스플리터보다 더 떨어짐 (오버핸드·스리쿼터)
+    // 너클 커브는 커브보다 빠르면서 비슷하게 (25cm 안: 스리쿼터 커브는 오타니 값이라 평균 너클 커브보다 20cm쯤 더 떨어짐) 떨어지고,
+    // 포크볼은 스플리터보다 더 떨어짐 (오버핸드·스리쿼터)
     for (const slot of [0, 1]) {
-      expect(breakOf(12, slot)[1]).toBeLessThan(breakOf(1, slot)[1] + 0.15);
+      expect(breakOf(12, slot)[1]).toBeLessThan(breakOf(1, slot)[1] + 0.25);
       expect(breakOf(7, slot)[1]).toBeLessThan(breakOf(10, slot)[1]);
     }
   });
@@ -141,5 +144,40 @@ describe('야구 공 궤적', () => {
     const T = flightOf(pitchMove(0, 40, 2, 0, 1));
     expect(breakOf(0, 1)[1]).toBeGreaterThan(-0.5 * 9.8 * T * T);
     expect(breakOf(1, 1)[1]).toBeLessThan(breakOf(0, 1)[1] - 0.5);
+  });
+
+  it('구종 계열 순서가 모든 투구 폼에서 실제와 같음 (싱커·포크·스위퍼·커브 계열·스크류볼 등)', async () => {
+    const { ACC } = await import('../src/games/baseball/rules/breaks');
+    const { PITCH_NAMES } =
+      await import('../src/games/baseball/rules/baseball');
+    const N = Object.fromEntries(PITCH_NAMES.map((n, i) => [n, i])) as Record<
+      string,
+      number
+    >;
+    for (let s = 0; s < 4; s++) {
+      const ax = (n: string) => ACC[s][N[n]][0];
+      const ay = (n: string) => ACC[s][N[n]][1];
+      expect(ay('싱커')).toBeLessThan(ay('투심'));
+      expect(ay('포크볼')).toBeLessThan(ay('스플리터'));
+      expect(ay('스플리터')).toBeLessThan(ay('체인지업'));
+      expect(ax('스위퍼')).toBeGreaterThan(ax('슬라이더'));
+      expect(ax('슬라이더')).toBeGreaterThan(ax('커터'));
+      expect(ax('자이로 슬라이더')).toBeLessThan(ax('슬라이더'));
+      for (const c of [
+        '커브',
+        '너클 커브',
+        '파워 커브',
+        '슬로 커브',
+        '12-6 커브',
+      ])
+        expect(ay('요요 커브')).toBeLessThanOrEqual(ay(c));
+      expect(Math.abs(ax('12-6 커브'))).toBeLessThan(Math.abs(ax('커브')));
+      expect(ay('파워 커브')).toBeGreaterThan(ay('커브'));
+      expect(ax('슬러브')).toBeGreaterThan(ax('슬라이더'));
+      expect(ax('서클 체인지업')).toBeLessThanOrEqual(ax('체인지업'));
+      // 스크류볼: 체인지업보다 더 떨어짐 (Statcast 스크류볼은 체인지업보다 팔 쪽으로 덜 휨)
+      expect(ay('스크류볼')).toBeLessThan(ay('체인지업'));
+      for (const n of PITCH_NAMES) expect(ay(n)).toBeLessThanOrEqual(-3.5);
+    }
   });
 });

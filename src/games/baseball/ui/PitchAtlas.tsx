@@ -295,7 +295,8 @@ export default function PitchAtlas() {
         ))}
       </div>
       {release ? (
-        <ReleaseSheet zone={zone} speed={speed} type={type} />
+        // 던지는 장은 한 번만 그리므로 투수 도트 그림을 다 불러온 뒤에 (먼저 그리면 임시 모양이 남음)
+        ready && <ReleaseSheet zone={zone} speed={speed} type={type} />
       ) : sheet ? (
         <Sheet slot={slot} hand={hand} zone={zone} speed={speed} />
       ) : (

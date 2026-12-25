@@ -103,15 +103,19 @@ export const GREEN = 0.06;
  * 투구 타이밍 어긋남 → 실제로 쓰는 어긋남 m과 빗나갈 수 있는 거리 (칸, 0이면 노린 칸 그대로): scatter와 투수 화면의 미리 보기가 같이 씀
  * 너클볼은 회전이 없어 던진 사람도 어디로 갈지 모름: 타이밍이 딱 맞아도 늘 한 칸쯤은 제멋대로 빗나가고 가장 크게 빗나감
  */
-export function scatterReach(miss: number, type: number) {
+export function scatterReach(miss: number, type: number, effort = false) {
   const m = Math.max(
     0,
     Math.min(1, type === KNUCKLE ? Math.max(miss, 0.4) : miss)
   );
+  // 전력투구: 노린 칸 그대로 들어가는 구간이 절반, 빗나가는 거리는 1.5배 (빠른 대신 제구가 나쁨)
+  const green = effort ? GREEN / 2 : GREEN;
   const reach =
-    m < GREEN
+    m < green
       ? 0
-      : 0.6 + (m - GREEN) * (type === 0 ? 2.6 : type === KNUCKLE ? 4.2 : 3.2);
+      : (0.6 +
+          (m - green) * (type === 0 ? 2.6 : type === KNUCKLE ? 4.2 : 3.2)) *
+        (effort ? 1.5 : 1);
   return { m, reach };
 }
 
@@ -125,10 +129,11 @@ export function scatter(
   zone: number,
   miss: number,
   type: number,
-  rnd: () => number = Math.random
+  rnd: () => number = Math.random,
+  effort = false
 ) {
-  const { m, reach } = scatterReach(miss, type);
-  if (m < GREEN) return zone;
+  const { m, reach } = scatterReach(miss, type, effort);
+  if (reach === 0) return zone;
   if (m > HANG_FROM && rnd() < (m - HANG_FROM) * HANG_RATE)
     return gridZone(rnd() < 0.6 ? 3 : 4, 3 + Math.floor(rnd() * 3));
   const ang = rnd() * Math.PI * 2;

@@ -21,33 +21,57 @@ export const PITCH = 1 << KIND_SHIFT;
 export const SWING = 2 << KIND_SHIFT;
 export const DERBY = 3 << KIND_SHIFT;
 export const TAKE = 0;
-/** 구속 단계 (0 느림 ~ 4 빠름, 5 전력투구: 하늘색에 딱 멈췄을 때 가끔) */
+/** 구속 단계 (0 느림 ~ 4 빠름, 5 전력투구: 투수가 전력을 골랐고 타이밍이 괜찮을 때) */
 export const SPEEDS = 6;
 /** 전력투구 단계 */
 export const MAX_EFFORT = 5;
+/** 전력투구로 최고 구속이 나오는 어긋남: 완벽한 타이밍 (하늘색 한가운데, 보통 하늘색 구간의 절반)일 때만, 그 밖은 보통처럼 */
+export const EFFORT_MISS = 0.03;
 /**
  * 구종마다 가운데 구속 (km/h): 포심 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 이퓨스볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브 ·
  * 파워 커브 · 슬로 커브 · 12-6 커브 · 요요 커브 · 서클 체인지업 · 싱커 · 슈트 · 자이로 슬라이더 · 스크류볼 · 팜볼 · 벌컨 체인지업
- * 잘 던지면 (평균 3.4단계) 약 +4km/h: 포심 152 · 커브 128 · 체인지업 137 · 스플리터 140으로 메이저리그 평균 (Statcast)과 맞춤
+ * Statcast 2025 메이저리그 오른손 투수 평균 구속에 맞춤 (스리쿼터로 보통 던지면 평균쯤): 포심 153 · 싱커 152 · 커터 146 · 슬라이더 140 ·
+ * 체인지업 140 · 스플리터 139 · 너클 커브 135 · 스위퍼 134 · 슬러브 132 · 커브 130 · 너클볼 122 · 이퓨스볼 80
  */
 const BASE_KMH = [
-  148, 124, 134, 133, 142, 130, 82, 132, 145, 110, 136, 124, 127, 130, 104, 126,
-  122, 134, 146, 143, 136, 118, 112, 131,
+  153, 130, 140, 140, 146, 134, 80, 133, 151, 122, 139, 132, 135, 138, 109, 126,
+  124, 140, 152, 148, 141, 130, 118, 137,
 ];
-/** 투구 폼마다 구속 차이 (km/h): 팔을 낮출수록 느림 */
-const SLOT_KMH = [0, -1, -4, -14];
+/** 투구 폼마다 구속 차이 (km/h): 팔을 낮출수록 느림 (사이드암은 라이언 톰슨쯤 −4, 잠수함은 타일러 로저스쯤 −18) */
+const SLOT_KMH = [0, -1, -4, -18];
+/**
+ * 폼마다 모델 투수에 맞춘 구종 구속 (km/h): 모델 투수가 많이 던지는 구종 중 직구와 구속 차이가 평균과 크게 다른 것만
+ * 오버핸드 스플리터는 야마모토처럼 빠르고 (직구보다 8 느림), 사이드암 슬라이더는 톰슨처럼 느림 (22 느림)
+ */
+const SLOT_TYPE_KMH: Partial<Record<number, number>>[] = [
+  { 10: 6 },
+  {},
+  { 2: -9 },
+  {},
+];
 /** 속구 (전력투구면 더 빨라짐): 포심 · 커터 · 투심 · 싱커 · 슈트 */
 const FASTBALLS = new Set([0, 4, 8, 18, 19]);
 /**
- * 구속 (km/h): 한 단계 3km/h, 전력투구 (5)는 속구 +12 (오버핸드 포심 160km/h, 메이저리그 최상급) · 그 밖 +9
+ * 구속 (km/h): 한 단계 2km/h (실제 투수도 한 경기 안 같은 구종 구속은 3~5km/h쯤만 오르내림, 포심 144~152),
+ * 전력투구 (5)는 속구 +9 (오버핸드 포심 162km/h · 스리쿼터 161km/h = 100마일) · 변화구 +8 (세게 던진 변화구도 실제로 3~5km/h쯤 빨라짐) ·
+ * 너클볼·이퓨스볼 +4 (원래 느리게 던지는 공)
  */
 export const kmhOf = (type: number, speed: number, slot = 0) =>
   BASE_KMH[type] +
-  (speed === MAX_EFFORT && FASTBALLS.has(type) ? 12 : (speed - 2) * 3) +
-  SLOT_KMH[slot];
+  (speed === MAX_EFFORT
+    ? FASTBALLS.has(type)
+      ? 9
+      : type === KNUCKLE || type === EEPHUS
+        ? 4
+        : 8
+    : (speed - 2) * 2) +
+  SLOT_KMH[slot] +
+  (SLOT_TYPE_KMH[slot][type] ?? 0);
 export const TYPES = 24;
 /** 너클볼 구종 번호 (제구가 안 되는 공) */
 export const KNUCKLE = 9;
+/** 이퓨스볼 구종 번호 (아주 느리게 높이 던지는 공) */
+export const EEPHUS = 6;
 /** 코스·배트 자리 칸: 9×9, 가운데 5×5 (줄·칸 2~6)가 스트라이크존 */
 export const GRID = 9;
 export const ZONES = GRID * GRID;
@@ -187,12 +211,18 @@ export const isPitch = (m: number) =>
   bitsOf(m, 13, 3) < SPEEDS;
 
 /** 투구 타이밍 어긋남 (0 딱 맞음 ~ 1) → 구속 단계: 잘 맞을수록 빠르게 (조금씩 들쭉날쭉) */
-export function speedFor(miss: number, rnd: () => number = Math.random) {
-  const r = rnd();
-  // 하늘색 (어긋남 0.06 미만)에 딱 멈추면 넷 중 하나는 전력투구
-  if (miss < 0.06 && rnd() < 0.25) return MAX_EFFORT;
-  const base = miss < 0.15 ? 3.4 : miss < 0.4 ? 2.4 : miss < 0.7 ? 1.4 : 0.6;
-  return Math.max(0, Math.min(MAX_EFFORT - 1, Math.round(base + r - 0.5)));
+export function speedFor(
+  miss: number,
+  rnd: () => number = Math.random,
+  effort = false
+) {
+  // 전력투구를 골랐으면 (MLB 더 쇼의 최대 노력처럼) 완벽한 타이밍일 때 최고 구속, 그 밖은 오르내리되 보통보다 한 단계 빠르게
+  //  (대가는 제구: 빗나가는 거리가 커짐, scatterReach)
+  if (effort && miss < EFFORT_MISS) return MAX_EFFORT;
+  const base =
+    (miss < 0.15 ? 3.4 : miss < 0.4 ? 2.4 : miss < 0.7 ? 1.4 : 0.6) +
+    (effort ? 1 : 0);
+  return Math.max(0, Math.min(MAX_EFFORT - 1, Math.round(base + rnd() - 0.5)));
 }
 /** 타격 방식: 0 당겨치기 · 1 밀어치기 · 2 번트 (휘두르는 순간 고름, 번트는 누르고 있는 동안 자세를 잡고 공이 오면 저절로 댐) */
 export type Kind = 0 | 1 | 2;
