@@ -11,6 +11,7 @@ import {
   pitchMove,
   SLOT_NAMES,
   SPEEDS,
+  MAX_EFFORT,
   kmhOf,
   derbyPitch,
 } from '../rules/baseball';
@@ -46,8 +47,8 @@ export function PlayerSetup({
   const [bpPick, setBp] = useState<BpPick>(firstBp ?? { kind: 0, slot: 0 });
   // 바꿀 수 없으면 늘 받은 값 (창을 연 뒤에 정해져도 바로 따라감)
   const bp = bpLocked && firstBp ? firstBp : bpPick;
-  /** 배팅볼 구속 범위 (km/h, 가장 느린·빠른 단계) */
-  const bpKmh = [0, SPEEDS - 1].map((v) =>
+  /** 배팅볼 구속 범위 (km/h, 가장 느린·빠른 단계: 배팅볼엔 전력투구가 없음) */
+  const bpKmh = [0, MAX_EFFORT - 1].map((v) =>
     pitchKmh(derbyPitch(bp.kind, MIDDLE, v, bp.slot))
   );
   useSpeedUnit();

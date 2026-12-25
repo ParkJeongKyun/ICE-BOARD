@@ -754,7 +754,12 @@ describe('야구: 투구 타이밍·타구 방향', () => {
       await import('../src/games/baseball/rules/baseball');
     expect(pitchKmh(pitchMove(0, 40, 4))).toBe(154);
     expect(pitchKmh(pitchMove(0, 40, 0))).toBe(142);
-    expect(pitchKmh(pitchMove(1, 40, 2))).toBe(118);
+    // 전력투구 (5단계): 속구는 +12 (포심 160), 그 밖은 +9
+    expect(pitchKmh(pitchMove(0, 40, 5))).toBe(160);
+    expect(pitchKmh(pitchMove(1, 40, 5))).toBe(133);
+    expect(speedFor(0.03, () => 0)).toBe(5);
+    expect(speedFor(0.1, () => 0)).toBeLessThan(5);
+    expect(pitchKmh(pitchMove(1, 40, 2))).toBe(124);
     expect(pitchKmh(pitchMove(2, 40, 2))).toBe(134);
     const m = pitchMove(2, 77, 3);
     expect([typeOf(m), speedOf(m)]).toEqual([2, 3]);
@@ -790,16 +795,16 @@ describe('야구: 투구 타이밍·타구 방향', () => {
     } = await import('../src/games/baseball/rules/baseball');
     const { MAX_MOVE } = await import('../src/net/protocol');
     expect(PITCH_NAMES).toHaveLength(24);
-    expect(pitchKmh(pitchMove(3, 40, 2))).toBe(130); // 체인지업
+    expect(pitchKmh(pitchMove(3, 40, 2))).toBe(133); // 체인지업
     expect(pitchKmh(pitchMove(4, 40, 2))).toBe(142); // 커터
     expect(pitchKmh(pitchMove(5, 40, 2))).toBe(130); // 스위퍼
     expect(pitchKmh(pitchMove(6, 40, 2))).toBe(82); // 이퓨스볼
     expect(pitchKmh(pitchMove(7, 40, 2))).toBe(132); // 포크볼
     expect(pitchKmh(pitchMove(8, 40, 2))).toBe(145); // 투심
     expect(pitchKmh(pitchMove(9, 40, 2))).toBe(110); // 너클볼
-    expect(pitchKmh(pitchMove(10, 40, 2))).toBe(140); // 스플리터
+    expect(pitchKmh(pitchMove(10, 40, 2))).toBe(136); // 스플리터
     expect(pitchKmh(pitchMove(11, 40, 2))).toBe(124); // 슬러브
-    expect(pitchKmh(pitchMove(12, 40, 2))).toBe(124); // 너클 커브
+    expect(pitchKmh(pitchMove(12, 40, 2))).toBe(127); // 너클 커브
     // 손·구종·구속·코스 되읽기 (가장 큰 수까지)
     for (const [type, zone, speed, hand] of [
       [4, 80, 4, 1],

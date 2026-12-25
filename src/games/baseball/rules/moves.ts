@@ -21,21 +21,30 @@ export const PITCH = 1 << KIND_SHIFT;
 export const SWING = 2 << KIND_SHIFT;
 export const DERBY = 3 << KIND_SHIFT;
 export const TAKE = 0;
-/** 구속 단계 (0 느림 ~ 4 빠름) */
-export const SPEEDS = 5;
+/** 구속 단계 (0 느림 ~ 4 빠름, 5 전력투구: 하늘색에 딱 멈췄을 때 가끔) */
+export const SPEEDS = 6;
+/** 전력투구 단계 */
+export const MAX_EFFORT = 5;
 /**
  * 구종마다 가운데 구속 (km/h): 포심 · 커브 · 슬라이더 · 체인지업 · 커터 · 스위퍼 · 이퓨스볼 · 포크볼 · 투심 · 너클볼 · 스플리터 · 슬러브 · 너클 커브 ·
  * 파워 커브 · 슬로 커브 · 12-6 커브 · 요요 커브 · 서클 체인지업 · 싱커 · 슈트 · 자이로 슬라이더 · 스크류볼 · 팜볼 · 벌컨 체인지업
+ * 잘 던지면 (평균 3.4단계) 약 +4km/h: 포심 152 · 커브 128 · 체인지업 137 · 스플리터 140으로 메이저리그 평균 (Statcast)과 맞춤
  */
 const BASE_KMH = [
-  148, 118, 134, 130, 142, 130, 82, 132, 145, 110, 140, 124, 124, 130, 104, 120,
-  122, 131, 146, 143, 136, 118, 112, 128,
+  148, 124, 134, 133, 142, 130, 82, 132, 145, 110, 136, 124, 127, 130, 104, 126,
+  122, 134, 146, 143, 136, 118, 112, 131,
 ];
 /** 투구 폼마다 구속 차이 (km/h): 팔을 낮출수록 느림 */
 const SLOT_KMH = [0, -1, -4, -14];
-/** 구속 (km/h): 한 단계 3km/h */
+/** 속구 (전력투구면 더 빨라짐): 포심 · 커터 · 투심 · 싱커 · 슈트 */
+const FASTBALLS = new Set([0, 4, 8, 18, 19]);
+/**
+ * 구속 (km/h): 한 단계 3km/h, 전력투구 (5)는 속구 +12 (오버핸드 포심 160km/h, 메이저리그 최상급) · 그 밖 +9
+ */
 export const kmhOf = (type: number, speed: number, slot = 0) =>
-  BASE_KMH[type] + (speed - 2) * 3 + SLOT_KMH[slot];
+  BASE_KMH[type] +
+  (speed === MAX_EFFORT && FASTBALLS.has(type) ? 12 : (speed - 2) * 3) +
+  SLOT_KMH[slot];
 export const TYPES = 24;
 /** 너클볼 구종 번호 (제구가 안 되는 공) */
 export const KNUCKLE = 9;
@@ -179,8 +188,11 @@ export const isPitch = (m: number) =>
 
 /** 투구 타이밍 어긋남 (0 딱 맞음 ~ 1) → 구속 단계: 잘 맞을수록 빠르게 (조금씩 들쭉날쭉) */
 export function speedFor(miss: number, rnd: () => number = Math.random) {
+  const r = rnd();
+  // 하늘색 (어긋남 0.06 미만)에 딱 멈추면 넷 중 하나는 전력투구
+  if (miss < 0.06 && rnd() < 0.25) return MAX_EFFORT;
   const base = miss < 0.15 ? 3.4 : miss < 0.4 ? 2.4 : miss < 0.7 ? 1.4 : 0.6;
-  return Math.max(0, Math.min(SPEEDS - 1, Math.round(base + rnd() - 0.5)));
+  return Math.max(0, Math.min(MAX_EFFORT - 1, Math.round(base + r - 0.5)));
 }
 /** 타격 방식: 0 당겨치기 · 1 밀어치기 · 2 번트 (휘두르는 순간 고름, 번트는 누르고 있는 동안 자세를 잡고 공이 오면 저절로 댐) */
 export type Kind = 0 | 1 | 2;
