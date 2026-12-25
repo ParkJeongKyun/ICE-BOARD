@@ -72,10 +72,10 @@ src/
   screens/      첫 화면 Home · Rules · Settings · 링크 미리 보기 OgCard · 게임 아이콘 gameIcon
   match/        대전 화면 MatchView (+ matchStyles, 컴퓨터와·한 화면 둘이·온라인 같이) · AiMatch · LocalMatch · OnlineMatch ·
                 홈런더비 DerbyMatch · Chat · 감정 표현 Emotes
-  online/       방 Room (P2P·서버로 연결 고르기) · 같은 와이파이 켜기 LanAssist · 조각 parts · Qr · 링크 links
+  online/       방 Room (P2P·서버로 연결 고르기) · 조각 parts · Qr · 링크 links
   net/          온라인
                 P2P 연결 room (PeerJS 방 번호) · 서버로 연결 relay (웹소켓 → relay/) · 둘의 공통 뼈대 linkBase · 연결 모양 conn ·
-                같은 와이파이 lan · 이어진 길 route · 메시지 protocol · 대전 진행 session (방장 기준) · 버그 추적 telemetry
+                이어진 길 route · 메시지 protocol · 대전 진행 session (방장 기준) · 버그 추적 telemetry
 ```
 
 - 수는 모두 숫자 하나 (섞기·배치도 씨앗 숫자) → 수 기록만 주고받으면 두 쪽 판이 같아짐

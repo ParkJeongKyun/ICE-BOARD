@@ -36,18 +36,15 @@ const PONG = '\u0000pong';
 function why(code: number) {
   if (code === 4004)
     return L(
-      '방이 없어요. 방 번호와 연결 방식(P2P/서버)이 상대와 같은지 확인해 주세요',
-      'Room not found. Check the code and the connection type (P2P / server).'
+      '방이 없어요. 번호와 연결 방식을 확인해 주세요',
+      'Room not found. Check the code and connection type.'
     );
   if (code === 4010)
     return L(
       '이미 다른 사람이 들어온 방이에요',
       'Someone else is already in this room.'
     );
-  return L(
-    '서버에 연결하지 못했어요. 잠시 후 다시 해 주세요',
-    "Couldn't reach the server. Try again in a moment."
-  );
+  return L('서버에 연결하지 못했어요', "Couldn't reach the server.");
 }
 
 const base = (role: Role, sid: string | null) => ({
@@ -162,10 +159,7 @@ export class RelayLink extends BaseLink {
     // 방장이 잠깐 없으면 (다시 잇는 중) 기다리다 안 오면 실패
     link.timer = setTimeout(() => {
       if (link.opened) return;
-      link.problem = L(
-        '방장과 연결이 안 돼요. 새 방을 만들어 달라고 해 주세요',
-        "The host isn't responding. Ask them to make a new room."
-      );
+      link.problem = L('방장이 응답하지 않아요', "The host isn't responding.");
       track('net_fail', { ...link.base(), stage: 'room', reason: 'timeout' });
       link.set('failed');
     }, OPEN_MS);

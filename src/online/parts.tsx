@@ -61,14 +61,7 @@ function hostsOf(sdp = '') {
  * P2P 연결이 안 된 이유 짐작: 두 쪽 연결 정보에 든 주소 후보 종류
  * 외부 주소가 없으면 STUN에 못 닿은 것, 둘 다 있는데 안 되면 네트워크 (휴대폰 데이터·회사 망)가 직접 연결을 막는 것
  */
-export function Why({
-  pc,
-  lan,
-}: {
-  pc: RTCPeerConnection | null;
-  /** 같은 와이파이 연결 단추: button 아래에 있음 · on 이미 켜짐 */
-  lan?: 'button' | 'on';
-}) {
+export function Why({ pc }: { pc: RTCPeerConnection | null }) {
   const mine = candidateKinds(pc?.localDescription?.sdp ?? '');
   const theirs = candidateKinds(pc?.remoteDescription?.sdp ?? '');
   const noPublic = !mine.public || !theirs.public;
@@ -82,29 +75,10 @@ export function Why({
   return (
     <p className="why">
       {samePlace
-        ? lan === 'button'
-          ? L(
-              '한 명만 아래 [같은 와이파이 연결 켜기]를 눌러 주세요. 안 되면 한 명이 모바일 데이터(LTE)로 바꾸거나 [서버로 연결]로 해 주세요.',
-              "On the same Wi-Fi, tap [Turn on same Wi-Fi mode] below (just one of you). If that doesn't work, have one of you switch to mobile data, or use [Via server]."
-            )
-          : lan === 'on'
-            ? L(
-                '공유기가 기기끼리 연결을 막고 있을 수 있어요. 한 명이 모바일 데이터(LTE)로 바꾸거나 [서버로 연결]로 해 주세요.',
-                'Same Wi-Fi mode is on but it still failed. The router may be blocking devices from connecting. Have one of you switch to mobile data, or use [Via server].'
-              )
-            : L(
-                '같은 와이파이에서 연결이 안 돼요. 한 명이 모바일 데이터(LTE)로 바꾸거나 [서버로 연결]로 해 주세요.',
-                "Couldn't connect on the same Wi-Fi. Have one of you switch to mobile data, or use [Via server]."
-              )
+        ? L('같은 와이파이에서 막혔어요.', 'Blocked on the same Wi-Fi.')
         : noPublic
-          ? L(
-              '인터넷 연결을 확인하고 다시 해 주세요.',
-              'Check your internet connection and try again.'
-            )
-          : L(
-              '네트워크가 P2P 연결을 막고 있어요. 한 명이 와이파이와 모바일 데이터(LTE) 중 다른 쪽으로 바꾸거나 [서버로 연결]로 해 주세요.',
-              'The network is blocking P2P. Try switching one side between Wi-Fi and mobile data, or use [Via server].'
-            )}
+          ? L('인터넷 연결을 확인해 주세요.', 'Check your internet connection.')
+          : L('네트워크가 P2P를 막고 있어요.', 'The network is blocking P2P.')}
       <small>
         {L(
           `나: 내부 ${hostsOf(pc?.localDescription?.sdp)} · 외부 ${mine.public} / 상대: 내부 ${hostsOf(pc?.remoteDescription?.sdp)} · 외부 ${theirs.public}${samePlace ? ' · 같은 공유기' : ''}`,
@@ -204,6 +178,11 @@ export const Step = styled.section`
     flex-wrap: wrap;
     gap: 0.5em;
   }
+  /* 공유하기 · QR 코드: 반반 나눠 가로 꽉 */
+  .row.split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
   .qr {
     display: flex;
     flex-direction: column;
@@ -240,6 +219,15 @@ export const Status = styled.p`
   &[data-tone='wait'] {
     color: ${C.ice};
   }
+  /* 기다린 시간: 오른쪽 끝, 숫자 폭이 같아 글이 흔들리지 않게 */
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6em;
+  .timer {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    color: ${C.sub};
+  }
   &[data-tone='bad'] {
     color: ${C.red};
     ${pixelBox('rgba(239, 111, 108, 0.35)')}
@@ -263,7 +251,6 @@ export const ViaPick = styled.div`
     cursor: pointer;
     color: ${C.sub};
     background: ${C.panelDeep};
-    ${pixelBox(C.line)}
   }
   button[aria-checked='true'] {
     color: ${C.ice};
@@ -310,7 +297,6 @@ export const Big = styled.div`
   text-align: center;
   color: ${C.ice};
   background: ${C.panelDeep};
-  ${pixelBox(C.line)}
 `;
 
 export const BigInput = styled.input`

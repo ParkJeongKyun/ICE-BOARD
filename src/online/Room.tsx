@@ -26,8 +26,6 @@ import {
   openOutside,
 } from './parts';
 import { hashLink, useWakeLock } from './links';
-import { lanUnlocked, restoreLan } from '../net/lan';
-import LanAssist from './LanAssist';
 import Qr from './Qr';
 import { gameName } from '../games/registry';
 import { L } from '../app/i18n';
@@ -69,8 +67,6 @@ export default function Room({
     hashLink(via === 'server' ? 'relay' : 'room', code, kind);
   const done = useRef(false);
   const linkRef = useRef<Link | null>(null);
-  /** 같은 와이파이 연결 (내부 IP 보이기) 켜짐 */
-  const [lan, setLan] = useState(lanUnlocked);
   linkRef.current = link;
   useWakeLock();
 
@@ -150,13 +146,10 @@ export default function Room({
       setBusy(false);
     }
   }
-  // 전에 같은 와이파이 연결을 켜 두었으면 (권한이 남아 있으면) 묻지 않고 다시 켠 뒤 들어감
+  // 방 링크로 들어왔으면 바로 들어감
   useEffect(() => {
-    void restoreLan().then((on) => {
-      if (on) setLan(true);
-      if (role === 'guest' && initial && !gone.current)
-        void join(initial, false, initialVia);
-    });
+    if (role === 'guest' && initial && !gone.current)
+      void join(initial, false, initialVia);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   /** 들어가기에 실패하면 다시 넣을 수 있게 */
@@ -217,25 +210,44 @@ export default function Room({
   const failed = state === 'failed' || state === 'closed';
   const guestIdle = role === 'guest' && !link;
 
-  /** 같은 와이파이 연결을 켜거나 끔: 켰는데 이미 실패했으면 바로 다시 연결 */
-  // 권한 창이 떠 있는 사이 바뀐 상태 (그사이 연결 실패)를 권한을 받은 뒤에 읽게
-  const now = useRef({ failed, error, link, typed });
-  now.current = { failed, error, link, typed };
-  const lanChanged = (on: boolean) => {
-    setLan(on);
-    if (!on || gone.current) return;
-    const c = now.current;
-    if (role === 'guest' && c.link && (c.failed || c.error)) {
-      const again = c.typed || initial || '';
-      retry();
-      if (again) void join(again);
-    } else if (role === 'host' && (c.failed || c.error)) newRoom();
-  };
+  // 기다린 시간: 지금 단계 (상대 기다림·연결하는 중)가 시작된 때부터, 단계가 바뀌면 0부터
+  const phase = error
+    ? 'error'
+    : failed
+      ? 'failed'
+      : state === 'connecting'
+        ? 'connecting'
+        : role === 'host' && code
+          ? 'waiting'
+          : 'idle';
+  const [since, setSince] = useState({ phase, at: Date.now() });
+  if (since.phase !== phase) setSince({ phase, at: Date.now() });
+  const [now, setNow] = useState(() => Date.now());
+  const ticking = phase === 'waiting' || phase === 'connecting';
+  useEffect(() => {
+    if (!ticking) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [ticking]);
+  const waited = Math.max(0, Math.floor((now - since.at) / 1000));
+  const clock = `${Math.floor(waited / 60)}:${String(waited % 60).padStart(2, '0')}`;
+  /**
+   * 서버로 연결 권하기 (P2P일 때): 실패했거나, 연결하는 중이 10초를 넘거나, 방장이 45초 넘게 기다림
+   * (방장은 상대 쪽 실패를 모르니 오래 기다리면 상대가 막혔을 수 있음)
+   */
+  const nudge =
+    via === 'p2p' &&
+    (phase === 'failed' ||
+      // 번호를 덜 넣은 것 같은 내 실수는 빼고 (방장 쪽 오류·번호를 다 넣고 난 오류만)
+      (phase === 'error' && (role === 'host' || !!roomOf(typed))) ||
+      (phase === 'connecting' && waited >= 10) ||
+      (phase === 'waiting' && waited >= 45));
 
   return (
     <Wrap>
       <header>
-        <Button onClick={onBack} aria-label={L('뒤로', 'Back')}>
+        <Button $tone="ghost" onClick={onBack} aria-label={L('뒤로', 'Back')}>
           ←
         </Button>
         <Heading $over={L('온라인', 'Online')}>
@@ -291,8 +303,8 @@ export default function Room({
       {via === 'server' && (
         <p className="via-note">
           {L(
-            '상대도 [서버로 연결]을 골라야 해요. 링크나 QR로 들어오면 자동으로 맞춰져요',
-            'Your opponent needs to pick [Via server] too. Opening the link or QR does it automatically.'
+            '상대도 서버로 연결이어야 해요. 링크나 QR로 들어오면 저절로 맞춰져요',
+            'Your opponent needs Via server too. Opening the link or QR sets it automatically.'
           )}
         </p>
       )}
@@ -302,7 +314,7 @@ export default function Room({
           <div>
             <h3>{L('방 번호 보내기', 'Send the room code')}</h3>
             <Big aria-label={L('방 번호', 'Room code')}>{code ?? '······'}</Big>
-            <div className="row">
+            <div className="row split">
               <Button $tone="ice" disabled={!code} onClick={share}>
                 {copied
                   ? L('링크를 복사했어요', 'Link copied')
@@ -382,11 +394,10 @@ export default function Room({
               : state === 'connecting'
                 ? L('연결하는 중…', 'Connecting…')
                 : L('상대가 들어오기를 기다리는 중…', 'Waiting for opponent…'))}
+          {ticking && !error && <span className="timer">{clock}</span>}
         </Status>
       )}
-      {failed && !error && via === 'p2p' && (
-        <Why pc={link?.pc ?? null} lan={lan ? 'on' : 'button'} />
-      )}
+      {failed && !error && via === 'p2p' && <Why pc={link?.pc ?? null} />}
       <div className="row">
         {role === 'guest' && (failed || error) && link && (
           <Button onClick={retry}>{L('다시 넣기', 'Try again')}</Button>
@@ -397,10 +408,28 @@ export default function Room({
           </Button>
         )}
       </div>
-      {via === 'p2p' && (
-        <LanAssist role={role} lan={lan} onChange={lanChanged} />
+      {nudge && (
+        <Notice role="note">
+          <p>
+            {phase === 'waiting'
+              ? L(
+                  '상대가 못 들어오나요? 서버로 연결해 보세요.',
+                  'Opponent stuck? Try Via server.'
+                )
+              : L(
+                  '서버로 연결하면 대부분 돼요.',
+                  'Via server usually works.'
+                )}{' '}
+            {role === 'host'
+              ? L('바꾼 뒤 새 링크를 보내요.', 'Then send the new link.')
+              : L('방장도 바꿔야 해요.', 'The host must switch too.')}
+          </p>
+          <Button $tone="ice" onClick={() => pick('server')}>
+            {L('서버 연결로 바꾸기', 'Switch to Via server')}
+          </Button>
+        </Notice>
       )}
-      {via === 'p2p' && (
+      {via === 'p2p' && !nudge && (
         <Fallback onClick={() => pick('server')}>
           {L('연결이 안 되나요?', "Can't connect?")}{' '}
           <u>{L('서버로 연결', 'Connect via server')}</u>

@@ -58,18 +58,12 @@ export function roomOf(text: string, loose = false) {
 function why(type: string) {
   if (type === 'peer-unavailable')
     return L(
-      '방이 없어요. 방 번호를 확인하거나 새 방을 만들어 달라고 해 주세요',
-      'Room not found. Check the code or ask the host to make a new room.'
+      '방이 없어요. 번호를 확인해 주세요',
+      'Room not found. Check the code.'
     );
   if (type === 'browser-incompatible')
-    return L(
-      '이 브라우저는 P2P 연결이 안 돼요. [서버로 연결]로 해 주세요',
-      "This browser doesn't support P2P. Use [Via server]."
-    );
-  return L(
-    '연결을 준비하지 못했어요. [서버로 연결]로 해 보세요',
-    "Couldn't reach the connection server. Try [Via server]."
-  );
+    return L('이 브라우저는 P2P가 안 돼요', "This browser can't use P2P.");
+  return L('연결을 준비하지 못했어요', "Couldn't set up the connection.");
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
