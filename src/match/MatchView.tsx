@@ -164,7 +164,11 @@ export default function MatchView({
       <Wrap $fill={!!UI.fill}>
         <section className="side">
           <Top>
-            <Button onClick={leave} aria-label={L('나가기', 'Leave')}>
+            <Button
+              $tone="ghost"
+              onClick={leave}
+              aria-label={L('나가기', 'Leave')}
+            >
               ←
             </Button>
             <div className="title">
@@ -192,13 +196,18 @@ export default function MatchView({
               />
             )}
             <Button
+              $tone="ghost"
               className={UI.views3d && !pending ? 'small' : 'rules'}
               disabled={pending}
               onClick={() => setRules(true)}
             >
               {L('규칙', 'Rules')}
             </Button>
-            <Button className="small" onClick={() => setSettings(true)}>
+            <Button
+              $tone="ghost"
+              className="small"
+              onClick={() => setSettings(true)}
+            >
               {L('설정', 'Settings')}
             </Button>
           </Top>

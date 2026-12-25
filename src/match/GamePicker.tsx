@@ -120,8 +120,7 @@ const Back = styled.div`
     font-size: 0.85em;
     color: ${C.text};
     cursor: pointer;
-    background: ${C.panelDeep};
-    ${pixelBox(C.line)}
+    background: ${C.panelSoft};
     img {
       width: 60px;
       height: 45px;

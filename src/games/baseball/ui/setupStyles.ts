@@ -97,14 +97,13 @@ export const Setup = styled.div`
     }
   }
   /* 고르는 단추: 첫 화면 난이도·쪽 고르기와 같은 모양 (시작 단추는 공통 Button 그대로)
-     테두리는 바깥 2px라 단추 사이는 6px 이상 띄움 (붙으면 옆 단추가 테두리를 덮음) */
+     안 고른 것은 테두리 없이 바탕만, 고른 것만 밝은 테두리 (바깥 2px라 단추 사이는 6px 이상 띄움) */
   .body button {
     border: 0;
     font: inherit;
     cursor: pointer;
     color: ${C.sub};
     background: ${C.panelDeep};
-    ${pixelBox(C.line)}
     -webkit-tap-highlight-color: transparent;
   }
   /* 고른 것: 테두리·글자만 밝게 */
@@ -131,7 +130,6 @@ export const Setup = styled.div`
     min-height: 5em;
     /* 배경은 캔버스에 경기장 도트 그림으로 (PitcherPreview) */
     background: #1b2c4c;
-    ${pixelBox(C.line)}
     /* 그림은 칸 크기를 늘리지 않고 칸에 꽉 (PitcherPreview가 칸 비율대로 경기장을 더 그려 넣음) */
     canvas {
       position: absolute;

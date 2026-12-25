@@ -64,7 +64,7 @@ export default function LocalMatch({
   return (
     <MatchView
       kind={kind}
-      mode={L('한 화면 둘이', 'Two players, one screen')}
+      mode={L('한 기기에서 둘이', 'Two players, one device')}
       onExit={onExit}
       players={[{ ...player(0), bubble: chat.bubble }, player(1)]}
       status={

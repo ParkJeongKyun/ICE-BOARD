@@ -172,6 +172,7 @@ export function PlayerSetup({
         <header>
           {leave && (
             <Button
+              $tone="ghost"
               className="leave"
               onClick={leave}
               aria-label={L('나가기', 'Leave')}

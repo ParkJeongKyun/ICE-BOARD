@@ -7,12 +7,15 @@ export const PHONE = `@media ${PHONE_Q}`;
 
 /**
  * 도트 얼음 테마: 겨울밤 남색 바탕, 얼음판은 옅은 하늘색, 포인트는 맑은 얼음색
- * 단추·창은 도트 테두리 (모서리가 계단처럼 깎인 2칸 테두리) + 아래 두께 (2.5D)
+ * 덜어내기: 도트 테두리 (모서리가 계단처럼 깎인 2칸 테두리) + 아래 두께 (2.5D)는 누를 수 있는 단추와 떠 있는 창에만,
+ * 묶음 상자 (panel)는 테두리 없이 바탕색만, 밝은 테두리 (accent)는 고른 것·지금 차례에만
  */
 export const C = {
   bg: '#081022',
   panel: '#102040',
   panelDeep: '#0b1730',
+  /** 묶음 상자 바탕 (테두리 없이 바탕과 구분될 만큼만) */
+  panelSoft: '#0e1c38',
   line: '#2c4f78',
   lineStrong: '#5d8fbf',
   text: '#eaf6ff',
@@ -87,17 +90,17 @@ export const dialogCard = css`
   ${pixelBox(C.lineStrong, '#040a16')}
 `;
 
-/** 창: 짙은 남색 판 + 도트 테두리 */
+/** 묶음 상자: 테두리 없이 바탕보다 조금 밝은 남색만 (단추·고른 것만 테두리가 있어 눈에 띄게) */
 export const panel = css`
-  background: ${C.panel};
-  ${pixelBox(C.line)}
+  background: ${C.panelSoft};
 `;
 
 const TONE = {
   plain: {
     bg: C.panel,
     fg: C.text,
-    edge: C.lineStrong,
+    // 보통 단추는 흐린 테두리 (밝은 테두리는 고른 것·주 단추만)
+    edge: '#3d6890',
     depth: '#06101f',
     hover: '#16294f',
   },
@@ -107,6 +110,14 @@ const TONE = {
     edge: '#ffffff',
     depth: C.iceDeep,
     hover: '#dbf4ff',
+  },
+  /** 머리 줄 단추 (뒤로·규칙·설정·닫기): 테두리 없이 글만, 올리면 바탕 */
+  ghost: {
+    bg: 'transparent',
+    fg: C.sub,
+    edge: 'transparent',
+    depth: 'transparent',
+    hover: C.panel,
   },
   red: {
     bg: C.panel,
@@ -139,6 +150,26 @@ export const Button = styled.button<{ $tone?: keyof typeof TONE }>`
   &:hover:not(:disabled) {
     background: ${({ $tone = 'plain' }) => TONE[$tone].hover};
   }
+  /* 머리 줄 단추는 테두리·두께 없이 (누르면 내려앉지 않고 바탕만) */
+  ${({ $tone }) =>
+    $tone === 'ghost' &&
+    css`
+      && {
+        box-shadow: none;
+      }
+      &:hover:not(:disabled) {
+        color: ${C.text};
+      }
+      /* && (클래스 두 번): 아래 보통 단추의 누름·못 누름 모양보다 앞서게 */
+      &&:active:not(:disabled) {
+        transform: none;
+        box-shadow: none;
+      }
+      &&:disabled {
+        background: transparent;
+        box-shadow: none;
+      }
+    `}
   &:active:not(:disabled) {
     transform: translateY(4px);
     ${({ $tone = 'plain' }) => pixelBox(TONE[$tone].edge)}

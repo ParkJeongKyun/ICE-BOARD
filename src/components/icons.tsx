@@ -115,6 +115,7 @@ export function IconButton({
 }) {
   return (
     <Square
+      $tone="ghost"
       ref={ref}
       className={className}
       onClick={onClick}

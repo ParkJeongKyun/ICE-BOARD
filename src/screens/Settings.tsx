@@ -329,7 +329,6 @@ const Back = styled.div`
       cursor: pointer;
       color: ${C.sub};
       background: ${C.panelDeep};
-      ${pixelBox(C.line)}
     }
     button[aria-checked='true'] {
       color: ${C.ice};
