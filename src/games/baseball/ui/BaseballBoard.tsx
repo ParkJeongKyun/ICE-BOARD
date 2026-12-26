@@ -879,7 +879,9 @@ export default function BaseballBoard({
                   onPointerDown={(e) => e.preventDefault()}
                   onClick={() => setEffort((v) => !v)}
                 >
-                  <kbd>4</kbd>{' '}
+                  <kbd>
+                    <SteadyLabel texts={['4', 'Esc']} show={0} />
+                  </kbd>{' '}
                   <SteadyLabel
                     texts={[
                       L('보통', 'Normal'),
@@ -896,7 +898,9 @@ export default function BaseballBoard({
                   onPointerDown={(e) => e.preventDefault()}
                   onClick={() => setMeter(null)}
                 >
-                  <kbd>Esc</kbd>{' '}
+                  <kbd>
+                    <SteadyLabel texts={['4', 'Esc']} show={1} />
+                  </kbd>{' '}
                   <SteadyLabel
                     texts={[
                       L('보통', 'Normal'),
