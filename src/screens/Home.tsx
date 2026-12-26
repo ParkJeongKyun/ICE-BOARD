@@ -31,6 +31,7 @@ import { openBugReport } from '../app/bugReport';
 import { distText, useDistUnit } from '../app/units';
 import { gameIcon } from './gameIcon';
 import {
+  canPreload,
   preloadPreviews,
   previewImg,
   previewStill,
@@ -54,6 +55,8 @@ import { Button, C, PHONE, panel, pixelBox } from '../app/theme';
 // 하단 저작권 표시: ICE · ICE Docs와 같은 꼴, 처음 공개한 해 (2026)부터 빌드한 해까지 (같으면 한 해만)
 const YEAR = new Date().getFullYear();
 const COPYRIGHT_YEARS = YEAR > 2026 ? `2026-${YEAR}` : '2026';
+/** 첫 화면 큰 화면이 다음 게임으로 넘어가는 간격 (ms) */
+const SPOT_MS = 4000;
 
 export type Resume =
   { t: 'ai'; save: AiSave } | { t: 'online'; session: Session };
@@ -147,6 +150,25 @@ export default function Home({
     const online = loadOnline();
     return online && !over(online) ? online : null;
   }, []);
+  /**
+   * 큰 화면에 비추는 게임: 몇 초마다 다음 게임 장면으로, 게임 칸에 마우스·손가락·초점이 닿으면 그 게임으로 바뀌어 머묾
+   * 움직임 줄이기·데이터 절약이면 돌지 않고 멈춘 그림
+   */
+  const [spot, setSpot] = useState(0);
+  const hold = useRef(false);
+  const still = useMemo(
+    () =>
+      matchMedia('(prefers-reduced-motion: reduce)').matches || !canPreload(),
+    []
+  );
+  useEffect(() => {
+    if (open || still) return;
+    const id = setInterval(() => {
+      if (!hold.current) setSpot((v) => (v + 1) % PICK_ORDER.length);
+    }, SPOT_MS);
+    return () => clearInterval(id);
+  }, [open, still]);
+  const spotGame = PICK_ORDER[spot];
   // 새로 시작하면 이어하던 판 (같은 방식)은 사라지므로 한 번 물음
   const [dialog, ask] = useConfirm();
   const start = async (p: Pick) => {
@@ -210,27 +232,56 @@ export default function Home({
 
       {!open && (
         <>
-          {/* 게임 격자: 모든 게임이 한눈에, 누르면 그 게임 화면 */}
-          <section
-            className="grid"
-            ref={grid}
-            aria-label={L('게임 고르기', 'Choose a game')}
-          >
-            {PICK_ORDER.map((g) => (
-              <button
-                key={g}
-                className="game"
-                data-game={g}
-                onPointerEnter={() => warmPreview(g)}
-                onPointerDown={() => warmPreview(g)}
-                onFocus={() => warmPreview(g)}
-                onClick={() => openGame(g)}
-              >
-                <img src={gameIcon(g, font)} alt="" />
-                <b>{gameName(g)}</b>
-              </button>
-            ))}
-          </section>
+          <div className="deck">
+            {/* 큰 화면: 지금 비추는 게임이 실제로 노는 장면 (누르면 그 게임) */}
+            <button
+              className="screen"
+              onClick={() => openGame(spotGame)}
+              aria-label={L(
+                `${gameName(spotGame)} 미리보기`,
+                `${gameName(spotGame)} preview`
+              )}
+              tabIndex={-1}
+            >
+              <img
+                src={still ? previewStill(spotGame) : previewImg(spotGame)}
+                alt=""
+                style={{ backgroundImage: `url(${previewStill(spotGame)})` }}
+              />
+              <span className="name">{gameName(spotGame)}</span>
+            </button>
+            {/* 게임 격자: 모든 게임이 한눈에, 누르면 그 게임 화면 */}
+            <section
+              className="grid"
+              ref={grid}
+              aria-label={L('게임 고르기', 'Choose a game')}
+            >
+              {PICK_ORDER.map((g, i) => {
+                const show = () => {
+                  warmPreview(g);
+                  hold.current = true;
+                  setSpot(i);
+                };
+                return (
+                  <button
+                    key={g}
+                    className="game"
+                    data-game={g}
+                    data-spot={spot === i}
+                    onPointerEnter={show}
+                    onPointerLeave={() => (hold.current = false)}
+                    onPointerDown={show}
+                    onFocus={show}
+                    onBlur={() => (hold.current = false)}
+                    onClick={() => openGame(g)}
+                  >
+                    <img src={gameIcon(g, font)} alt="" />
+                    <b>{gameName(g)}</b>
+                  </button>
+                );
+              })}
+            </section>
+          </div>
           {/* 하던 게임: 처음 온 사람에겐 상관없으니 격자 아래 */}
           {(aiOpen || onlineOpen) && (
             <section className="resume" aria-label={L('이어하기', 'Continue')}>
@@ -620,12 +671,91 @@ const Wrap = styled.main`
       background-repeat: no-repeat;
     }
   }
-  /* 게임 격자: 휴대폰 3칸, 넓으면 5칸 (10개가 두 줄) */
+  /*
+   * 첫 화면: 큰 화면 (지금 비추는 게임 장면) + 게임 격자 3×3
+   * 넓은 화면은 나란히 (왼쪽 큰 화면), 휴대폰은 위 큰 화면이 남는 높이를 채우고 격자는 엄지 닿는 아래쪽
+   */
+  &[data-view='grid'] {
+    width: min(50rem, 100%);
+  }
+  .deck {
+    display: grid;
+    /* 미리보기 그림은 작게 찍은 것 (340~400px)이라 크게 늘리면 흐려서 화면은 그림 크기쯤으로 */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 1.2em;
+    @media (min-width: 721px) and (max-height: 520px) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+    }
+    @media (max-width: 720px) {
+      gap: 0.5em;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+  }
+  .screen {
+    display: flex;
+    flex-direction: column;
+    min-height: 12rem;
+    padding: 0;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    overflow: hidden;
+    /* 판 장면 바탕색 화면에 테두리 (텔레비전처럼): 판 그림 둘레가 바탕과 이어짐 */
+    background: ${C.bg};
+    ${pixelBox(C.line)}
+    @media (max-width: 720px) {
+      flex: 1 1 auto;
+      min-height: 7rem;
+      max-height: 26rem;
+    }
+    /* 장면 전체가 보이게 (게임마다 그림 비율이 달라 자르지 않고 맞춤), 남는 둘레는 판 장면 바탕색 */
+    img {
+      flex: 1 1 0;
+      display: block;
+      width: 100%;
+      height: 0;
+      min-height: 0;
+      object-fit: contain;
+      background-color: ${C.bg};
+      background-position: center;
+      background-size: contain;
+      background-repeat: no-repeat;
+      image-rendering: pixelated;
+    }
+    /* 아래 띠: 지금 비추는 게임 이름 */
+    .name {
+      flex: none;
+      ${panel}
+      padding: 0.35em 0.7em;
+      text-align: left;
+      font-size: 0.9em;
+      color: ${C.text};
+    }
+    &:hover,
+    &:focus-visible {
+      ${pixelBox(C.accent)}
+    }
+  }
+  /* 게임 격자: 3×3, 낮은 가로 화면 (휴대폰 가로)은 5칸 두 줄 */
   .grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.5em;
-    @media (min-width: 560px) {
+    /* 넓은 화면: 칸은 작게, 사이는 넓게 */
+    @media (min-width: 721px) {
+      gap: 0.8em;
+      .game {
+        padding: 0.6em 0.2em 0.5em;
+        img {
+          width: 64px;
+          height: 48px;
+        }
+      }
+    }
+    @media (min-width: 721px) and (max-height: 520px) {
       grid-template-columns: repeat(5, minmax(0, 1fr));
     }
   }
@@ -640,6 +770,8 @@ const Wrap = styled.main`
     cursor: pointer;
     color: ${C.sub};
     ${panel}
+    /* 큰 화면과 같은 테두리 */
+    ${pixelBox(C.line)}
     img {
       width: 80px;
       height: 60px;
@@ -651,7 +783,8 @@ const Wrap = styled.main`
       white-space: nowrap;
     }
     &:hover,
-    &:focus-visible {
+    &:focus-visible,
+    &[data-spot='true'] {
       color: ${C.text};
       ${pixelBox(C.accent)}
     }
@@ -790,30 +923,19 @@ const Wrap = styled.main`
       height: 45px;
     }
   }
-  /* 게임 화면이 낮은 휴대폰 (아이폰 SE·주소창이 큰 브라우저)에서도 스크롤 없이: 간격·그림을 더 줄임 */
-  &[data-view='game'] {
-    @media (max-width: 640px) {
-      gap: 0.7em;
+  /* 아주 낮은 화면 (아이폰 SE 1세대·휴대폰 가로): 게임 칸을 낮게 해서 스크롤 없이 */
+  @media (max-height: 600px) {
+    &[data-view='grid'] {
+      gap: 0.6em;
       padding-top: max(0.8em, env(safe-area-inset-top));
-      header {
-        margin-bottom: 0;
-      }
+      padding-bottom: 0.8em;
     }
-    @media (max-width: 640px) and (max-height: 760px) {
-      .preview img {
-        height: 8rem;
-      }
-    }
-    /* 낮은 노트북 화면 (720px쯤) */
-    @media (min-width: 641px) and (max-height: 800px) {
-      gap: 0.7em;
-      .preview img {
-        height: 10rem;
-      }
-    }
-    @media (max-width: 640px) and (max-height: 680px) {
-      .preview img {
-        height: 6.5rem;
+    .game {
+      gap: 0.2em;
+      padding: 0.45em 0.2em 0.4em;
+      img {
+        width: 48px;
+        height: 36px;
       }
     }
   }

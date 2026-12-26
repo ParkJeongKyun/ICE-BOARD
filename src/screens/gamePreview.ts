@@ -65,7 +65,7 @@ function fetchImg(url: string) {
   fetched.set(url, img);
 }
 /** 움직이는 그림을 미리 받아도 되는지: 데이터 절약 모드·느린 연결이면 누를 때만 */
-const roomy = () => {
+export const canPreload = () => {
   const c = (
     navigator as { connection?: { saveData?: boolean; effectiveType?: string } }
   ).connection;
@@ -79,5 +79,5 @@ export const warmPreview = (g: PickId) => fetchImg(IMG[g]);
  */
 export function preloadPreviews(order: PickId[]) {
   order.forEach((g) => fetchImg(STILL[g]));
-  if (roomy()) order.forEach((g) => fetchImg(IMG[g]));
+  if (canPreload()) order.forEach((g) => fetchImg(IMG[g]));
 }
