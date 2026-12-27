@@ -65,7 +65,8 @@ describe('슬래시 서바이벌', () => {
     expect(g.foes.map((f) => f.id)).toEqual([3]);
     expect(g.score).toBe(40);
     expect(g.most).toBe(2);
-    expect(g.hero.ki).toBe(KI);
+    // 깨도 기력은 그대로 (되찾는 것은 강화)
+    expect(g.hero.ki).toBe(KI - 1);
   });
 
   it('겨누고 있으면 칼을 넣지 않고, 오래 두면 녹아서 다시 움직임', () => {
@@ -209,6 +210,13 @@ describe('슬래시 서바이벌', () => {
     for (const u of ['ki', 'stride', 'edge', 'edge', 'gust'] as const)
       pick(g, u);
     expect([g.stat.ki, g.hero.ki, g.stat.dash]).toEqual([KI + 1, KI + 1, 118]);
+    // 되찾는 기력: 적을 깰 때마다 한 칸
+    const w = arena([foe(1, 130, 100)]);
+    pick(w, 'surge');
+    dash(w, 1, 0, 60);
+    expect(w.hero.ki).toBe(KI - 1);
+    run(w, 0.9);
+    expect([w.foes.length, w.hero.ki]).toEqual([0, KI]);
     // 칼이 넓어져 18점 떨어진 적도 베이고, 멈춘 자리 (218) 둘레의 적은 칼바람에 베임
     dash(g, 1, 0, 999);
     run(g, 0.3, true);

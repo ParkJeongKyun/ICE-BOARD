@@ -3,6 +3,8 @@
  * 정해 둔 한 판을 규칙·그리기 함수 그대로 돌려, 때마다 주인공 둘레를 한 칸씩 찍어 늘어놓음 (시각은 가짜 시계)
  * 주소에 ?shot 을 붙이면 다른 판: 불덩이를 쏘는 적 → 피하기 → 불덩이 베기 → 칼바람·얼음 파편
  * 주소에 ?boss 를 붙이면 또 다른 판: 내려찍는 적의 터질 자리 → 보스 (내려찍기·사방 불덩이·잇달아 떨어뜨리기, 베고 칼 넣기)
+ * 주소에 ?fx 를 붙이면 연출 모음: 눈바람 → 여섯 콤보 (칼빛·느려짐) → 강화 고르기 → 내려찍기에 맞음 (불기둥·자국·불붙음·위기 표시) → 보스 등장 → 보스 깨짐
+ * 주소에 ?hint 를 붙이면 베어 놓고 멈추지 않을 때: 발밑 진의 꽃잎이 회색이다가, 멈추면 시계 방향으로 하얗게 참
  * 주소에 ?clip=씨앗&part=0 (~4)을 붙이면 첫 화면 미리보기 (src/screens/preview/slash.webp)용 장면: 저절로 노는 판을 0.1초마다, 한 번에 16장씩 (찍는 법은 ART.md)
  */
 import heroSheet from '../../src/games/slash/art/hero-sheet.png';
@@ -132,7 +134,8 @@ function clip(seed: number, part: number) {
     if (!s.over) {
       if (now >= lk.freeze) step(s, DT / 1000, !!aim);
       lk.enter ||= now;
-      for (const e of s.ev.splice(0)) react(lk, s, e, now, (n) => `${n}콤보`);
+      for (const e of s.ev.splice(0))
+        react(lk, s, e, now, (n) => `${n}콤보`, '보스 처치');
     }
     if (aim && s.hero.st !== 'dash' && Math.abs(aim.dx) > 0.02)
       s.hero.face = aim.dx > 0 ? 1 : -1;
@@ -251,9 +254,67 @@ async function main() {
     [4200, () => dash(s, 1, -0.45, 100)],
     [4700, () => dash(s, 39, -29, 80)],
   ];
-  const plan = q.has('boss') ? third : q.has('shot') ? second : first;
-  const aimingAt = (t: number) =>
-    !q.has('shot') && !q.has('boss') && t >= 1500 && t < 1950;
+  /** 베어 놓고 멈추지 않는 판: 발밑 진의 꽃잎이 회색이다가, 멈추면 시계 방향으로 하얗게 차서 깨짐 */
+  const fourth: [number, () => void][] = [
+    [900, () => s.foes.push(foe(1, 200, 110), foe(2, 222, 118))],
+    [1100, () => dash(s, 1, 0.05, 90)],
+    [1400, () => move(s, 60, 150)],
+  ];
+  /** 연출 모음 */
+  const still = (f: Foe): Foe => ({ ...f, st: 'rest', t: 99 });
+  const fifth: [number, () => void][] = [
+    [
+      900,
+      () => {
+        react(lk, s, { t: 'wave', n: 2 }, now, String);
+        for (let k = 0; k < 6; k++)
+          s.foes.push(still(foe(k + 1, 188 + k * 14, 110 + (k % 2) * 6)));
+      },
+    ],
+    [1500, () => dash(s, 1, 0, 100)],
+    [
+      3300,
+      () => {
+        s.pick = ['surge'];
+        choose(s, 0);
+        [s.left, s.spawnT] = [99, 1e9];
+      },
+    ],
+    [
+      4300,
+      () => {
+        s.hero.hp = 2;
+        s.hero.inv = 0;
+        s.foes.push({ ...foe(10, s.hero.x - 20, s.hero.y), kind: 'slam' });
+      },
+    ],
+    [
+      6300,
+      () => {
+        s.foes.length = 0;
+        s.foes.push({
+          ...foe(11, 150, 96),
+          kind: 'boss',
+          st: 'spawn',
+          t: 1.2,
+          hp: 1,
+          cool: 99,
+        });
+        react(lk, s, { t: 'boss', n: 5 }, now, String);
+      },
+    ],
+    [8300, () => dash(s, 150 - s.hero.x, 96 - s.hero.y, 100)],
+  ];
+  const plan = q.has('fx')
+    ? fifth
+    : q.has('hint')
+      ? fourth
+      : q.has('boss')
+        ? third
+        : q.has('shot')
+          ? second
+          : first;
+  const aimingAt = (t: number) => plan === first && t >= 1500 && t < 1950;
   let now = 0;
   let shot = 0;
   const DT = 1000 / 60;
@@ -262,9 +323,11 @@ async function main() {
     while (plan.length && t >= plan[0][0]) plan.shift()![1]();
     const aiming = aimingAt(t);
     if (!s.over) {
-      if (now >= lk.freeze) step(s, DT / 1000, aiming);
+      if (now >= lk.freeze)
+        step(s, (DT / 1000) * (now < lk.slow.until ? lk.slow.k : 1), aiming);
       lk.enter ||= now;
-      for (const e of s.ev.splice(0)) react(lk, s, e, now, (n) => `${n}콤보`);
+      for (const e of s.ev.splice(0))
+        react(lk, s, e, now, (n) => `${n}콤보`, '보스 처치');
     }
     if (aiming) s.hero.face = 1;
     const to = aiming ? dashTo(s, 1, 0.03, 96) : null;

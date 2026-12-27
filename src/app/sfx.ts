@@ -233,3 +233,96 @@ export function hurtSound() {
   o.start(s.t);
   o.stop(s.t + 0.22);
 }
+
+/** 불덩이를 쏘는 소리 '화륵': 낮은 잡음이 잠깐 부풀었다 꺼짐 */
+export function fireSound() {
+  const s = ready(0.35);
+  if (!s) return;
+  const src = s.c.createBufferSource();
+  src.buffer = s.noise;
+  src.playbackRate.value = 0.4;
+  const low = s.c.createBiquadFilter();
+  low.type = 'lowpass';
+  low.frequency.setValueAtTime(500, s.t);
+  low.frequency.exponentialRampToValueAtTime(2200, s.t + 0.06);
+  low.frequency.exponentialRampToValueAtTime(400, s.t + 0.22);
+  const g = s.c.createGain();
+  g.gain.setValueAtTime(0.001, s.t);
+  g.gain.exponentialRampToValueAtTime(0.9, s.t + 0.04);
+  g.gain.exponentialRampToValueAtTime(0.001, s.t + 0.24);
+  src.connect(low).connect(g).connect(s.out);
+  src.start(s.t);
+  src.stop(s.t + 0.26);
+}
+
+/** 터지는 소리 '쿵' (big: 보스 것은 더 낮고 길게): 낮은 음이 뚝 떨어지고 잡음이 한 번 */
+export function boomSound(big = false) {
+  const s = ready(big ? 0.8 : 0.6);
+  if (!s) return;
+  const len = big ? 0.45 : 0.28;
+  const o = s.c.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(big ? 110 : 150, s.t);
+  o.frequency.exponentialRampToValueAtTime(big ? 32 : 45, s.t + len);
+  const g = s.c.createGain();
+  g.gain.setValueAtTime(0.9, s.t);
+  g.gain.exponentialRampToValueAtTime(0.001, s.t + len);
+  o.connect(g).connect(s.out);
+  o.start(s.t);
+  o.stop(s.t + len + 0.02);
+  const src = s.c.createBufferSource();
+  src.buffer = s.noise;
+  src.playbackRate.value = 0.3;
+  const low = s.c.createBiquadFilter();
+  low.type = 'lowpass';
+  low.frequency.value = 900;
+  const n = s.c.createGain();
+  n.gain.setValueAtTime(0.5, s.t);
+  n.gain.exponentialRampToValueAtTime(0.001, s.t + len * 0.7);
+  src.connect(low).connect(n).connect(s.out);
+  src.start(s.t);
+  src.stop(s.t + len);
+}
+
+/** 보스가 나타나는 소리: 낮게 으르렁거리며 커졌다 잦아듦 */
+export function bossSound() {
+  const s = ready(0.5);
+  if (!s) return;
+  const o = s.c.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(58, s.t);
+  o.frequency.linearRampToValueAtTime(74, s.t + 0.5);
+  o.frequency.linearRampToValueAtTime(48, s.t + 1.1);
+  const low = s.c.createBiquadFilter();
+  low.type = 'lowpass';
+  low.frequency.value = 420;
+  // 떨림: 으르렁
+  const wob = s.c.createOscillator();
+  wob.frequency.value = 17;
+  const depth = s.c.createGain();
+  depth.gain.value = 0.35;
+  const g = s.c.createGain();
+  g.gain.setValueAtTime(0.001, s.t);
+  g.gain.exponentialRampToValueAtTime(0.7, s.t + 0.25);
+  g.gain.exponentialRampToValueAtTime(0.001, s.t + 1.15);
+  wob.connect(depth).connect(g.gain);
+  o.connect(low).connect(g).connect(s.out);
+  for (const node of [o, wob]) {
+    node.start(s.t);
+    node.stop(s.t + 1.2);
+  }
+}
+
+/** 불덩이를 베어 없애는 소리: 짧고 맑은 음 */
+export function popSound() {
+  const s = ready(0.4);
+  if (s) ting(s.c, s.out, s.t, 1650, 0.09, 0.4);
+}
+
+/** 강화를 고르는 소리: 맑은 음 둘이 올라감 */
+export function upSound() {
+  const s = ready(0.4);
+  if (!s) return;
+  ting(s.c, s.out, s.t, 1180, 0.18, 0.35);
+  ting(s.c, s.out, s.t + 0.09, 1770, 0.3, 0.35);
+}

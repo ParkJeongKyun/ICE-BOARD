@@ -14,7 +14,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { L } from '../../app/i18n';
 import { loadSlashBest, saveSlashBest } from '../../app/store';
-import { hurtSound, sheatheSound, slashSound } from '../../app/sfx';
+import {
+  bossSound,
+  boomSound,
+  fireSound,
+  hurtSound,
+  popSound,
+  sheatheSound,
+  slashSound,
+  upSound,
+} from '../../app/sfx';
 import { Button, C, PHONE, PHONE_Q, pixelBox } from '../../app/theme';
 import { useBanner } from '../../components/Banner';
 import { useConfirm } from '../../components/Confirm';
@@ -319,17 +328,26 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
         if (now >= lk.freeze)
           step(
             s,
+            // 겨누는 동안, 그리고 큰 콤보·보스를 잡은 직후엔 시간이 느리게
             dt *
               (aiming && s.hero.st !== 'dash'
                 ? slowing(now - aimAt.current)
-                : 1),
+                : 1) *
+              (now < lk.slow.until ? lk.slow.k : 1),
             aiming
           );
         // 시작하면 판 밖에서 달려 들어옴
         lk.enter ||= now;
         const list = s.ev.splice(0);
         for (const e of list) {
-          react(lk, s, e, now, (n) => L(`${n}콤보`, `${n} combo`));
+          react(
+            lk,
+            s,
+            e,
+            now,
+            (n) => L(`${n}콤보`, `${n} combo`),
+            L('보스 처치', 'Boss down')
+          );
           if (e.t === 'dash') slashSound();
           else if (e.t === 'slash' && e.n) buzz(12);
           else if (e.t === 'break') {
@@ -339,12 +357,32 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
           } else if (e.t === 'hurt') {
             hurtSound();
             buzz(70);
-          } else if (e.t === 'pop') buzz(8);
-          else if (e.t === 'boom') buzz(15);
-          else if (e.t === 'boss') say(L('보스 등장', 'Boss'));
-          else if (e.t === 'bossHit') {
+          } else if (e.t === 'pop') {
+            popSound();
+            buzz(8);
+          } else if (e.t === 'shoot') fireSound();
+          else if (e.t === 'boom') {
+            boomSound(e.r > 40);
+            buzz(15);
+          } else if (e.t === 'boss') {
+            bossSound();
+            say(L('보스 등장', 'Boss'));
+          } else if (e.t === 'bossHit') {
             sheatheSound(e.n, 0.05);
+            boomSound();
             buzz(40);
+          } else if (e.t === 'up') {
+            // 고른 강화의 이름이 주인공 위로 떠오름
+            upSound();
+            lk.pops.push({
+              x: s.hero.x,
+              y: s.hero.y - 30,
+              t0: now,
+              text: upgradeText(e.u).name,
+              sub: '',
+              size: 13,
+              color: '#ffe27a',
+            });
           } else if (e.t === 'pick') {
             letGo();
             setTimeout(() => game.current === s && setPicking(true), PICK_MS);

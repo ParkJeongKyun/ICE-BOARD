@@ -193,8 +193,8 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Cracked foes thaw after 5 seconds and move again. The bar at their feet shows the time left.'
           ),
           L(
-            '돌진은 발밑의 기력 한 칸을 써요. 처음엔 한 칸뿐이에요. 기력은 천천히 차고, 칼을 다 넣으면 가득 차요.',
-            'Each dash uses one energy cell (under your feet). You start with just one. Energy refills slowly, or fully when you sheathe.'
+            '돌진은 발밑의 기력 한 칸을 써요. 처음엔 두 칸이고, 시간이 지나면 한 칸씩 차요.',
+            'Each dash uses one energy cell (under your feet). You start with two, and they refill one at a time.'
           ),
           L(
             '느낌표가 뜬 적은 곧 내려쳐요. 세 번 맞으면 끝나요. 칼을 넣다가 맞으면 다시 넣어야 해요.',

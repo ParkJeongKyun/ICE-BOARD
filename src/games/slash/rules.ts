@@ -4,7 +4,7 @@
  * - 이동 (move): 정한 자리까지 달려감, 베지 못하고 맞을 수 있음, 기력은 안 듦 (달리는 동안은 칼을 넣지 않음)
  * - 베인 적은 얼어붙어 금만 감 (cracked), THAW초 안에 납도하지 않으면 녹아서 다시 움직임
  * - 납도: 겨누지 않고 가만히 있으면 저절로 칼을 넣음 (맞거나 다시 돌진하면 취소), 다 넣는 순간 금 간 적이 모두 깨짐
- * - 점수는 한 번에 깬 수의 제곱 × 10, 납도에 성공하면 기력이 가득
+ * - 점수는 한 번에 깬 수의 제곱 × 10 (기력은 시간이 지나야 참, 깰 때 되찾는 것은 강화로)
  * - 웨이브 (적을 다 깸)을 넘길 때마다 강화 셋 가운데 하나를 고름 (pick: 고를 때까지 시간이 멈춤), 고르면 다음 웨이브
  * - 둘째 웨이브부터는 둘레를 내려찍는 적 (kind: 'slam')과 멀리서 불덩이를 쏘는 적 (kind: 'shot')이 섞임
  *   내려찍기는 바닥에 터질 자리 (zones)가 먼저 보이니 밖으로 피하고 (그 적을 베면 사라짐), 불덩이는 피하거나 돌진으로 베어 없앰
@@ -17,8 +17,8 @@ import { seeded } from '../../engine/pixel';
 /** 아래 값들은 강화를 고르기 전의 기본값 (지금 값은 Slash.stat) */
 export const MAX_DASH = 100;
 export const MIN_DASH = 26;
-/** 처음에는 돌진이 한 번뿐 (칼을 넣으면 다시 참, 강화로 늘림) */
-export const KI = 1;
+/** 처음에는 돌진을 두 번까지 이어서 (강화로 네 번까지) */
+export const KI = 2;
 export const HP = 3;
 /** 금 간 적이 녹기까지 */
 export const THAW = 5;
@@ -77,10 +77,11 @@ export const BOSS = {
   guard: 4,
 };
 
-/** 강화: 기력 칸 · 기력 회복 · 돌진 거리 · 칼 넓이 · 빠른 납도 · 늦게 녹음 · 달리기 · 칼바람 · 얼음 파편 · 체력 회복 */
+/** 강화: 기력 칸 · 기력 회복 · 깰 때 기력 되찾기 · 돌진 거리 · 칼 넓이 · 빠른 납도 · 늦게 녹음 · 달리기 · 칼바람 · 얼음 파편 · 체력 회복 */
 export const UPGRADES = [
   'ki',
   'flow',
+  'surge',
   'stride',
   'edge',
   'draw',
@@ -93,8 +94,9 @@ export const UPGRADES = [
 export type Upgrade = (typeof UPGRADES)[number];
 /** 강화마다 고를 수 있는 횟수 (체력 회복은 닳았을 때만 나옴) */
 export const UP_MAX: Record<Upgrade, number> = {
-  ki: 4,
+  ki: 2,
   flow: 3,
+  surge: 2,
   stride: 3,
   edge: 3,
   draw: 2,
@@ -107,9 +109,10 @@ export const UP_MAX: Record<Upgrade, number> = {
 
 /** 강화로 달라지는 값 */
 export type Stat = {
-  /** 기력 칸 수·한 칸 차는 시간 */
+  /** 기력 칸 수·한 칸 차는 시간·칼을 넣어 적을 깨면 되찾는 칸 수 */
   ki: number;
   kiTime: number;
+  regain: number;
   /** 돌진 거리·칼이 닿는 폭 */
   dash: number;
   reach: number;
@@ -126,6 +129,7 @@ export type Stat = {
 const baseStat = (): Stat => ({
   ki: KI,
   kiTime: KI_TIME,
+  regain: 0,
   dash: MAX_DASH,
   reach: REACH,
   still: STILL,
@@ -192,7 +196,10 @@ export type Ev =
   /** 보스가 나타남 · 칼을 넣어 보스 체력이 n만큼 깎임 (hp: 남은 체력) */
   | { t: 'boss'; n: number }
   | { t: 'bossHit'; x: number; y: number; n: number; hp: number }
-  | { t: 'hurt' }
+  /** 맞음 (fire: 불덩이·터진 자리에 맞음) */
+  | { t: 'hurt'; fire: boolean }
+  /** 강화를 고름 */
+  | { t: 'up'; u: Upgrade }
   /** 웨이브 n을 넘김: 강화를 고를 차례 */
   | { t: 'pick'; n: number }
   | { t: 'wave'; n: number };
@@ -435,8 +442,7 @@ function breakAll(g: Slash) {
     bonus += BOSS.score;
   }
   g.foes = g.foes.filter((f) => !foes.includes(f));
-  g.hero.ki = g.stat.ki;
-  g.hero.kiT = 0;
+  g.hero.ki = Math.min(g.stat.ki, g.hero.ki + g.stat.regain);
   g.hero.inv = Math.max(g.hero.inv, 0.35);
   const n = foes.length;
   if (!n) return;
@@ -528,7 +534,7 @@ function stepHero(g: Slash, dt: number, aiming: boolean) {
   }
 }
 
-function hurt(g: Slash, by: { x: number; y: number }) {
+function hurt(g: Slash, by: { x: number; y: number }, fire = false) {
   const h = g.hero;
   if (h.st === 'dash' || h.inv > 0) return;
   h.hp--;
@@ -536,7 +542,7 @@ function hurt(g: Slash, by: { x: number; y: number }) {
   h.st = 'idle';
   h.t = 0;
   g.going = null;
-  g.ev.push({ t: 'hurt' });
+  g.ev.push({ t: 'hurt', fire });
   const d = Math.hypot(h.x - by.x, h.y - by.y) || 1;
   const p = inside(
     g,
@@ -730,7 +736,7 @@ function stepZones(g: Slash, dt: number) {
       h.inv <= 0 &&
       Math.hypot(h.x - z.x, h.y - z.y) < z.r
     )
-      hurt(g, z);
+      hurt(g, z, true);
     return false;
   });
 }
@@ -745,7 +751,7 @@ function stepShots(g: Slash, dt: number) {
     if (g.over || h.st === 'dash' || h.inv > 0) return true;
     if (Math.hypot(b.x - h.x, b.y - h.y) >= SHOOTER.hit) return true;
     // 날아온 쪽의 반대로 밀려남
-    hurt(g, { x: h.x - b.vx, y: h.y - b.vy });
+    hurt(g, { x: h.x - b.vx, y: h.y - b.vy }, true);
     return false;
   });
 }
@@ -782,6 +788,9 @@ export function choose(g: Slash, k: number): boolean {
     case 'flow':
       s.kiTime *= 0.8;
       break;
+    case 'surge':
+      s.regain++;
+      break;
     case 'stride':
       s.dash += 18;
       break;
@@ -811,6 +820,7 @@ export function choose(g: Slash, k: number): boolean {
   g.hero.ki = s.ki;
   g.hero.kiT = 0;
   g.pick = null;
+  g.ev.push({ t: 'up', u });
   nextWave(g);
   return true;
 }

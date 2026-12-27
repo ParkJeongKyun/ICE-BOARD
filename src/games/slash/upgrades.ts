@@ -14,6 +14,13 @@ export const upgradeText = (u: Upgrade): { name: string; desc: string } =>
       name: L('빠른 호흡', 'Quick breath'),
       desc: L('기력이 더 빨리 차요', 'Energy refills faster'),
     },
+    surge: {
+      name: L('되찾는 기력', 'Second wind'),
+      desc: L(
+        '적을 깨면 기력이 한 칸 더 차요',
+        'Shattering foes restores one more energy'
+      ),
+    },
     stride: {
       name: L('긴 돌진', 'Long dash'),
       desc: L('돌진이 더 멀리 나가요', 'Dash farther'),

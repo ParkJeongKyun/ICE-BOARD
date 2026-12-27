@@ -28,7 +28,7 @@ import {
 export const ZOOM = 5;
 /** 주인공 시트 한 점의 크기 (게임 점): 캔버스로는 3점 */
 const HERO_DOT = 3 / ZOOM;
-/** 발밑 기력 칸 색 (찬 칸·빈 칸): 이 두 색은 여기에만 씀 (스모크 검사가 이 색으로 주인공 자리를 찾음) */
+/** 발밑 진의 기력 고리 색 (찬 칸·빈 칸): 이 두 색은 여기에만 씀 (스모크 검사가 이 색으로 주인공 자리를 찾음) */
 const KI_INK = '#8fe1ff';
 const KI_OFF = '#31517a';
 
@@ -417,7 +417,29 @@ export type Look = {
   /** 깨지기를 기다리는 얼어붙은 적 (차례대로) */
   waiting: { x: number; y: number; at: number; pic: HTMLCanvasElement }[];
   /** 떠오르는 글 (콤보 수·점수) */
-  pops: { x: number; y: number; t0: number; text: string; sub: string }[];
+  pops: {
+    x: number;
+    y: number;
+    t0: number;
+    text: string;
+    sub: string;
+    /** 글 크기 (기본 22)·색 (기본 흰색): 큰 콤보일수록 조금 크고 금빛 */
+    size?: number;
+    color?: string;
+  }[];
+  /** 잠깐 시간을 늦춤 (큰 콤보·보스를 잡았을 때): 화면 쪽이 읽어서 규칙 시간을 k배로 */
+  slow: { until: number; k: number };
+  /** 큰 콤보: 화면을 가로지르는 칼빛 (지나는 점·방향) */
+  sweep: { x: number; y: number; ux: number; uy: number; t0: number } | null;
+  /** 화면이 길게 하얘짐 (보스가 깨질 때)·어두워짐 (보스가 나타날 때) */
+  white: { t0: number; ms: number };
+  dark: { t0: number; ms: number };
+  /** 터진 자리에서 솟는 불기둥 */
+  pillars: { x: number; y: number; r: number; t0: number }[];
+  /** 불에 맞은 때·강화를 고른 때·마지막 발자국 자리 */
+  burnAt: number;
+  upAt: number;
+  step: { x: number; y: number } | null;
   /** 이때까지 화면을 멈춤 (히트스톱)·흔들림·번쩍임 시작 */
   freeze: number;
   shake: { t0: number; k: number };
@@ -457,6 +479,14 @@ export const newLook = (w: number, h: number): Look => ({
   marks: [],
   waiting: [],
   pops: [],
+  slow: { until: 0, k: 1 },
+  sweep: null,
+  white: { t0: -1e9, ms: 1 },
+  dark: { t0: -1e9, ms: 1 },
+  pillars: [],
+  burnAt: -1e9,
+  upAt: -1e9,
+  step: null,
   freeze: 0,
   shake: { t0: -1e9, k: 0 },
   flash: { t0: -1e9, red: false },
@@ -510,13 +540,14 @@ function spray(
   if (look.bits.length > 400) look.bits.splice(0, look.bits.length - 400);
 }
 
-/** 규칙에서 일어난 일 하나를 연출로 (cutText: '7콤보' 같은 글) */
+/** 규칙에서 일어난 일 하나를 연출로 (cutText: '7콤보' 같은 글, bossText: 보스를 잡았을 때 뜨는 글) */
 export function react(
   look: Look,
   s: Slash,
   e: Ev,
   now: number,
-  cutText: (n: number) => string
+  cutText: (n: number) => string,
+  bossText = 'BOSS'
 ) {
   art ??= makeArt();
   const h = s.hero;
@@ -602,16 +633,65 @@ export function react(
         look.fx.push(ring(at, f.x, f.y, 16, 0.6));
       });
       const mid = e.foes[n - 1];
+      const boss = e.foes.find((f) => f.kind === 'boss');
+      // 콤보가 클수록 글이 크고 금빛으로, 보스를 잡으면 가장 크게
       look.pops.push({
         x: mid.x,
-        y: mid.y - 22,
+        y: mid.y - (boss ? 40 : 22),
         t0: first,
-        text: cutText(n),
+        text: boss ? bossText : cutText(n),
         sub: `+${e.score.toLocaleString()}`,
+        size: boss ? 20 : 14 + Math.min(4, Math.max(0, n - 3)),
+        color: boss || n >= 8 ? '#ffb347' : n >= 5 ? '#ffe27a' : '#ffffff',
       });
       look.freeze = now + 90 + Math.min(n, 10) * 9;
       look.shake = { t0: first, k: Math.min(6, 1.5 + n * 0.5) };
       look.flash = { t0: now, red: false };
+      if (boss) {
+        // 보스가 깨짐: 한참 느려지며 여러 번 터지고 화면이 하얗게, 큰 고리가 퍼짐
+        const at = first + (n - 1) * gap;
+        look.slow = { until: now + 1300, k: 0.25 };
+        look.white = { t0: at, ms: 700 };
+        look.shake = { t0: at, k: 8 };
+        const small = art!.foe.club[0][0];
+        for (let k = 0; k < 7; k++) {
+          const burst = shatter(
+            at + 120 + k * 90,
+            boss.x + (Math.random() - 0.5) * 34,
+            boss.y - Math.random() * 30,
+            small
+          );
+          look.fx.push({ ...burst, t0: burst.t0 - 180 });
+          look.fx.push(
+            ring(at + k * 110, boss.x, boss.y - 10, 50 + k * 12, 0.6)
+          );
+        }
+      } else if (n >= 5) {
+        // 큰 콤보: 잠깐 느려지고 칼빛이 화면을 가로지름
+        look.slow = { until: now + 500 + Math.min(n, 12) * 30, k: 0.4 };
+        look.sweep = {
+          x: h.x,
+          y: h.y - 10,
+          ux: look.dir.x,
+          uy: look.dir.y,
+          t0: now,
+        };
+      }
+      // 되찾는 기력: 깨진 적에게서 빛이 주인공 발밑으로 모여듦
+      if (s.stat.regain)
+        e.foes.forEach((f, k) =>
+          look.bits.push({
+            x: f.x,
+            y: f.y - 8,
+            vx: (h.x - f.x) / 0.32,
+            vy: (h.y + 5 - (f.y - 8)) / 0.32,
+            ay: 0,
+            t0: first + k * gap,
+            life: 320,
+            c: '#c4f0ff',
+            s: 2,
+          })
+        );
       // 주인공: 칼을 치켜들고, 발밑에서 서리 고리 두 겹과 얼음 가루가 퍼짐
       look.brokeAt = now;
       look.fx.push(ring(now, h.x, h.y, 34, 0.45));
@@ -622,7 +702,11 @@ export function react(
       }
       break;
     }
+    case 'up':
+      look.upAt = now;
+      break;
     case 'hurt':
+      if (e.fire) look.burnAt = now;
       look.shake = { t0: now, k: 5 };
       look.flash = { t0: now, red: true };
       look.freeze = now + 110;
@@ -683,23 +767,76 @@ export function react(
         );
       }
       look.shake = { t0: now, k: e.r > SLAM.r ? 4 : 2.5 };
+      // 불기둥이 솟고, 바닥에 그을린 자국과 금이 남음 (칼자국처럼 차츰 옅어짐)
+      look.pillars.push({ x: e.x, y: e.y, r: e.r, t0: now });
+      {
+        const g = look.floor.getContext('2d')!;
+        g.fillStyle = 'rgba(8, 16, 34, 0.3)';
+        for (let dy = -e.r * 0.55; dy <= e.r * 0.55; dy++) {
+          const half = Math.sqrt((e.r * 0.55) ** 2 - dy * dy);
+          g.fillRect(
+            Math.round(e.x - half),
+            Math.round(e.y + dy),
+            Math.round(half * 2),
+            1
+          );
+        }
+        g.globalAlpha = 0.7;
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + Math.random();
+          const len = e.r * (0.5 + Math.random() * 0.45);
+          dots(
+            g,
+            e.x,
+            e.y,
+            e.x + Math.cos(a) * len,
+            e.y + Math.sin(a) * len,
+            '#10233f'
+          );
+        }
+        g.globalAlpha = 1;
+      }
       break;
-    case 'boss':
-      look.shake = { t0: now, k: 3 };
+    case 'boss': {
+      // 보스가 나타남: 판이 어두워지고, 솟는 자리에서 서리 고리와 얼음 가루가 터져 나옴
+      look.shake = { t0: now, k: 5 };
+      look.dark = { t0: now, ms: 1700 };
+      const b = s.foes.find((f) => f.kind === 'boss');
+      if (!b) break;
+      for (let k = 0; k < 3; k++)
+        look.fx.push(ring(now + k * 260, b.x, b.y, 40 + k * 16, 0.5));
+      for (let k = 0; k < 30; k++) {
+        const a = (k / 30) * Math.PI * 2;
+        const at = now + Math.random() * 900;
+        look.bits.push({
+          x: b.x + Math.cos(a) * 10,
+          y: b.y,
+          vx: Math.cos(a) * (20 + Math.random() * 50),
+          vy: -40 - Math.random() * 70,
+          ay: 170,
+          t0: at,
+          life: 500 + Math.random() * 300,
+          c: pick(ICE_INK),
+          s: Math.random() < 0.4 ? 2 : 1,
+        });
+      }
       break;
+    }
     case 'bossHit':
       // 칼을 넣어 보스 체력이 깎임: 주인공은 칼을 치켜들고, 보스는 잠깐 하얗게
       look.brokeAt = now;
       look.bossHit = now;
       look.flash = { t0: now, red: false };
       look.shake = { t0: now, k: 3 };
-      look.pops.push({
-        x: e.x,
-        y: e.y - 62,
-        t0: now,
-        text: `-${e.n}`,
-        sub: '',
-      });
+      // 깎인 만큼 글로 (다 닳아 깨질 때는 깨지는 연출이 대신함)
+      if (e.hp > 0)
+        look.pops.push({
+          x: e.x,
+          y: e.y - 62,
+          t0: now,
+          text: `-${e.n}`,
+          sub: '',
+        });
       for (let k = 0; k < 12; k++) {
         const a = (k / 12) * Math.PI * 2;
         spray(look, now, e.x, e.y - 24, Math.cos(a), Math.sin(a), 1, 90);
@@ -733,6 +870,19 @@ export function react(
     case 'wave':
       // 웨이브를 넘김: 칼을 다 넣고 나서 폴짝
       if (e.n > 1) look.hopAt = Math.max(now, look.brokeAt + span(BURST)) + 80;
+      // 새 웨이브: 눈바람이 판을 가로질러 훑고 지나감
+      for (let k = 0; k < 46; k++)
+        look.bits.push({
+          x: -10 - Math.random() * s.w * 0.5,
+          y: Math.random() * s.h,
+          vx: 380 + Math.random() * 260,
+          vy: 30 + Math.random() * 40,
+          ay: 0,
+          t0: now + Math.random() * 350,
+          life: 900,
+          c: pick(ICE_INK),
+          s: Math.random() < 0.25 ? 2 : 1,
+        });
       break;
   }
 }
@@ -796,6 +946,69 @@ function drawMark(
     );
   line('#8fd4ff', 1, half + 2);
   if (k < 0.5) line('#ffffff', 2, half);
+  g.globalAlpha = 1;
+}
+
+/** 큰 콤보의 칼빛: 주인공을 지나 화면 끝에서 끝까지, 굵었다가 가늘어지며 사라짐 */
+function drawSweep(
+  g: CanvasRenderingContext2D,
+  s: Slash,
+  w: NonNullable<Look['sweep']>,
+  now: number
+) {
+  const k = (now - w.t0) / 260;
+  const far = s.w + s.h;
+  for (const [color, part] of TRAIL_INK) {
+    const size = Math.round(7 * (1 - k) * part);
+    if (size < 1) continue;
+    dots(
+      g,
+      w.x - w.ux * far - size / 2,
+      w.y - w.uy * far - size / 2,
+      w.x + w.ux * far - size / 2,
+      w.y + w.uy * far - size / 2,
+      color,
+      size
+    );
+  }
+}
+
+/** 터진 자리의 불기둥: 가운데서 솟았다가 가늘어지며 꺼짐 */
+function drawPillar(
+  g: CanvasRenderingContext2D,
+  p: Look['pillars'][number],
+  now: number
+) {
+  const k = (now - p.t0) / 260;
+  const tall = (30 + p.r * 0.6) * Math.sin(Math.PI * Math.min(1, k * 1.15));
+  for (const [j, part] of [1, 0.66, 0.36].entries()) {
+    const wide = Math.round(p.r * 0.7 * (1 - k) * part);
+    if (wide < 1) continue;
+    px(
+      g,
+      p.x - wide / 2,
+      p.y - tall * (1 - j * 0.12),
+      FIRE_INK[3 - j],
+      wide,
+      Math.round(tall * (1 - j * 0.12))
+    );
+  }
+}
+
+/** 흩날리는 눈: 늘 비스듬히 내리는 옅은 눈송이 (자리는 시각으로 정해져 따로 기억하지 않음) */
+function drawSnow(g: CanvasRenderingContext2D, s: Slash, now: number) {
+  g.globalAlpha = 0.55;
+  for (let k = 0; k < 26; k++) {
+    const speed = 9 + (k % 5) * 3;
+    const x = (k * 53 + (now / 1000) * speed * 0.6) % (s.w + 8);
+    const y = (k * 37 + (now / 1000) * speed) % (s.h + 8);
+    px(
+      g,
+      x - 4 + Math.sin(now / 900 + k) * 2,
+      y - 4,
+      k % 3 ? '#bfe8ff' : '#ffffff'
+    );
+  }
   g.globalAlpha = 1;
 }
 
@@ -1060,27 +1273,68 @@ function flare(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
       px(g, x + dx * (m - 1), y + dy * (m - 1), '#bfe8ff');
 }
 
-/** 발밑 얼음 진: 서로 거꾸로 도는 점선 타원 두 겹 */
-function circle(
+/**
+ * 발밑 진: 바닥에 누운 둥근 무늬 (세로로 squash만큼 눌림)
+ * - 바깥 고리 = 기력: 칸 수만큼 나뉘고 쓴 칸은 어두움 (r: 반지름, 굵기는 게임 점의 0.8배)
+ * - 가는 꽃잎 여섯 = 칼 넣기: 금 간 적이 없으면 옅게, 있는데 움직이면 회색, 가만히 서면 맨 위에서 시계 방향으로 하얗게 (한 바퀴 다 돌면 깨짐)
+ *   꽃잎은 주인공 그림과 같은 굵기의 점으로 (len: 길이, wide: 가장 넓은 곳의 반너비)
+ */
+const SIGIL = { r: 14, squash: 0.38, len: 12, wide: 2.3 };
+const SIGIL_INK = { rest: '#2f5c8a', wait: '#9aa6b8', lit: '#ffffff' };
+function drawSigil(
   g: CanvasRenderingContext2D,
+  s: Slash,
   x: number,
   y: number,
-  r: number,
-  now: number
+  /** 칼 넣기가 얼마나 찼는지 (0~1), 금 간 적이 없으면 null */
+  k: number | null
 ) {
-  for (const [k, turn, n] of [
-    [1, 1, 18],
-    [0.6, -1, 10],
-  ])
-    for (let j = 0; j < n; j++) {
-      const a = (j / n) * Math.PI * 2 + (turn * now) / 420;
-      px(
-        g,
-        x + Math.cos(a) * r * k,
-        y + Math.sin(a) * r * k * 0.42,
-        j % 3 ? '#8fd2f5' : '#ffffff'
-      );
+  const TOP = -Math.PI / 2;
+  const TURN = Math.PI * 2;
+  // 기력 고리
+  const fine = 2 / ZOOM;
+  for (let j = 0; j < 240; j++) {
+    const u = (j / 240) * s.stat.ki;
+    if (u - Math.floor(u) < 0.07) continue;
+    const a = TOP + (j / 240) * TURN;
+    g.fillStyle = Math.floor(u) < s.hero.ki ? KI_INK : KI_OFF;
+    g.fillRect(
+      Math.round((x + Math.cos(a) * SIGIL.r) / fine) * fine - fine,
+      Math.round((y + 1 + Math.sin(a) * SIGIL.r * SIGIL.squash) / fine) * fine -
+        fine,
+      fine * 2,
+      fine * 2
+    );
+  }
+  // 꽃잎
+  for (let p = 0; p < 6; p++) {
+    const a = TOP + (p / 6) * TURN;
+    for (let j = 0; j <= 46; j++) {
+      const along = (SIGIL.len * j) / 46;
+      const w = SIGIL.wide * Math.sin((Math.PI * j) / 46);
+      for (const side of [-1, 1]) {
+        const dx = Math.cos(a) * along - Math.sin(a) * w * side;
+        const dy = Math.sin(a) * along + Math.cos(a) * w * side;
+        // 맨 위에서 시계 방향으로 잰 방향 (0~1): 가운데 가까이는 꽃잎의 방향으로
+        const turn =
+          along > 2 ? (Math.atan2(dy, dx) - TOP + TURN * 2) % TURN : a - TOP;
+        g.fillStyle =
+          k === null
+            ? SIGIL_INK.rest
+            : turn / TURN < k
+              ? SIGIL_INK.lit
+              : k > 0
+                ? SIGIL_INK.rest
+                : SIGIL_INK.wait;
+        g.fillRect(
+          Math.round((x + dx) / HERO_DOT) * HERO_DOT,
+          Math.round((y + 1 + dy * SIGIL.squash) / HERO_DOT) * HERO_DOT,
+          HERO_DOT,
+          HERO_DOT
+        );
+      }
     }
+  }
 }
 
 function drawHero(
@@ -1143,6 +1397,18 @@ function drawHero(
     );
   else if (running) {
     c = cueAt(RUN, now % span(RUN));
+    // 얼음 위에 남는 발자국 (칼자국처럼 차츰 옅어짐)
+    if (!look.step || Math.hypot(h.x - look.step.x, h.y - look.step.y) > 9) {
+      const side = look.step && Math.round(h.x + h.y) & 1 ? 1 : -1;
+      look.step = { x: h.x, y: h.y };
+      const fg = look.floor.getContext('2d')!;
+      fg.globalAlpha = 0.03;
+      fg.drawImage(look.clean, 0, 0);
+      fg.globalAlpha = 0.5;
+      fg.fillStyle = '#16325a';
+      fg.fillRect(Math.round(h.x) - 1, Math.round(h.y) + side, 2, 1);
+      fg.globalAlpha = 1;
+    }
     // 발밑에서 뒤로 튀는 얼음 가루
     if (s.going && Math.random() < 0.2)
       spray(look, now, h.x, h.y, s.going.x < h.x ? 1 : -1, 0, 1, 28);
@@ -1178,11 +1444,22 @@ function drawHero(
   shadowAt(g, x, y, Math.max(6, Math.min(13, wide * 0.42)), 3, 0.7);
   const focus = !s.over && h.st === 'sheathe';
   const k = focus ? Math.min(1, h.t / s.stat.sheathe) : 0;
-  // 칼을 세운 동안: 발밑 얼음 진이 조여듦
-  if (focus) {
-    g.globalAlpha = 0.35 + 0.65 * k;
-    circle(g, x, y + 1, 22 - 7 * k, now);
-    g.globalAlpha = 1;
+  // 발밑 진: 기력 고리와 칼 넣기 꽃잎 (가만히 서 있어야 빛이 돌아가며 참)
+  if (!s.over) {
+    const all = s.stat.still + s.stat.sheathe;
+    drawSigil(
+      g,
+      s,
+      x,
+      y,
+      !cracked
+        ? null
+        : focus
+          ? Math.min(1, (s.stat.still + h.t) / all)
+          : h.st === 'idle' && !aiming
+            ? h.t / all
+            : 0
+    );
   }
   // 맞고 일어선 뒤 잠깐은 깜박임
   if (!hit && h.inv > 0.4 && Math.floor(now / 60) % 2 === 1) return;
@@ -1223,6 +1500,27 @@ function drawHero(
       });
     }
   }
+  // 불에 맞은 직후: 몸에 불이 붙어 일렁임
+  if (now - look.burnAt < 700) {
+    drawFire(g, x - 3, y - 10, 1, now);
+    drawFire(g, x + 4, y - 19, 2, now + 90);
+    drawFire(g, x - 1, y - 27, 1, now + 180);
+  }
+  // 강화를 고른 직후: 둘레에서 빛의 고리가 조여들고 머리 위에서 번쩍임
+  const up = (now - look.upAt) / 520;
+  if (up >= 0 && up < 1) {
+    const r = 34 * (1 - up) ** 2 + 3;
+    for (let j = 0; j < 20; j++) {
+      const a = (j / 20) * Math.PI * 2 + now / 160;
+      px(
+        g,
+        x + Math.cos(a) * r,
+        y - 12 + Math.sin(a) * r * 0.6,
+        j % 2 ? '#ffe27a' : '#ffffff'
+      );
+    }
+    if (up > 0.6) flare(g, x, y - 36, Math.round(2 + (1 - up) * 10));
+  }
   const t = now - look.brokeAt;
   if (n === A.burst[2] || n === A.burst[3]) {
     // 치켜든 칼끝이 번쩍: 커졌다 사그라듦
@@ -1233,13 +1531,6 @@ function drawHero(
       base - BLADE_UP.tip * HERO_DOT,
       Math.max(1, Math.round(r))
     );
-  }
-  if (s.over) return;
-  // 발밑 기력 칸 (강화로 늘어남)
-  const left = x - s.stat.ki * 2;
-  for (let j = 0; j < s.stat.ki; j++) {
-    px(g, left + j * 4, y + 4, '#0a1428', 4, 3);
-    px(g, left + 1 + j * 4, y + 5, j < h.ki ? KI_INK : KI_OFF, 3, 1);
   }
 }
 
@@ -1317,6 +1608,12 @@ export function draw(
     g.fillStyle = `rgba(4, 10, 24, ${0.5 * Math.min(1, s.hero.t / s.stat.sheathe)})`;
     g.fillRect(-8, -8, s.w + 16, s.h + 16);
   }
+  // 보스가 나타날 때: 판이 어두워졌다가 돌아옴
+  const dk = (now - look.dark.t0) / look.dark.ms;
+  if (dk >= 0 && dk < 1) {
+    g.fillStyle = `rgba(4, 8, 20, ${0.55 * Math.sin(Math.PI * dk) ** 0.6})`;
+    g.fillRect(-8, -8, s.w + 16, s.h + 16);
+  }
   for (const z of s.zones) drawZone(g, z, now);
   if (aim) drawAim(g, s, aim, now);
   if (s.going && !s.over) drawGoal(g, s.going, look, now);
@@ -1369,7 +1666,11 @@ export function draw(
   look.trails.forEach((t) => drawTrail(g, t, now));
   look.marks = look.marks.filter((m) => now - m.t0 < 200);
   look.marks.forEach((m) => drawMark(g, m, now));
+  if (look.sweep && now - look.sweep.t0 < 260) drawSweep(g, s, look.sweep, now);
+  look.pillars = look.pillars.filter((q) => now - q.t0 < 260);
+  look.pillars.forEach((q) => drawPillar(g, q, now));
   drawBits(g, look, now);
+  if (!look.still) drawSnow(g, s, now);
 
   // 아직 깨질 차례가 아닌 조각은 두고, 차례가 된 것만 그림
   const later = look.fx.filter((f) => f.kind === 'shatter' && now < f.t0 + 180);
@@ -1382,9 +1683,9 @@ export function draw(
     ...later,
   ];
 
+  g.textAlign = 'center';
   // 떠오르는 글
   look.pops = look.pops.filter((p) => now - p.t0 < 1100);
-  g.textAlign = 'center';
   for (const p of look.pops) {
     const k = (now - p.t0) / 1100;
     if (k < 0) continue;
@@ -1394,7 +1695,7 @@ export function draw(
     const y = Math.round(Math.max(50, p.y) - Math.min(1, k * 4) * 8);
     g.globalAlpha = Math.min(1, (1 - k) * 3);
     for (const [text, size, dy, color] of [
-      [p.text, 22, 0, '#ffffff'],
+      [p.text, p.size ?? 22, 0, p.color ?? '#ffffff'],
       [p.sub, 11, 12, '#ffe27a'],
     ] as const) {
       g.font = `${size}px Galmuri11, sans-serif`;
@@ -1419,6 +1720,12 @@ export function draw(
     g.fillStyle = look.flash.red
       ? `rgba(224, 57, 74, ${a})`
       : `rgba(228, 246, 255, ${a})`;
+    g.fillRect(0, 0, s.w, s.h);
+  }
+  // 보스가 깨질 때: 화면이 길게 하얘짐
+  const wh = (now - look.white.t0) / look.white.ms;
+  if (wh >= 0 && wh < 1) {
+    g.fillStyle = `rgba(240, 250, 255, ${(look.still ? 0.2 : 0.85) * (1 - wh) ** 1.5})`;
     g.fillRect(0, 0, s.w, s.h);
   }
   // 체력
