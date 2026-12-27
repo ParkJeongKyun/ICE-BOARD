@@ -7,13 +7,15 @@
  * - 겨누는 동안은 잠깐 느려지고, 손을 떼고 가만히 있으면 칼을 넣음
  * - 웨이브를 넘기면 강화 셋 가운데 하나를 고르는 창 (숫자 키 1~3으로도), 고를 때까지 판이 멈춤
  * - 화면을 떠나면 (다른 앱) 저절로 일시정지, 최고 점수는 이 브라우저에 기억
+ * - 휴대폰: 판 크기를 화면 모양에 맞춰 화면을 채움 (세로는 아래로 길게, 가로는 옆으로 넓게), 가로는 점수·단추가 판 양옆
+ *   돌리면 배치는 바로, 판 모양은 다음 판부터 (시작 전이면 바로) 바뀜
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { L } from '../../app/i18n';
 import { loadSlashBest, saveSlashBest } from '../../app/store';
 import { hurtSound, sheatheSound, slashSound } from '../../app/sfx';
-import { Button, PHONE, PHONE_Q } from '../../app/theme';
+import { Button, C, PHONE, PHONE_Q, pixelBox } from '../../app/theme';
 import { useBanner } from '../../components/Banner';
 import { useConfirm } from '../../components/Confirm';
 import { useFitScale } from '../../engine/boardKit';
@@ -36,9 +38,36 @@ import {
 } from './rules';
 import { upgradeText } from './upgrades';
 
-/** 판 크기: 넓은 화면은 가로로, 휴대폰은 세로로 */
+/** 판 크기 (넓은 화면): 휴대폰은 화면 모양에 맞춰 늘림 (아래 sizeOf) */
 const WIDE = { w: 320, h: 208 };
-const TALL = { w: 184, h: 300 };
+/** 휴대폰 가로 (높이가 낮은 가로 화면) */
+const LAND_Q = '(orientation: landscape) and (max-height: 520px)';
+/** 화면 배치: 넓은 화면 · 휴대폰 세로 · 휴대폰 가로 */
+type View = 'pc' | 'tall' | 'land';
+const viewNow = (): View =>
+  matchMedia(LAND_Q).matches
+    ? 'land'
+    : matchMedia(PHONE_Q).matches
+      ? 'tall'
+      : 'pc';
+const fit = (v: number, a: number, b: number) =>
+  Math.max(a, Math.min(b, Math.round(v / 2) * 2));
+/**
+ * 판 크기: 휴대폰은 판이 놓일 자리 (화면에서 위 줄·안내 글, 가로는 양옆 줄을 뺀 만큼)의 모양에 맞춤
+ * 세로는 너비 184점에 높이를, 가로는 높이 208점에 너비를 늘림 (너무 길거나 넓지는 않게)
+ */
+const sizeOf = (v: View) =>
+  v === 'tall'
+    ? {
+        w: 184,
+        h: fit((184 * (innerHeight - 110)) / (innerWidth - 20), 236, 340),
+      }
+    : v === 'land'
+      ? {
+          w: fit((208 * (innerWidth - 170)) / (innerHeight - 14), 320, 430),
+          h: 208,
+        }
+      : WIDE;
 /** 끈 거리 → 돌진 거리 (조금만 끌어도 멀리) */
 const PULL = 1.7;
 /** 이만큼 (화면 px)도 안 끌었으면 돌진하지 않음 */
@@ -114,6 +143,51 @@ const Cards = styled.div`
   }
 `;
 
+/** 휴대폰 가로 틀: 판이 가운데서 높이를 꽉 채우고, 양옆 줄에 점수·단추 (화면 가장자리의 둥근 모서리·카메라 자리는 비움) */
+const Land = styled(Wrap)`
+  padding: max(0.4em, env(safe-area-inset-top))
+    max(0.6em, env(safe-area-inset-right))
+    max(0.4em, env(safe-area-inset-bottom))
+    max(0.6em, env(safe-area-inset-left));
+  .touch {
+    flex-direction: row;
+    align-items: stretch;
+    height: 100%;
+  }
+  .stage {
+    height: 100%;
+    min-width: 0;
+  }
+`;
+const Side = styled.aside`
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  width: 4.8em;
+  font-size: 0.85em;
+  span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.3em 0.2em;
+    background: ${C.panel};
+    ${pixelBox(C.line)}
+    small {
+      font-size: 0.7em;
+      color: ${C.sub};
+    }
+    b {
+      font-weight: 400;
+      color: ${C.ice};
+    }
+  }
+  button {
+    margin: 0 0 0.3em;
+    padding: 0.5em 0;
+  }
+`;
+
 /** 이번 판에 고른 강화 (이름 ×횟수) */
 const taken = (s: Slash) =>
   UPGRADES.filter((u) => s.ups[u])
@@ -121,8 +195,11 @@ const taken = (s: Slash) =>
     .join(' · ');
 
 export default function SlashGame({ onExit }: { onExit: () => void }) {
-  const [size] = useState(() => (matchMedia(PHONE_Q).matches ? TALL : WIDE));
-  const phone = size === TALL;
+  /** 화면 배치 (돌리면 바로 바뀜)·판 모양 (다음 판부터) */
+  const [view, setView] = useState(viewNow);
+  const [size, setSize] = useState(() => sizeOf(view));
+  /** 손가락으로 하는 배치 (휴대폰 세로·가로): 글과 창 안 단추가 달라짐 */
+  const phone = view !== 'pc';
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const scale = useFitScale(size.w, size.h, wrap, true);
@@ -207,8 +284,11 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
   const restart = () => {
     track('game_start', { game: 'slash', play: 'solo' });
     bestAtStart.current = loadSlashBest();
-    game.current = newSlash(size.w, size.h, seed());
-    look.current = newLook(size.w, size.h);
+    // 판 모양은 지금 화면 방향에 맞춤
+    const to = sizeOf(view);
+    setSize(to);
+    game.current = newSlash(to.w, to.h, seed());
+    look.current = newLook(to.w, to.h);
     letGo();
     hush();
     setFallen(false);
@@ -260,7 +340,12 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
             hurtSound();
             buzz(70);
           } else if (e.t === 'pop') buzz(8);
-          else if (e.t === 'pick') {
+          else if (e.t === 'boom') buzz(15);
+          else if (e.t === 'boss') say(L('보스 등장', 'Boss'));
+          else if (e.t === 'bossHit') {
+            sheatheSound(e.n, 0.05);
+            buzz(40);
+          } else if (e.t === 'pick') {
             letGo();
             setTimeout(() => game.current === s && setPicking(true), PICK_MS);
           } else if (e.t === 'wave') say(L(`웨이브 ${e.n}`, `Wave ${e.n}`));
@@ -296,6 +381,23 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [size, aimed, say]);
+
+  // 화면을 돌리면 배치를 바꿈, 아직 시작 전이면 판 모양도 (하는 중이면 다음 판부터)
+  useEffect(() => {
+    const turn = () => {
+      const v = viewNow();
+      setView(v);
+      const to = sizeOf(v);
+      const g = game.current;
+      if (!introRef.current || (to.w === g.w && to.h === g.h)) return;
+      setSize(to);
+      game.current = newSlash(to.w, to.h, seed());
+      look.current = newLook(to.w, to.h);
+    };
+    const qs = [matchMedia(LAND_Q), matchMedia(PHONE_Q)];
+    qs.forEach((q) => q.addEventListener('change', turn));
+    return () => qs.forEach((q) => q.removeEventListener('change', turn));
+  }, []);
 
   // 키보드, 화면을 떠나면 일시정지
   useEffect(() => {
@@ -394,6 +496,8 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
     } else if (!a.mouse && !a.far && e.timeStamp - a.t0 < TAP_MS) walk(e);
   };
   const onDown = (e: React.PointerEvent) => {
+    // 조작 자리 안의 단추 (가로 배치의 나가기·일시정지)는 그대로 눌림
+    if ((e.target as Element).closest('button')) return;
     if (e.pointerType === 'mouse' && e.button === 2) {
       walk(e);
       capture(e);
@@ -445,29 +549,243 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
       </Button>
     </Stats>
   );
+  const stat = (name: string, value: string | number) => (
+    <span>
+      <small>{name}</small>
+      <b>{value}</b>
+    </span>
+  );
+  const leave = (
+    <Button
+      onClick={async () => {
+        if (intro || s.over || !s.cuts) return onExit();
+        setPaused(true);
+        if (
+          await ask(
+            L(
+              '그만할까요? 지금 게임은 사라져요',
+              'Quit? This game will be lost'
+            ),
+            L('나가기', 'Quit'),
+            true
+          )
+        )
+          onExit();
+      }}
+      aria-label={L('나가기', 'Leave')}
+    >
+      ←
+    </Button>
+  );
+  const pause = (
+    <Button
+      className="pause"
+      onClick={() => !s.over && setPaused(true)}
+      aria-label={L('일시정지', 'Pause')}
+    >
+      ❚❚
+    </Button>
+  );
+  /** 판: 캔버스와 그 위에 뜨는 창들 (세로 배치는 위로 붙여, 아래 빈 곳에서 손가락을 움직이게) */
+  const board = (
+    <div
+      className="stage"
+      ref={wrap}
+      style={view === 'tall' ? { alignItems: 'flex-start' } : undefined}
+    >
+      <div
+        className="frame"
+        style={{ width: size.w * scale, height: size.h * scale }}
+      >
+        <canvas
+          ref={canvas}
+          width={size.w * ZOOM}
+          height={size.h * ZOOM}
+          style={{
+            width: size.w * scale,
+            height: size.h * scale,
+            touchAction: 'none',
+          }}
+          role="img"
+          aria-label={L(
+            `슬래시 서바이벌, 점수 ${s.score}`,
+            `Slash Survival, score ${s.score}`
+          )}
+        />
+        {banner}
+        {intro && (
+          <Over
+            role="dialog"
+            data-pause
+            aria-label={L('하는 법', 'How to play')}
+          >
+            <h2>{L('슬래시 서바이벌', 'Slash Survival')}</h2>
+            <p>
+              <b>
+                {phone
+                  ? L('끌었다 놓으면 돌진', 'Drag & release to dash')
+                  : L('누른 자리로 돌진', 'Click to dash there')}
+              </b>
+              <br />
+              {L('지나간 적에 금이 가요', 'Foes you pass get cracked')}
+            </p>
+            <p>
+              <b>{L('손 떼고 가만히 납도', 'Hold still to sheathe')}</b>
+              <br />
+              {L('금 간 적이 한꺼번에 깨져요', 'All cracked foes shatter')}
+            </p>
+            <p className="tip">
+              {phone
+                ? L('톡 누르면 그 자리로 이동', 'Tap to move there')
+                : L('오른쪽 단추로 이동', 'Right-click to move')}
+              <br />
+              {L('많이 벨수록 점수가 크게', 'More at once, more points')}
+            </p>
+            <Button
+              $tone="ice"
+              onClick={() => {
+                track('game_start', { game: 'slash', play: 'solo' });
+                setIntro(false);
+              }}
+              autoFocus
+            >
+              {L('시작', 'Start')}
+            </Button>
+          </Over>
+        )}
+        {!intro && !paused && picking && s.pick && (
+          <Over
+            role="dialog"
+            data-pause
+            aria-label={L('강화 고르기', 'Choose an upgrade')}
+          >
+            <h2>{L(`웨이브 ${s.wave} 클리어`, `Wave ${s.wave} cleared`)}</h2>
+            <p>{L('강화를 하나 고르세요', 'Choose one upgrade')}</p>
+            <Cards>
+              {s.pick.map((u, k) => {
+                const { name, desc } = upgradeText(u);
+                return (
+                  <Button
+                    key={u}
+                    $tone="ice"
+                    onClick={() => pick(k)}
+                    autoFocus={!k}
+                  >
+                    <b>{name}</b>
+                    <small>{desc}</small>
+                    {UP_MAX[u] < 9 && (
+                      <span className="pips" aria-hidden>
+                        {'●'.repeat(s.ups[u] + 1)}
+                        {'○'.repeat(UP_MAX[u] - s.ups[u] - 1)}
+                      </span>
+                    )}
+                  </Button>
+                );
+              })}
+            </Cards>
+          </Over>
+        )}
+        {!intro && (paused || (s.over && fallen)) && (
+          <Over
+            role="dialog"
+            data-pause
+            aria-label={
+              s.over ? L('쓰러짐', 'Defeated') : L('일시정지', 'Paused')
+            }
+          >
+            <h2>
+              {s.over ? L('쓰러짐', 'Defeated') : L('일시정지', 'Paused')}
+            </h2>
+            {s.over && (
+              <p>
+                {L('점수', 'Score')} <b>{s.score.toLocaleString()}</b>
+                {' · '}
+                {L('벤 적', 'Kills')} <b>{s.kills}</b>
+                {' · '}
+                {L('최다 콤보', 'Best combo')} <b>{s.most}</b>
+                {s.score > bestAtStart.current && (
+                  <em>{L(' · 최고 기록!', ' · New best!')}</em>
+                )}
+              </p>
+            )}
+            {taken(s) && <p className="tip">{taken(s)}</p>}
+            <div className="row">
+              {!s.over && (
+                <Button $tone="ice" onClick={() => setPaused(false)} autoFocus>
+                  {L('계속', 'Resume')}
+                </Button>
+              )}
+              <Button
+                ref={againRef}
+                $tone={s.over ? 'ice' : undefined}
+                disabled={s.over && !again}
+                onClick={restart}
+              >
+                {s.over
+                  ? L('다시 하기', 'Play again')
+                  : L('처음부터', 'Restart')}
+              </Button>
+            </div>
+            {phone && (
+              <>
+                <div className="row">
+                  <Button className="small" onClick={() => setRules(true)}>
+                    {L('규칙', 'Rules')}
+                  </Button>
+                  <Button className="small" onClick={() => setSettings(true)}>
+                    {L('설정', 'Settings')}
+                  </Button>
+                </div>
+                <p>
+                  {L('최고 점수', 'Best')} <b>{best.toLocaleString()}</b>
+                </p>
+              </>
+            )}
+          </Over>
+        )}
+      </div>
+    </div>
+  );
+  const touch = {
+    className: 'touch',
+    onPointerDown: onDown,
+    onPointerMove: onMove,
+    onPointerUp: onUp,
+    onPointerCancel: (e: React.PointerEvent) => {
+      if (aim.current?.id === e.pointerId) aim.current = null;
+    },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  };
+  const windows = (
+    <>
+      {rules && <Rules kind="slash" onClose={() => setRules(false)} />}
+      {settings && <Settings onClose={() => setSettings(false)} />}
+      {dialog}
+    </>
+  );
+  if (view === 'land')
+    return (
+      <Land>
+        <div {...touch}>
+          <Side>
+            {leave}
+            {stat(L('점수', 'Score'), s.score.toLocaleString())}
+            {stat(L('웨이브', 'Wave'), s.wave)}
+          </Side>
+          {board}
+          <Side>
+            {pause}
+            {stat(L('최다 콤보', 'Best combo'), s.most)}
+            {stat(L('최고', 'Best'), best.toLocaleString())}
+          </Side>
+        </div>
+        {windows}
+      </Land>
+    );
   return (
     <Wrap>
       <Top>
-        <Button
-          onClick={async () => {
-            if (intro || s.over || !s.cuts) return onExit();
-            setPaused(true);
-            if (
-              await ask(
-                L(
-                  '그만할까요? 지금 게임은 사라져요',
-                  'Quit? This game will be lost'
-                ),
-                L('나가기', 'Quit'),
-                true
-              )
-            )
-              onExit();
-          }}
-          aria-label={L('나가기', 'Leave')}
-        >
-          ←
-        </Button>
+        {leave}
         {phone ? (
           stats
         ) : (
@@ -485,181 +803,9 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
           </>
         )}
       </Top>
-      {rules && <Rules kind="slash" onClose={() => setRules(false)} />}
-      {settings && <Settings onClose={() => setSettings(false)} />}
       {!phone && stats}
-      <div
-        className="touch"
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={(e) => {
-          if (aim.current?.id === e.pointerId) aim.current = null;
-        }}
-        onContextMenu={(e) => e.preventDefault()}
-      >
-        <div className="stage" ref={wrap}>
-          <div
-            className="frame"
-            style={{ width: size.w * scale, height: size.h * scale }}
-          >
-            <canvas
-              ref={canvas}
-              width={size.w * ZOOM}
-              height={size.h * ZOOM}
-              style={{
-                width: size.w * scale,
-                height: size.h * scale,
-                touchAction: 'none',
-              }}
-              role="img"
-              aria-label={L(
-                `슬래시 서바이벌, 점수 ${s.score}`,
-                `Slash Survival, score ${s.score}`
-              )}
-            />
-            {banner}
-            {intro && (
-              <Over
-                role="dialog"
-                data-pause
-                aria-label={L('하는 법', 'How to play')}
-              >
-                <h2>{L('슬래시 서바이벌', 'Slash Survival')}</h2>
-                <p>
-                  <b>
-                    {phone
-                      ? L('끌었다 놓으면 돌진', 'Drag & release to dash')
-                      : L('누른 자리로 돌진', 'Click to dash there')}
-                  </b>
-                  <br />
-                  {L('지나간 적에 금이 가요', 'Foes you pass get cracked')}
-                </p>
-                <p>
-                  <b>{L('손 떼고 가만히 납도', 'Hold still to sheathe')}</b>
-                  <br />
-                  {L('금 간 적이 한꺼번에 깨져요', 'All cracked foes shatter')}
-                </p>
-                <p className="tip">
-                  {phone
-                    ? L('톡 누르면 그 자리로 이동', 'Tap to move there')
-                    : L('오른쪽 단추로 이동', 'Right-click to move')}
-                  <br />
-                  {L('많이 벨수록 점수가 크게', 'More at once, more points')}
-                </p>
-                <Button
-                  $tone="ice"
-                  onClick={() => {
-                    track('game_start', { game: 'slash', play: 'solo' });
-                    setIntro(false);
-                  }}
-                  autoFocus
-                >
-                  {L('시작', 'Start')}
-                </Button>
-              </Over>
-            )}
-            {!intro && !paused && picking && s.pick && (
-              <Over
-                role="dialog"
-                data-pause
-                aria-label={L('강화 고르기', 'Choose an upgrade')}
-              >
-                <h2>
-                  {L(`웨이브 ${s.wave} 클리어`, `Wave ${s.wave} cleared`)}
-                </h2>
-                <p>{L('강화를 하나 고르세요', 'Choose one upgrade')}</p>
-                <Cards>
-                  {s.pick.map((u, k) => {
-                    const { name, desc } = upgradeText(u);
-                    return (
-                      <Button
-                        key={u}
-                        $tone="ice"
-                        onClick={() => pick(k)}
-                        autoFocus={!k}
-                      >
-                        <b>{name}</b>
-                        <small>{desc}</small>
-                        {UP_MAX[u] < 9 && (
-                          <span className="pips" aria-hidden>
-                            {'●'.repeat(s.ups[u] + 1)}
-                            {'○'.repeat(UP_MAX[u] - s.ups[u] - 1)}
-                          </span>
-                        )}
-                      </Button>
-                    );
-                  })}
-                </Cards>
-              </Over>
-            )}
-            {!intro && (paused || (s.over && fallen)) && (
-              <Over
-                role="dialog"
-                data-pause
-                aria-label={
-                  s.over ? L('쓰러짐', 'Defeated') : L('일시정지', 'Paused')
-                }
-              >
-                <h2>
-                  {s.over ? L('쓰러짐', 'Defeated') : L('일시정지', 'Paused')}
-                </h2>
-                {s.over && (
-                  <p>
-                    {L('점수', 'Score')} <b>{s.score.toLocaleString()}</b>
-                    {' · '}
-                    {L('벤 적', 'Kills')} <b>{s.kills}</b>
-                    {' · '}
-                    {L('최다 콤보', 'Best combo')} <b>{s.most}</b>
-                    {s.score > bestAtStart.current && (
-                      <em>{L(' · 최고 기록!', ' · New best!')}</em>
-                    )}
-                  </p>
-                )}
-                {taken(s) && <p className="tip">{taken(s)}</p>}
-                <div className="row">
-                  {!s.over && (
-                    <Button
-                      $tone="ice"
-                      onClick={() => setPaused(false)}
-                      autoFocus
-                    >
-                      {L('계속', 'Resume')}
-                    </Button>
-                  )}
-                  <Button
-                    ref={againRef}
-                    $tone={s.over ? 'ice' : undefined}
-                    disabled={s.over && !again}
-                    onClick={restart}
-                  >
-                    {s.over
-                      ? L('다시 하기', 'Play again')
-                      : L('처음부터', 'Restart')}
-                  </Button>
-                </div>
-                {phone && (
-                  <>
-                    <div className="row">
-                      <Button className="small" onClick={() => setRules(true)}>
-                        {L('규칙', 'Rules')}
-                      </Button>
-                      <Button
-                        className="small"
-                        onClick={() => setSettings(true)}
-                      >
-                        {L('설정', 'Settings')}
-                      </Button>
-                    </div>
-                    <p>
-                      {L('최고 점수', 'Best')} <b>{best.toLocaleString()}</b>
-                    </p>
-                  </>
-                )}
-              </Over>
-            )}
-          </div>
-        </div>
+      <div {...touch}>
+        {board}
         <p className="keys">
           {phone
             ? L(
@@ -672,7 +818,7 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
               )}
         </p>
       </div>
-      {dialog}
+      {windows}
     </Wrap>
   );
 }

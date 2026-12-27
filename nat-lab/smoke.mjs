@@ -1169,10 +1169,11 @@ try {
     await tc.close();
   }
 
-  // 9-1b) 슬래시 서바이벌 (숨은 게임, 혼자 하기) PC·휴대폰: 게임 목록에는 없고 제목을 잇달아 다섯 번 누르면 열림 → 시작 창 → 돌진 (키보드·손가락)하면 기록에 남고, 오른쪽 단추·톡 누르기로 달려가고, 일시정지·계속, 가만히 있으면 쓰러져 다시 하기, PC는 웨이브를 넘겨 강화 고르기까지
+  // 9-1b) 슬래시 서바이벌 (숨은 게임, 혼자 하기) PC·휴대폰 세로·가로 (휴대폰은 판이 화면 모양에 맞춰 화면을 채움): 게임 목록에는 없고 제목을 잇달아 다섯 번 누르면 열림 → 시작 창 → 돌진 (키보드·손가락)하면 기록에 남고, 오른쪽 단추·톡 누르기로 달려가고, 일시정지·계속, 가만히 있으면 쓰러져 다시 하기, PC는 웨이브를 넘겨 강화 고르기까지
   for (const [vname, opts] of [
     ['', { viewport: { width: 1000, height: 900 }, locale: 'ko-KR' }],
-    ['-phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'ko-KR' }],
+    ['-phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ko-KR' }],
+    ['-land', { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ko-KR' }],
   ]) {
     const sc = await browser.newContext(opts);
     const sp = await sc.newPage();
@@ -1183,15 +1184,16 @@ try {
       for (let k = 0; k < 5; k++) h.click();
     });
     await sp.getByRole('button', { name: '슬래시 서바이벌 시작', exact: true }).click();
+    await shot(sp, `slash${vname}-intro`);
     await sp.getByRole('button', { name: '시작', exact: true }).click();
     await sp.waitForTimeout(300);
-    /** 발밑 기력 칸 색 (draw.ts의 KI_INK)으로 찾은 주인공 자리 (캔버스 점) */
+    /** 발밑 기력 칸 색 (draw.ts의 KI_INK · KI_OFF: 찬 칸·빈 칸)으로 찾은 주인공 자리 (캔버스 점) */
     const hero = () => sp.evaluate(() => {
       const cv = document.querySelector('canvas[role=img]');
       const d = cv.getContext('2d').getImageData(0, 24, cv.width, cv.height - 24).data;
       let [x, n] = [0, 0];
       for (let i = 0; i < d.length; i += 4)
-        if (d[i] === 0x8f && d[i + 1] === 0xe1 && d[i + 2] === 0xff) [x, n] = [x + ((i / 4) % cv.width), n + 1];
+        if ((d[i] === 0x8f && d[i + 1] === 0xe1 && d[i + 2] === 0xff) || (d[i] === 0x31 && d[i + 1] === 0x51 && d[i + 2] === 0x7a)) [x, n] = [x + ((i / 4) % cv.width), n + 1];
       return n ? x / n : -1;
     });
     const x0 = await hero();
@@ -1222,9 +1224,20 @@ try {
           el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 8, pointerType: 'touch', clientX: x, clientY: y, isPrimary: true }));
       }, [tx, ty]);
     else await sp.mouse.click(tx, ty, { button: 'right' });
-    await sp.waitForTimeout(500);
-    const x2 = await hero();
-    const ran = x2 < x1 - 60 && x2 > x1 - 500;
+    // 느린 기기에서는 게임 시간이 더디 가므로, 넉넉히 기다리며 달려간 것을 확인 (돌진처럼 한 번에 가지는 않음)
+    await sp.waitForTimeout(300);
+    const early = await hero();
+    let x2 = early;
+    for (let k = 0; k < 12 && x2 >= x1 - 60; k++) {
+      await sp.waitForTimeout(250);
+      x2 = await hero();
+    }
+    const ran = x2 < x1 - 60 && early > x1 - 400;
+    // 휴대폰: 판이 화면을 넉넉히 채움 (세로는 높이의 3분의 2 넘게, 가로는 너비의 4분의 3 넘게)
+    // 가로 화면: 판이 화면 높이의 대부분을 차지함
+    const fits = !vname || (vname === '-land' ? box.width > opts.viewport.width * 0.75 && box.height > 330 : box.height > opts.viewport.height * 0.66);
+    await sp.waitForTimeout(1800);
+    await shot(sp, `slash${vname}-play`);
     await sp.getByRole('button', { name: '일시정지' }).click();
     const held = await sp.getByRole('dialog', { name: '일시정지' }).count();
     await sp.getByRole('button', { name: '계속', exact: true }).click();
@@ -1232,27 +1245,29 @@ try {
     await sp.getByRole('button', { name: '다시 하기', exact: true }).click();
     await sp.waitForTimeout(200);
     const again = await sp.getByRole('dialog').count();
-    check(listed === 0 && x1 > x0 + 30 && ran && held === 1 && again === 0, `슬래시 서바이벌${vname}: 목록에 없고 제목 다섯 번에 열림, 돌진 (${Math.round(x0)} → ${Math.round(x1)})${vname ? ', 톡 눌러 이동' : ', 오른쪽 단추 이동'} (${Math.round(x2)}), 일시정지·계속, 쓰러짐·다시 하기`);
-    // PC: 가장 가까운 도깨비로 돌진하고 잠깐 서서 칼을 넣기를 되풀이해 첫 웨이브를 넘기면 강화 창 (카드 셋), 숫자 키로 고르면 닫히고 이어짐
+    check(listed === 0 && x1 > x0 + 30 && ran && fits && held === 1 && again === 0, `슬래시 서바이벌${vname}: 목록에 없고 제목 다섯 번에 열림${vname ? ` (판 ${Math.round(box.width)}×${Math.round(box.height)})` : ''}, 돌진 (${Math.round(x0)} → ${Math.round(x1)})${vname ? ', 톡 눌러 이동' : ', 오른쪽 단추 이동'} (${Math.round(x2)}), 일시정지·계속, 쓰러짐·다시 하기`);
+    // PC: 가장 가까운 도깨비를 뚫고 멀리 돌진한 뒤 (무리 한가운데서 멈추지 않게) 잠깐 서서 칼을 넣기를 되풀이해 첫 웨이브를 넘기면 강화 창 (카드 셋), 숫자 키로 고르면 닫히고 이어짐
     if (!vname) {
-      /** 주인공 (기력 칸 색)에게서 가장 가까운 붉은 도깨비 (살갗 색) 자리: 캔버스 크기에 대한 비율 */
+      /** 주인공 (기력 칸 색)에게서 가장 가까운 붉은 도깨비 (살갗 색)를 지나 500점 (가장 먼 돌진) 떨어진 자리: 캔버스 크기에 대한 비율 */
       const nearest = () => sp.evaluate(() => {
         const cv = document.querySelector('canvas[role=img]');
         const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
         const [hero, foes] = [[0, 0, 0], []];
         for (let i = 0; i < d.length; i += 4) {
           const [x, y] = [(i / 4) % cv.width, Math.floor(i / 4 / cv.width)];
-          if (d[i] === 0x8f && d[i + 1] === 0xe1 && d[i + 2] === 0xff) [hero[0], hero[1], hero[2]] = [hero[0] + x, hero[1] + y, hero[2] + 1];
+          if ((d[i] === 0x8f && d[i + 1] === 0xe1 && d[i + 2] === 0xff) || (d[i] === 0x31 && d[i + 1] === 0x51 && d[i + 2] === 0x7a)) [hero[0], hero[1], hero[2]] = [hero[0] + x, hero[1] + y, hero[2] + 1];
           else if (d[i] === 0xe0 && d[i + 1] === 0x39 && d[i + 2] === 0x4a && y > 120) foes.push([x, y]);
         }
         if (!hero[2] || !foes.length) return null;
         const [hx, hy] = [hero[0] / hero[2], hero[1] / hero[2]];
         const [x, y] = foes.reduce((a, b) => (Math.hypot(a[0] - hx, a[1] - hy) < Math.hypot(b[0] - hx, b[1] - hy) ? a : b));
-        return [x / cv.width, y / cv.height];
+        const far = Math.hypot(x - hx, y - hy) || 1;
+        const [tx, ty] = [hx + ((x - hx) / far) * 500, hy + ((y - hy) / far) * 500];
+        return [Math.max(0.04, Math.min(0.96, tx / cv.width)), Math.max(0.22, Math.min(0.94, ty / cv.height))];
       });
       const cards = sp.getByRole('dialog', { name: '강화 고르기' });
       let tries = 0;
-      for (; tries < 70 && !(await cards.count()); tries++) {
+      for (; tries < 110 && !(await cards.count()); tries++) {
         const down = sp.getByRole('button', { name: '다시 하기', exact: true });
         if (await down.count()) await down.click();
         const to = await nearest();

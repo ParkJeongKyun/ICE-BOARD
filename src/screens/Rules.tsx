@@ -193,8 +193,8 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Cracked foes thaw after 5 seconds and move again. The bar at their feet shows the time left.'
           ),
           L(
-            '돌진은 발밑의 기력 한 칸을 써요. 기력은 천천히 차고, 칼을 다 넣으면 가득 차요.',
-            'Each dash uses one energy cell (under your feet). Energy refills slowly, or fully when you sheathe.'
+            '돌진은 발밑의 기력 한 칸을 써요. 처음엔 한 칸뿐이에요. 기력은 천천히 차고, 칼을 다 넣으면 가득 차요.',
+            'Each dash uses one energy cell (under your feet). You start with just one. Energy refills slowly, or fully when you sheathe.'
           ),
           L(
             '느낌표가 뜬 적은 곧 내려쳐요. 세 번 맞으면 끝나요. 칼을 넣다가 맞으면 다시 넣어야 해요.',
@@ -205,8 +205,16 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Clear a wave and choose one of three upgrades (energy, dash length, gust and more). Upgrades last until the run ends.'
           ),
           L(
-            '셋째 웨이브부터는 멀리서 불덩이를 쏘는 보라 도깨비가 나와요. 겨눈 줄이 보이면 곧 쏘니, 달려서 피하거나 돌진으로 불덩이를 베어 없애요.',
-            'From wave 3, purple imps throw fireballs from afar. An aim line means a shot is coming: run aside, or dash through the fireball to cut it.'
+            '둘째 웨이브부터는 둘레를 내려찍는 초록 도깨비가 나와요. 바닥에 붉은 자리가 깔리면 곧 터지니 밖으로 피하거나, 그 도깨비를 베어서 멈춰요.',
+            'From wave 2, green ogres slam the ground around them. A red circle on the floor is about to burst: get out of it, or cut the ogre to stop it.'
+          ),
+          L(
+            '다섯 웨이브마다 보스가 나와요. 보스는 얼지 않고, 벨 때마다 칼금이 남아 칼을 넣으면 그만큼 체력이 깎여요 (한 돌진에 한 번만 베여요). 둘레 내려찍기, 사방으로 불덩이, 발밑에 잇달아 떨어뜨리기를 차례로 쓰고, 보스가 있는 동안은 졸개도 끊이지 않고 나와요.',
+            'A boss appears every 5 waves. It never freezes: each cut leaves a mark, and sheathing takes that much health (one cut per dash). It slams around itself, fires in all directions, then drops bursts at your feet, and minions keep coming while it lives.'
+          ),
+          L(
+            '둘째 웨이브부터는 멀리서 불덩이를 쏘는 보라 도깨비도 나와요. 겨눈 줄이 보이면 곧 쏘니, 달려서 피하거나 돌진으로 불덩이를 베어 없애요. 웨이브가 깊어지면 세 갈래로 쏴요.',
+            'From wave 2, purple imps also throw fireballs from afar. An aim line means a shot is coming: run aside, or dash through the fireball to cut it. Deeper waves fire three at once.'
           ),
           L(
             'PC: 누른 자리로 돌진, 또는 방향키·WASD로 겨누고 Space. P·Esc 일시정지.',

@@ -1,10 +1,12 @@
 /* 슬래시 서바이벌: 베기·납도·녹기·기력·맞기·이동, 그리고 간단한 자동 조작으로 난이도 어림 */
 import { describe, expect, it } from 'vitest';
 import {
+  BOSS,
   HP,
   KI,
   RUN_SPEED,
   SHOOTER,
+  SLAM,
   THAW,
   UPGRADES,
   choose,
@@ -31,6 +33,10 @@ const foe = (id: number, x: number, y: number): Foe => ({
   cut: 0,
   kind: 'club',
   cool: 0,
+  hp: 1,
+  marks: 0,
+  act: 0,
+  hit: 0,
 });
 /** 저절로 나오는 적 없이, 정한 적만 있는 판 (주인공은 100, 100) */
 function arena(foes: Foe[]) {
@@ -42,6 +48,11 @@ function arena(foes: Foe[]) {
   g.spawnT = 1e9;
   return g;
 }
+/** 돌진을 n번 이어서 할 수 있게 (처음엔 한 번뿐이라, 이어서 하는 것을 볼 때) */
+const charged = <T extends Slash>(g: T, n = 3) => {
+  g.stat.ki = g.hero.ki = n;
+  return g;
+};
 
 describe('슬래시 서바이벌', () => {
   it('돌진하면 길 위의 적만 금이 가고, 칼을 넣어야 깨짐 (점수는 수의 제곱)', () => {
@@ -68,13 +79,13 @@ describe('슬래시 서바이벌', () => {
   });
 
   it('기력만큼만 이어서 돌진하고, 돌진 중에 넣은 다음 돌진은 이어서 나감', () => {
-    const g = arena([]);
+    const g = charged(arena([]));
     expect(dash(g, 1, 0, 40)).toBe(true);
     expect(dash(g, 0, 1, 40)).toBe(true);
     run(g, 0.3);
     expect(g.hero.x).toBeCloseTo(140);
     expect(g.hero.y).toBeCloseTo(140);
-    expect(g.hero.ki).toBe(KI - 2);
+    expect(g.hero.ki).toBe(1);
     g.hero.ki = 0;
     expect(dash(g, 1, 0, 40)).toBe(false);
   });
@@ -131,7 +142,7 @@ describe('슬래시 서바이벌', () => {
   });
 
   it('이동: 달리는 동안은 칼을 넣지 않고, 겨누거나 돌진하면 그만 달림 (돌진 중에 받으면 끝난 뒤부터)', () => {
-    const g = arena([foe(1, 130, 100)]);
+    const g = charged(arena([foe(1, 130, 100)]));
     dash(g, 1, 0, 60);
     run(g, 0.15, true);
     expect(g.foes[0].st).toBe('cracked');
@@ -242,6 +253,91 @@ describe('슬래시 서바이벌', () => {
     expect(g.ev.some((e) => e.t === 'pop')).toBe(true);
   });
 
+  it('내려찍는 적: 가까이 오면 제 둘레에 터질 자리를 놓고, 그 안에 있으면 맞음 (밖으로 나가거나 그 적을 베면 괜찮음)', () => {
+    const ogre = () => ({ ...foe(1, 122, 100), kind: 'slam' as const });
+    const g = arena([ogre()]);
+    run(g, 0.1);
+    expect(g.foes[0].st).toBe('wind');
+    expect(g.zones.map((z) => [z.x, z.y, z.r])).toEqual([[122, 100, SLAM.r]]);
+    run(g, SLAM.cast);
+    expect([g.hero.hp, g.zones.length]).toEqual([HP - 1, 0]);
+    expect(g.ev.some((e) => e.t === 'boom')).toBe(true);
+    // 달려서 밖으로 나가면 안 맞음
+    const out = arena([ogre()]);
+    run(out, 0.1);
+    move(out, 60, 100);
+    run(out, SLAM.cast);
+    expect([out.hero.hp, out.zones.length]).toEqual([HP, 0]);
+    // 예고하는 적을 베면 터질 자리도 사라짐
+    const cut = arena([ogre()]);
+    run(cut, 0.1);
+    dash(cut, 1, 0, 60);
+    run(cut, 0.2, true);
+    expect([cut.foes[0].st, cut.zones.length]).toEqual(['cracked', 0]);
+  });
+
+  it('보스: 얼지 않고 한 돌진에 칼금 하나, 칼을 넣으면 칼금만큼 체력이 깎이고 다 닳으면 깨짐', () => {
+    const boss = {
+      ...foe(1, 150, 100),
+      kind: 'boss' as const,
+      hp: 3,
+      cool: 99,
+    };
+    const g = charged(arena([boss]));
+    g.foes[0].st = 'rest';
+    g.foes[0].t = 99;
+    // 몸집이 커서 길에서 조금 떨어져도 베이고, 한 번 지나가면 칼금 하나
+    dash(g, 1, 0.2, 100);
+    run(g, 0.3, true);
+    expect([g.foes[0].marks, g.foes[0].st, g.foes[0].hp]).toEqual([
+      1,
+      'rest',
+      3,
+    ]);
+    dash(g, -1, -0.2, 100);
+    run(g, 0.3, true);
+    expect(g.foes[0].marks).toBe(2);
+    // 칼을 넣으면 그만큼 깎임 (깨진 적은 없으니 점수는 그대로)
+    run(g, 0.8);
+    expect([g.foes[0].hp, g.foes[0].marks, g.score]).toEqual([1, 0, 0]);
+    expect(g.ev.some((e) => e.t === 'bossHit' && e.n === 2 && e.hp === 1)).toBe(
+      true
+    );
+    // 남은 체력을 깎으면 깨지고 점수를 더 받음
+    dash(g, 1, 0.2, 100);
+    run(g, 1.2);
+    expect(g.foes.length).toBe(0);
+    expect(g.score).toBe(10 + BOSS.score);
+  });
+
+  it('보스 웨이브: 다섯째 웨이브에 보스가 먼저 나오고, 기술을 차례로 씀 (둘레 내려찍기 → 사방 불덩이 → 잇달아 떨어뜨리기)', () => {
+    const g = newSlash(320, 208, 7);
+    g.wave = BOSS.every;
+    g.left = 3;
+    g.spawnT = 0;
+    g.hero.inv = 1e9;
+    step(g, DT, false);
+    expect(g.foes.map((f) => f.kind)).toEqual(['boss']);
+    expect(g.ev.some((e) => e.t === 'boss')).toBe(true);
+    // 졸개 없이 보스만 두고, 기술을 시작할 때마다 무엇이 생기는지 봄
+    g.left = 0;
+    g.spawnT = 1e9;
+    const boss = g.foes[0];
+    const seen: string[] = [];
+    for (let t = 0; t < 12 && seen.length < 3; t += DT) {
+      const [was, shots] = [boss.st, g.shots.length];
+      step(g, DT, false);
+      if (was !== 'wind' && boss.st === 'wind') {
+        const rs = g.zones.map((z) => z.r);
+        if (rs.includes(BOSS.r)) seen.push('slam');
+        else if (rs.filter((r) => r === BOSS.drop).length === BOSS.drops)
+          seen.push('drop');
+      }
+      if (g.shots.length >= shots + BOSS.ring) seen.push('ring');
+    }
+    expect(seen).toEqual(['slam', 'ring', 'drop']);
+  });
+
   it('어림 조작: 가까운 적으로 돌진하다 칼을 넣으면 가만히 있을 때보다 훨씬 오래 버팀', () => {
     const waves: number[] = [];
     let finite = true;
@@ -272,6 +368,8 @@ describe('슬래시 서바이벌', () => {
       waves.push(g.wave);
     }
     expect(finite).toBe(true);
-    expect(Math.min(...waves)).toBeGreaterThanOrEqual(2);
+    // 절반 넘는 판에서 첫 웨이브를 넘김 (가만히 있으면 첫 웨이브에서 끝남)
+    waves.sort((a, b) => a - b);
+    expect(waves[Math.floor(waves.length / 2)]).toBeGreaterThanOrEqual(2);
   });
 });

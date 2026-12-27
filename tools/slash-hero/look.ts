@@ -2,6 +2,7 @@
  * 슬래시 서바이벌 주인공 동작 확인 (npm run dev → http://localhost:3400/tools/slash-hero/):
  * 정해 둔 한 판을 규칙·그리기 함수 그대로 돌려, 때마다 주인공 둘레를 한 칸씩 찍어 늘어놓음 (시각은 가짜 시계)
  * 주소에 ?shot 을 붙이면 다른 판: 불덩이를 쏘는 적 → 피하기 → 불덩이 베기 → 칼바람·얼음 파편
+ * 주소에 ?boss 를 붙이면 또 다른 판: 내려찍는 적의 터질 자리 → 보스 (내려찍기·사방 불덩이·잇달아 떨어뜨리기, 베고 칼 넣기)
  * 주소에 ?clip=씨앗&part=0 (~4)을 붙이면 첫 화면 미리보기 (src/screens/preview/slash.webp)용 장면: 저절로 노는 판을 0.1초마다, 한 번에 16장씩 (찍는 법은 ART.md)
  */
 import heroSheet from '../../src/games/slash/art/hero-sheet.png';
@@ -55,6 +56,10 @@ const foe = (
   cut: 0,
   kind: 'club',
   cool: 0,
+  hp: 1,
+  marks: 0,
+  act: 0,
+  hit: 0,
 });
 
 /** 미리보기 한 장의 크기 (판 200×150점을 2.5배)·장 수·한 번에 찍는 장 수 (한 줄에 cols장)·간격 (ms) */
@@ -229,8 +234,26 @@ async function main() {
     [2000, () => move(s, s.hero.x + 4, s.hero.y - 34)],
     [6300, () => dash(s, 1, 0.16, 100)],
   ];
-  const plan = q.has('shot') ? second : first;
-  const aimingAt = (t: number) => !q.has('shot') && t >= 1500 && t < 1950;
+  /** 내려찍는 적과 보스가 나오는 판 */
+  const third: [number, () => void][] = [
+    [
+      900,
+      () => {
+        [s.left, s.spawnT] = [99, 1e9];
+        s.hero.inv = 1e9;
+        s.foes.push(
+          { ...foe(1, 186, 110), kind: 'slam' },
+          { ...foe(2, 250, 80), kind: 'boss', hp: 4, cool: 1.2, speed: 0 }
+        );
+      },
+    ],
+    [2300, () => move(s, 120, 150)],
+    [4200, () => dash(s, 1, -0.45, 100)],
+    [4700, () => dash(s, 39, -29, 80)],
+  ];
+  const plan = q.has('boss') ? third : q.has('shot') ? second : first;
+  const aimingAt = (t: number) =>
+    !q.has('shot') && !q.has('boss') && t >= 1500 && t < 1950;
   let now = 0;
   let shot = 0;
   const DT = 1000 / 60;
