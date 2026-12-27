@@ -1,6 +1,7 @@
 /*
  * 첫 화면 게임 아이콘 (도트, 데이터 주소): 각 게임에서 실제로 쓰는 그림으로
  * 오목: 흑·백 돌 / 오셀로: 엇갈린 돌 넷 / 체스: 킹과 퀸 / 장기: 楚·漢 궁 / 원카드: 카드 두 장 / 배틀십: 얼음 바다 위 배와 명중
+ * 슬래시 서바이벌: 얼어붙은 도깨비를 가른 칼자국
  * 장기 글자는 글꼴을 불러온 뒤에야 또렷하므로 그 전에는 만들어 두지 않음
  */
 import type { GameId } from '../games/rules';
@@ -60,7 +61,7 @@ function card(
 }
 
 export function gameIcon(
-  kind: GameId | 'tetris' | 'derby',
+  kind: GameId | 'tetris' | 'derby' | 'slash',
   fontReady: boolean
 ): string {
   const key = `${kind}${kind === 'janggi' ? fontReady : ''}`;
@@ -121,6 +122,59 @@ export function gameIcon(
       [14, 10],
     ])
       cell(x, y, S);
+  } else if (kind === 'slash') {
+    // 붉은 도깨비 얼굴 (뿔·노란 눈·엄니)을 비스듬히 가른 칼 빛
+    const rows = [
+      '..w............w..',
+      '..ww..........ww..',
+      '...ww........ww...',
+      '...wwkkkkkkkkww...',
+      '...krrrrrrrrrrk...',
+      '..krrrrrrrrrrrrk..',
+      '..krrrrrrrrrrrrk..',
+      '..krkkrrrrrrkkrk..',
+      '..krykkrrrrkkyrk..',
+      '..kryykrrrrkyyrk..',
+      '..krrrrrRRrrrrrk..',
+      '..krrrrrrrrrrrrk..',
+      '..krrwkkkkkkwrrk..',
+      '..kRrwkkkkkkwrRk..',
+      '...kRrrrrrrrrRk...',
+      '....kRRRRRRRRk....',
+      '.....kkkkkkkk.....',
+    ];
+    const ink: Record<string, string> = {
+      w: '#fff6e0',
+      k: '#2a1026',
+      r: '#e0394a',
+      R: '#a81f35',
+      y: '#ffe27a',
+    };
+    rows.forEach((row, y) =>
+      [...row].forEach((ch, x) => {
+        if (ch === '.') return;
+        g.fillStyle = ink[ch];
+        g.fillRect(11 + x, 7 + y, 1, 1);
+      })
+    );
+    // 칼 빛: 가운데가 굵고 양 끝이 뾰족함
+    for (const [color, wide] of [
+      ['#0b2440', 4],
+      ['#6fc6f5', 2.6],
+      ['#ffffff', 1.2],
+    ] as const) {
+      g.fillStyle = color;
+      for (let k = 0; k <= 36; k++) {
+        const s = Math.round(Math.sin((Math.PI * k) / 36) * wide);
+        if (s > 0)
+          g.fillRect(
+            Math.round(2 + k - s / 2),
+            Math.round(27 - k * 0.68 - s / 2),
+            s,
+            s
+          );
+      }
+    }
   } else if (kind === 'baseball') {
     // 비스듬한 나무 배트 (손잡이 끝 마개 · 테이프 감은 손잡이 · 점점 굵어지는 배럴 · 둥근 끝) + 하얀 공 (빨간 실밥)
     const [ax, ay, bx, by] = [3, 27, 36, 4];

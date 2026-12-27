@@ -142,3 +142,94 @@ export function catchSound(power: number, missed = false) {
   o.start(t);
   o.stop(t + 0.16);
 }
+
+/* ---------- 칼 소리 (슬래시 서바이벌) ---------- */
+
+/** 소리 장치가 깨어 있고 켜져 있을 때만, 소리 크기 나갈 곳과 함께 */
+function ready(volume: number) {
+  if (!loadSfx()) return null;
+  const c = audio();
+  if (!c || !noise || c.state !== 'running') return null;
+  const out = c.createGain();
+  out.gain.value = volume;
+  out.connect(c.destination);
+  return { c, out, noise, t: c.currentTime + 0.005 };
+}
+
+/** 맑게 울리다 사라지는 음 하나 */
+function ting(
+  c: AudioContext,
+  out: AudioNode,
+  at: number,
+  hz: number,
+  len: number,
+  gain: number
+) {
+  const o = c.createOscillator();
+  o.type = 'triangle';
+  o.frequency.value = hz;
+  const g = c.createGain();
+  g.gain.setValueAtTime(gain, at);
+  g.gain.exponentialRampToValueAtTime(0.001, at + len);
+  o.connect(g).connect(out);
+  o.start(at);
+  o.stop(at + len + 0.02);
+}
+
+/** 돌진하며 베는 소리 '슥': 잡음의 높이가 빠르게 올라갔다 내려감 */
+export function slashSound() {
+  const s = ready(0.5);
+  if (!s) return;
+  const src = s.c.createBufferSource();
+  src.buffer = s.noise;
+  src.playbackRate.value = 0.55;
+  const band = s.c.createBiquadFilter();
+  band.type = 'bandpass';
+  band.Q.value = 1.5;
+  band.frequency.setValueAtTime(1500, s.t);
+  band.frequency.exponentialRampToValueAtTime(6500, s.t + 0.05);
+  band.frequency.exponentialRampToValueAtTime(2200, s.t + 0.14);
+  src.connect(band).connect(s.out);
+  src.start(s.t);
+}
+
+/** 납도 '착' 다음 얼음 깨지는 소리 (n: 깬 수, 하나씩 이어서 음이 올라감) */
+export function sheatheSound(n: number, gap: number) {
+  const s = ready(0.5);
+  if (!s) return;
+  const src = s.c.createBufferSource();
+  src.buffer = s.noise;
+  const high = s.c.createBiquadFilter();
+  high.type = 'highpass';
+  high.frequency.value = 2500;
+  src.connect(high).connect(s.out);
+  src.start(s.t);
+  ting(s.c, s.out, s.t, 2350, 0.35, 0.35);
+  for (let k = 0; k < Math.min(n, 14); k++) {
+    const at = s.t + 0.1 + k * gap;
+    const crack = s.c.createBufferSource();
+    crack.buffer = s.noise;
+    crack.playbackRate.value = 0.9 + (k % 3) * 0.25;
+    const g = s.c.createGain();
+    g.gain.value = 0.5;
+    crack.connect(g).connect(s.out);
+    crack.start(at);
+    ting(s.c, s.out, at, 900 * 2 ** (k / 12), 0.16, 0.22);
+  }
+}
+
+/** 맞은 소리 '퍽' */
+export function hurtSound() {
+  const s = ready(0.7);
+  if (!s) return;
+  const o = s.c.createOscillator();
+  o.type = 'square';
+  o.frequency.setValueAtTime(190, s.t);
+  o.frequency.exponentialRampToValueAtTime(50, s.t + 0.18);
+  const g = s.c.createGain();
+  g.gain.setValueAtTime(0.5, s.t);
+  g.gain.exponentialRampToValueAtTime(0.001, s.t + 0.2);
+  o.connect(g).connect(s.out);
+  o.start(s.t);
+  o.stop(s.t + 0.22);
+}

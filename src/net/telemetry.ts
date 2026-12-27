@@ -29,7 +29,7 @@ export type Event =
   /** 게임 끝: 결과 (이김·짐·비김·끝)·수 개수 */
   | 'game_end';
 
-/** 게임 방식: 컴퓨터와 · 한 화면 둘이 · 온라인 · 혼자 (홈런더비·테트리스) */
+/** 게임 방식: 컴퓨터와 · 한 화면 둘이 · 온라인 · 혼자 (홈런더비·테트리스·슬래시 서바이벌) */
 export type Play = 'ai' | 'local' | 'online' | 'solo';
 /** 게임 결과 (내 쪽에서): 한 화면 둘이·혼자는 done */
 export type GameResult = 'win' | 'lose' | 'draw' | 'done';
@@ -67,7 +67,7 @@ const KEYS = new Set([
   'level', // 난이도: easy · normal · hard
   'result', // 게임 결과: win · lose · draw · done
   'moves', // 둔 수 개수
-  'score', // 테트리스 점수
+  'score', // 테트리스·슬래시 서바이벌 점수
 ]);
 
 /** 글 값에서 개인을 알 수 있는 것을 지움: 주소의 ?·# 뒤, 메일, IPv4·IPv6, 5자리 넘는 숫자 (방 번호·포트·코드) */

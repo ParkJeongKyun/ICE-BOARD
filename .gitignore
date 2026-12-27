@@ -17,6 +17,11 @@ nat-lab/tour
 nat-lab/music-sample.wav
 nat-lab/dist-dev
 
+# 그림 도구: 파이썬 캐시, 옛 영상 장면, 그림 원본 (저장소에는 올리지 않음)
+__pycache__
+tools/slash-hero/frames
+tools/slash-hero/src
+
 # 편집기·OS
 .DS_Store
 .vscode

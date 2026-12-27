@@ -172,6 +172,56 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
           ),
         ],
       };
+    case 'slash':
+      return {
+        title,
+        items: [
+          L(
+            '돌진해서 지나간 길의 적을 베요. 돌진하는 동안은 맞지 않아요.',
+            'Dash through foes to cut them. You cannot be hit while dashing.'
+          ),
+          L(
+            '베인 적은 얼어붙어 금만 가요. 가만히 있으면 칼을 넣고, 다 넣는 순간 금 간 적이 모두 깨져요.',
+            'Cut foes freeze and crack. Stand still to sheathe your blade; once it clicks in, every cracked foe shatters.'
+          ),
+          L(
+            '점수는 한 번에 깬 수의 제곱 × 10이에요. 3콤보면 90점, 8콤보면 640점이에요.',
+            'Score = (foes shattered at once)² × 10: 3 at once is 90, 8 at once is 640.'
+          ),
+          L(
+            '금 간 적은 5초가 지나면 녹아서 다시 움직여요. 발밑 막대가 남은 시간이에요.',
+            'Cracked foes thaw after 5 seconds and move again. The bar at their feet shows the time left.'
+          ),
+          L(
+            '돌진은 발밑의 기력 한 칸을 써요. 기력은 천천히 차고, 칼을 다 넣으면 가득 차요.',
+            'Each dash uses one energy cell (under your feet). Energy refills slowly, or fully when you sheathe.'
+          ),
+          L(
+            '느낌표가 뜬 적은 곧 내려쳐요. 세 번 맞으면 끝나요. 칼을 넣다가 맞으면 다시 넣어야 해요.',
+            'A foe showing “!” is about to strike. Three hits end the game. Getting hit interrupts sheathing.'
+          ),
+          L(
+            '웨이브의 적을 다 깨면 강화 셋 가운데 하나를 골라요 (기력 칸, 돌진 거리, 칼바람 등). 고른 강화는 그 판이 끝날 때까지 이어져요.',
+            'Clear a wave and choose one of three upgrades (energy, dash length, gust and more). Upgrades last until the run ends.'
+          ),
+          L(
+            '셋째 웨이브부터는 멀리서 불덩이를 쏘는 보라 도깨비가 나와요. 겨눈 줄이 보이면 곧 쏘니, 달려서 피하거나 돌진으로 불덩이를 베어 없애요.',
+            'From wave 3, purple imps throw fireballs from afar. An aim line means a shot is coming: run aside, or dash through the fireball to cut it.'
+          ),
+          L(
+            'PC: 누른 자리로 돌진, 또는 방향키·WASD로 겨누고 Space. P·Esc 일시정지.',
+            'PC: click to dash there, or aim with arrows/WASD and press Space. P/Esc pause.'
+          ),
+          L(
+            'PC: 마우스 오른쪽 단추를 누르면 그 자리로 달려가요 (누른 채 끌면 따라가요). 달리는 동안은 벨 수 없고, 맞을 수 있고, 칼도 넣지 않아요.',
+            'PC: right-click to run there (hold and drag to keep steering). While running you cannot cut, you can be hit, and you do not sheathe.'
+          ),
+          L(
+            '휴대폰: 아무 데나 끌었다 놓으면 그쪽으로 돌진해요. 끌다가 처음 자리로 돌아와 놓으면 취소예요. 끌지 않고 톡 누르면 그 자리로 달려가요.',
+            'Phone: drag anywhere and release to dash that way; drag back to where you started to cancel. Tap without dragging to run there.'
+          ),
+        ],
+      };
     case 'baseball':
       return {
         title,

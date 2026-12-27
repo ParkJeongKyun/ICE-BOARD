@@ -17,6 +17,8 @@
 | 오목·오셀로 돌, 판 | `src/engine/pixel.ts` | 코드로 계산 (`PAL`이 색) | 색만 쉬움 |
 | 장기 말 | `src/games/janggi/pixel.ts` | 글꼴 글자 (楚·漢 등) + 코드 | 색·모양은 코드 |
 | 배틀십 | `src/games/battleship/pixel.ts` | 코드 | 코드 |
+| 슬래시 서바이벌 주인공 (서기·겨눔·달리기·베기·칼 세우기·납도·맞음·쓰러짐 59장) | `src/games/slash/art/hero-sheet.png` + 칸 정보 `heroSheet.ts` | PNG 시트 (`tools/slash-hero/make.py`가 도트 시안 `tools/slash-hero/src/sprites.png`를 잘라 옮김, 시트 한 점 = 게임 점의 0.6배) | 쉬움 (시안 PNG를 고치고 스크립트를 다시 돌림, 아래 참고) |
+| 슬래시 서바이벌 도깨비 (방망이 든 붉은 도깨비 · 불덩이를 쏘는 보라 도깨비) | `src/games/slash/draw.ts` (`ONI_TOP` · `IMP_TOP` · `ONI_LEGS`, 불덩이는 `drawFire`) | 글자 그림 (위 `INK`가 색) | 쉬움 |
 | 첫 화면 게임 아이콘 | `src/screens/gameIcon.ts` | 코드로 점을 찍음 (40×30) | 코드 |
 | 글꼴 | `fonts/Galmuri11.woff2` | 도트 글꼴 (화면에 쓰는 글자만 `npm run dev`·`build` 때 `src/app/ui-font.woff2`로 잘라 냄) | 글꼴 파일 교체 |
 
@@ -72,6 +74,29 @@ Aseprite가 아니어도 칸 격자를 맞출 수 있는 도구면 돼요 (Piske
 - BASEBALL 저장소의 변환 스크립트를 다시 돌리면 이 PNG·`.ts`를 덮어써요. 손으로 고친 시트는 그 스크립트로 다시 만들지 않거나, 고친 PNG를 BASEBALL 쪽에도 보관
 - 주소에 `?pitcher=rig`를 붙이면 영상 그림 대신 원래 입체 투수로 그려서 비교해 볼 수 있어요
 - `tools/doc-figures/` (`npm run dev` → http://localhost:3400/tools/doc-figures/)는 문서용 그림을 게임 그리기 함수로 만들어요. 시트를 바꿨으면 문서 그림도 여기서 다시 받으면 돼요
+
+## 슬래시 서바이벌 주인공 다시 그리기
+
+주인공은 도트 시안 한 장 (`tools/slash-hero/src/sprites.png`, 512×512, 왼쪽을 보는 장면 66장)에서 나와요.
+시안 원본은 저장소에 올리지 않으니, 따로 보관한 그림을 그 자리에 놓고 스크립트를 돌려요.
+`make.py`가 장마다 잘라 좌우를 뒤집고 (게임 그림은 오른쪽을 봄), 발 자리를 맞춰 `hero-sheet.png` · `heroSheet.ts`를 만들어요.
+
+- 그림만 고칠 때: `sprites.png`에서 장의 자리 (스크립트의 `BOX`)를 그대로 두고 점만 다시 찍은 뒤 스크립트를 돌림
+- 장을 옮기거나 더 그렸으면: `BOX` (시안 안 자리) · `ANIM` (동작마다 장 차례) · `PIN` (발 자리)을 같이 고침
+- 장마다 얼마나 오래, 어떤 차례로 보일지는 `src/games/slash/draw.ts`의 차례표 (`IDLE` · `READY` · `AFTER` · `BURST` · `FALL` 등, 한 줄 = 장·길이 ms·발이 뜬 높이)
+- 주인공 크기는 `draw.ts`의 `HERO_DOT` (시트 한 점 = 캔버스 3점)
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install pillow numpy     # 처음 한 번
+.venv/bin/python tools/slash-hero/make.py                        # 시트 다시 만들기
+.venv/bin/python tools/slash-hero/make.py look.png               # + 동작별로 늘어놓은 확인용 그림 (발 자리 · 겹쳐 본 칸)
+```
+
+게임 안 모습은 `npm run dev` → http://localhost:3400/tools/slash-hero/ 에서 확인해요.
+정해 둔 한 판 (들어옴 → 겨눔 → 돌진 → 납도 → 깨짐 → 헛침 → 이동 → 맞음 → 쓰러짐)을 게임 그리기 함수로 그려 때마다 한 칸씩 늘어놓아요 (`?from=1800&to=3600&step=50`처럼 붙이면 그 사이만 촘촘히).
+
+첫 화면 미리보기 (`src/screens/preview/slash.webp` · `slash-still.webp`)도 같은 페이지로 찍어요.
+`?clip=씨앗&part=0`~`4`를 열면 저절로 노는 판이 0.1초마다 한 장씩 (500×375, 한 번에 16장) 늘어서니, 화면을 찍어 장마다 잘라 `img2webp -loop 0 -lossy -q 70 -m 6 -d 100`으로 묶어요 (멈춘 그림은 그중 한 장을 `cwebp -q 82`로). 지금 것은 씨앗 5의 앞 76장, 멈춘 그림은 17번째 장.
 
 ## 구장 먼 배경 (`stadiumBackdrop.ts`)
 

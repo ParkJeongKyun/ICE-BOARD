@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>슬래시 서바이벌 주인공 동작 확인</title>
+    <style>
+      body {
+        margin: 16px;
+        background: #0b1326;
+        color: #dfe8f7;
+        font:
+          14px system-ui,
+          sans-serif;
+      }
+      canvas {
+        display: block;
+        image-rendering: pixelated;
+      }
+      /* 게임 글꼴 (떠오르는 글) */
+      @font-face {
+        font-family: Galmuri11;
+        src: url('../../fonts/Galmuri11.woff2') format('woff2');
+      }
+    </style>
+  </head>
+  <body>
+    <h1>슬래시 서바이벌 주인공 동작 확인</h1>
+    <p>
+      정해 둔 한 판 (들어옴 → 겨눔 → 돌진 → 납도 → 깨짐 → 헛침 → 이동 → 맞음 →
+      쓰러짐)을 게임 그리기 함수로 그려, 때마다 한 칸씩 늘어놓음. 주소에
+      <code>?from=1800&amp;to=3600&amp;step=50</code>처럼 붙이면 그 사이만
+      촘촘히
+    </p>
+    <canvas id="out"></canvas>
+    <script type="module" src="./look.ts"></script>
+  </body>
+</html>

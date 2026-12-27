@@ -61,6 +61,7 @@ src/
     omok/ othello/ chess/ janggi/ onecard/ battleship/
                   rules.ts 규칙 · ai.ts 컴퓨터 · …Board.tsx 판 화면 · pixel.ts 도트 그림 (체스는 입체 기물 pieces3d)
     tetris/       rules.ts · TetrisGame · 그리기 draw · styles
+    slash/        혼자 하는 액션: rules.ts · SlashGame · 그리기 draw · 주인공 시트 art/ (화면 틀은 tetris/styles)
     baseball/
       rules/      경기 규칙·결과 baseball · 수 만들기·읽기 moves · 컴퓨터 ai · 홈런더비 derby · 1대1 duel
       ui/         경기 화면 BaseballBoard (상태·입력) · 다시 보기 replay · 그리기 고리 drawLoop · 점수판 ScoreBoard ·

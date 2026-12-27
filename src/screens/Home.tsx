@@ -46,6 +46,7 @@ import {
   loadAi,
   loadOnline,
   loadTetrisBest,
+  loadSlashBest,
   loadDerbyBest,
   type AiSave,
   type SidePick,
@@ -57,6 +58,8 @@ const YEAR = new Date().getFullYear();
 const COPYRIGHT_YEARS = YEAR > 2026 ? `2026-${YEAR}` : '2026';
 /** 첫 화면 큰 화면이 다음 게임으로 넘어가는 간격 (ms) */
 const SPOT_MS = 4000;
+/** 숨은 게임을 여는 법: 제목을 taps번, 누르는 사이는 gap (ms) 안쪽 */
+const SECRET = { taps: 5, gap: 600 };
 
 export type Resume =
   { t: 'ai'; save: AiSave } | { t: 'online'; session: Session };
@@ -88,9 +91,10 @@ export default function Home({
   onResume: (r: Resume) => void;
 }) {
   const [rules, setRules] = useState(false);
-  /** 1대1 게임 (테트리스면 null: 혼자 하기) */
+  /** 1대1 게임 (테트리스·홈런더비·슬래시 서바이벌이면 null: 혼자 하기) */
   const game: GameId | null = isSolo(kind) ? null : kind;
   const tetrisBest = useMemo(loadTetrisBest, []);
+  const slashBest = useMemo(loadSlashBest, []);
   const derbyBest = useMemo(loadDerbyBest, []);
   // 거리 단위를 바꾸면 홈런더비 기록도 다시 그림
   useDistUnit();
@@ -119,6 +123,16 @@ export default function Home({
     onKind(g);
     setOpen(true);
     history.pushState({ iceBoardGame: g }, '');
+  };
+  // 숨은 게임 (슬래시 서바이벌): 제목을 잇달아 다섯 번 누르면 열림 (누르는 사이가 뜨면 처음부터 다시 셈)
+  const knocks = useRef({ n: 0, at: 0 });
+  const knock = (e: React.MouseEvent) => {
+    const k = knocks.current;
+    k.n = e.timeStamp - k.at < SECRET.gap ? k.n + 1 : 1;
+    k.at = e.timeStamp;
+    if (k.n < SECRET.taps) return;
+    k.n = 0;
+    openGame('slash');
   };
   // 게임 목록이 뜬 뒤 쉬는 틈에 미리보기 그림을 받아 둠 (게임 화면을 열 때 그림이 늦게 떠 깜빡이지 않게)
   useEffect(() => whenIdle(() => preloadPreviews(PICK_ORDER)), []);
@@ -218,7 +232,7 @@ export default function Home({
       ) : (
         <header>
           {/* 제목은 아스키 로고 그림으로 보이고, 글은 검색 엔진·화면 읽기용 */}
-          <h1>
+          <h1 onClick={knock}>
             <AsciiLogo />
             <span className="sr">ICE BOARD</span>
           </h1>
@@ -440,10 +454,15 @@ export default function Home({
       ) : (
         <Mode title={L('혼자', 'Solo')}>
           <Button $tone="ice" onClick={() => onPick('solo')}>
-            {L('테트리스 시작', 'Start Tetris')}
+            {kind === 'slash'
+              ? L('슬래시 서바이벌 시작', 'Start Slash Survival')
+              : L('테트리스 시작', 'Start Tetris')}
           </Button>
           <p className="best">
-            {L('최고 점수', 'Best score')} <b>{tetrisBest.toLocaleString()}</b>
+            {L('최고 점수', 'Best score')}{' '}
+            <b>
+              {(kind === 'slash' ? slashBest : tetrisBest).toLocaleString()}
+            </b>
           </p>
         </Mode>
       )}

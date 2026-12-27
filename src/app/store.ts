@@ -31,6 +31,7 @@ const KEY = {
   online: 'ice-board/save/online',
   screen: 'ice-board/screen',
   tetrisBest: 'ice-board/tetris-best',
+  slashBest: 'ice-board/slash-best',
   derbyBest: 'ice-board/derby-best',
   derbyPitch: 'ice-board/derby-pitch',
   baseballPlayer: 'ice-board/baseball-player',
@@ -84,11 +85,14 @@ export const loadLevel = (): Level => {
   return isLevel(v) ? v : 'normal';
 };
 export const saveLevel = (v: Level) => write(KEY.level, v);
-export const loadKind = (): GameId | 'tetris' | 'derby' => {
+export const loadKind = (): GameId | 'tetris' | 'derby' | 'slash' => {
   const v = read(KEY.game);
-  return v === 'tetris' || v === 'derby' || isGameId(v) ? v : 'baseball';
+  return v === 'tetris' || v === 'derby' || v === 'slash' || isGameId(v)
+    ? v
+    : 'baseball';
 };
-export const saveKind = (v: GameId | 'tetris' | 'derby') => write(KEY.game, v);
+export const saveKind = (v: GameId | 'tetris' | 'derby' | 'slash') =>
+  write(KEY.game, v);
 export const loadFlat = () => read(KEY.flat) === true;
 export const saveFlat = (v: boolean) => write(KEY.flat, v);
 /** 손가락으로 두 번 눌러 둔 횟수 (몇 번 해 보면 안내를 그만 띄움) */
@@ -144,6 +148,12 @@ export const loadTetrisBest = () => {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
 };
 export const saveTetrisBest = (n: number) => write(KEY.tetrisBest, n);
+/** 슬래시 서바이벌 최고 점수 */
+export const loadSlashBest = () => {
+  const v = read(KEY.slashBest);
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
+};
+export const saveSlashBest = (n: number) => write(KEY.slashBest, n);
 /** 홈런더비 기록: 한 라운드 최다 홈런, 가장 먼 홈런 (m), 우승 횟수 */
 export type DerbyBest = { homers: number; long: number; wins: number };
 export const loadDerbyBest = (): DerbyBest => {

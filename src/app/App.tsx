@@ -42,6 +42,7 @@ import { useLang } from './i18n';
 
 // 첫 화면에 없는 화면은 열 때 불러옴 (처음 받는 양을 줄임)
 const TetrisGame = lazyLoad(() => import('../games/tetris/TetrisGame'));
+const SlashGame = lazyLoad(() => import('../games/slash/SlashGame'));
 const DerbyMatch = lazyLoad(() => import('../match/DerbyMatch'));
 const OgCard = lazyLoad(() => import('../screens/OgCard'));
 const PitchAtlas = lazyLoad(() => import('../games/baseball/ui/PitchAtlas'));
@@ -51,6 +52,8 @@ type Screen =
   | { t: 'home' }
   /** 혼자 하기 (테트리스) */
   | { t: 'solo' }
+  /** 혼자 하기 (슬래시 서바이벌) */
+  | { t: 'slash' }
   /** 야구 홈런더비 (혼자) */
   | { t: 'derby'; level: Level }
   | { t: 'local'; kind: GameId }
@@ -162,7 +165,7 @@ export default function App() {
   }, []);
 
   /**
-   * 첫 화면에서 고르면: 따로 받는 화면 (테트리스·홈런더비·방)은 다 받을 때까지 첫 화면을 그대로 둠 (빈 화면을 거치지 않게)
+   * 첫 화면에서 고르면: 따로 받는 화면 (테트리스·슬래시 서바이벌·홈런더비·방)은 다 받을 때까지 첫 화면을 그대로 둠 (빈 화면을 거치지 않게)
    * 판 (컴퓨터와·한 화면 둘이)은 바로 바꿈: 판 틀은 이미 있고, 판을 받다 실패해 새로 고쳐도 그 판으로 돌아오게
    */
   const go = useCallback((s: Screen) => {
@@ -179,6 +182,10 @@ export default function App() {
       }),
     []
   );
+  // 숨은 게임은 그 게임 화면을 열었을 때만 받음 (첫 화면에서는 받지 않음)
+  useEffect(() => {
+    if (kind === 'slash') SlashGame.preload();
+  }, [kind]);
 
   return (
     <>
@@ -209,10 +216,11 @@ export default function App() {
                 saveKind(k);
               }}
               onPick={(p) => {
-                // 테트리스 (혼자 하기)는 따로, 나머지는 1대1 게임
-                if (p === 'solo') return go({ t: 'solo' });
+                // 테트리스·슬래시 서바이벌 (혼자 하기)은 따로, 나머지는 1대1 게임
+                if (p === 'solo')
+                  return go({ t: kind === 'slash' ? 'slash' : 'solo' });
                 if (p === 'derby') return go({ t: 'derby', level });
-                if (kind === 'tetris') return;
+                if (kind === 'tetris' || kind === 'slash') return;
                 // 홈런더비 카드의 온라인 단추: 친구와 1대1 (duel)
                 if (kind === 'derby') {
                   if (p !== 'host' && p !== 'guest') return;
@@ -270,6 +278,7 @@ export default function App() {
             />
           )}
           {screen.t === 'solo' && <TetrisGame onExit={home} />}
+          {screen.t === 'slash' && <SlashGame onExit={home} />}
           {screen.t === 'derby' && (
             <DerbyMatch level={screen.level} onExit={home} />
           )}

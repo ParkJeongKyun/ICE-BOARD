@@ -66,12 +66,14 @@ export const gameName = (kind: PickId) =>
     ? L('테트리스', 'Tetris')
     : kind === 'derby'
       ? L('홈런더비', 'Home Run Derby')
-      : L(RULES[kind].name, NAME_EN[kind]);
+      : kind === 'slash'
+        ? L('슬래시 서바이벌', 'Slash Survival')
+        : L(RULES[kind].name, NAME_EN[kind]);
 
-/** 혼자 하는 게임: 테트리스 (규칙 틀 RULES 밖, 실시간), 홈런더비 (야구 판으로 컴퓨터 7명과 대회) */
-export type SoloId = 'tetris' | 'derby';
+/** 혼자 하는 게임: 테트리스 (규칙 틀 RULES 밖, 실시간), 홈런더비 (야구 판으로 컴퓨터 7명과 대회), 슬래시 서바이벌 (발도술, 실시간) */
+export type SoloId = 'tetris' | 'derby' | 'slash';
 export const isSolo = (k: PickId): k is SoloId =>
-  k === 'tetris' || k === 'derby';
+  k === 'tetris' || k === 'derby' || k === 'slash';
 /** 첫 화면에서 고를 수 있는 것: 1대1 게임 + 혼자 하는 게임 */
 export type PickId = GameId | SoloId;
 
@@ -101,7 +103,10 @@ export const GAME_ORDER: GameId[] = [
   'onecard',
   'battle',
 ];
-/** 첫 화면 줄: 1대1 게임들 (홈런더비는 야구 바로 옆) 뒤에 테트리스 */
+/**
+ * 첫 화면 줄: 1대1 게임들 (홈런더비는 야구 바로 옆) 뒤에 테트리스
+ * 슬래시 서바이벌은 숨은 게임이라 여기에 없음: 첫 화면 제목을 잇달아 다섯 번 누르면 열림 (Home)
+ */
 export const PICK_ORDER: PickId[] = [
   ...GAME_ORDER.flatMap((g): PickId[] =>
     g === 'baseball' ? [g, 'derby'] : [g]

@@ -1169,6 +1169,108 @@ try {
     await tc.close();
   }
 
+  // 9-1b) 슬래시 서바이벌 (숨은 게임, 혼자 하기) PC·휴대폰: 게임 목록에는 없고 제목을 잇달아 다섯 번 누르면 열림 → 시작 창 → 돌진 (키보드·손가락)하면 기록에 남고, 오른쪽 단추·톡 누르기로 달려가고, 일시정지·계속, 가만히 있으면 쓰러져 다시 하기, PC는 웨이브를 넘겨 강화 고르기까지
+  for (const [vname, opts] of [
+    ['', { viewport: { width: 1000, height: 900 }, locale: 'ko-KR' }],
+    ['-phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'ko-KR' }],
+  ]) {
+    const sc = await browser.newContext(opts);
+    const sp = await sc.newPage();
+    await sp.goto(URL);
+    const listed = await sp.locator('[data-game=slash]').count();
+    // 한 번씩 누르면 느린 기기에서 사이가 떠 처음부터 다시 세므로, 화면 안에서 잇달아 다섯 번
+    await sp.locator('h1').evaluate((h) => {
+      for (let k = 0; k < 5; k++) h.click();
+    });
+    await sp.getByRole('button', { name: '슬래시 서바이벌 시작', exact: true }).click();
+    await sp.getByRole('button', { name: '시작', exact: true }).click();
+    await sp.waitForTimeout(300);
+    /** 발밑 기력 칸 색 (draw.ts의 KI_INK)으로 찾은 주인공 자리 (캔버스 점) */
+    const hero = () => sp.evaluate(() => {
+      const cv = document.querySelector('canvas[role=img]');
+      const d = cv.getContext('2d').getImageData(0, 24, cv.width, cv.height - 24).data;
+      let [x, n] = [0, 0];
+      for (let i = 0; i < d.length; i += 4)
+        if (d[i] === 0x8f && d[i + 1] === 0xe1 && d[i + 2] === 0xff) [x, n] = [x + ((i / 4) % cv.width), n + 1];
+      return n ? x / n : -1;
+    });
+    const x0 = await hero();
+    if (vname)
+      await sp.evaluate(async () => {
+        const el = document.querySelector('.touch');
+        const ev = (type, x) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: x, clientY: 600, isPrimary: true }));
+        ev('pointerdown', 120);
+        ev('pointermove', 180);
+        await new Promise((r) => setTimeout(r, 50));
+        ev('pointerup', 180);
+      });
+    else {
+      await sp.keyboard.down('ArrowRight');
+      await sp.keyboard.press('Space');
+      await sp.keyboard.up('ArrowRight');
+    }
+    await sp.waitForTimeout(400);
+    const x1 = await hero();
+    await shot(sp, `slash${vname}`);
+    // 판 왼쪽을 오른쪽 단추로 (휴대폰은 끌지 않고 톡) 누르면 그쪽으로 달려감 (돌진보다 느리게)
+    const box = await sp.locator('canvas[role=img]').boundingBox();
+    const [tx, ty] = [box.x + box.width * 0.2, box.y + box.height * 0.5];
+    if (vname)
+      await sp.evaluate(([x, y]) => {
+        const el = document.querySelector('.touch');
+        for (const type of ['pointerdown', 'pointerup'])
+          el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 8, pointerType: 'touch', clientX: x, clientY: y, isPrimary: true }));
+      }, [tx, ty]);
+    else await sp.mouse.click(tx, ty, { button: 'right' });
+    await sp.waitForTimeout(500);
+    const x2 = await hero();
+    const ran = x2 < x1 - 60 && x2 > x1 - 500;
+    await sp.getByRole('button', { name: '일시정지' }).click();
+    const held = await sp.getByRole('dialog', { name: '일시정지' }).count();
+    await sp.getByRole('button', { name: '계속', exact: true }).click();
+    await sp.getByRole('dialog', { name: '쓰러짐' }).waitFor({ timeout: 40000 });
+    await sp.getByRole('button', { name: '다시 하기', exact: true }).click();
+    await sp.waitForTimeout(200);
+    const again = await sp.getByRole('dialog').count();
+    check(listed === 0 && x1 > x0 + 30 && ran && held === 1 && again === 0, `슬래시 서바이벌${vname}: 목록에 없고 제목 다섯 번에 열림, 돌진 (${Math.round(x0)} → ${Math.round(x1)})${vname ? ', 톡 눌러 이동' : ', 오른쪽 단추 이동'} (${Math.round(x2)}), 일시정지·계속, 쓰러짐·다시 하기`);
+    // PC: 가장 가까운 도깨비로 돌진하고 잠깐 서서 칼을 넣기를 되풀이해 첫 웨이브를 넘기면 강화 창 (카드 셋), 숫자 키로 고르면 닫히고 이어짐
+    if (!vname) {
+      /** 주인공 (기력 칸 색)에게서 가장 가까운 붉은 도깨비 (살갗 색) 자리: 캔버스 크기에 대한 비율 */
+      const nearest = () => sp.evaluate(() => {
+        const cv = document.querySelector('canvas[role=img]');
+        const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+        const [hero, foes] = [[0, 0, 0], []];
+        for (let i = 0; i < d.length; i += 4) {
+          const [x, y] = [(i / 4) % cv.width, Math.floor(i / 4 / cv.width)];
+          if (d[i] === 0x8f && d[i + 1] === 0xe1 && d[i + 2] === 0xff) [hero[0], hero[1], hero[2]] = [hero[0] + x, hero[1] + y, hero[2] + 1];
+          else if (d[i] === 0xe0 && d[i + 1] === 0x39 && d[i + 2] === 0x4a && y > 120) foes.push([x, y]);
+        }
+        if (!hero[2] || !foes.length) return null;
+        const [hx, hy] = [hero[0] / hero[2], hero[1] / hero[2]];
+        const [x, y] = foes.reduce((a, b) => (Math.hypot(a[0] - hx, a[1] - hy) < Math.hypot(b[0] - hx, b[1] - hy) ? a : b));
+        return [x / cv.width, y / cv.height];
+      });
+      const cards = sp.getByRole('dialog', { name: '강화 고르기' });
+      let tries = 0;
+      for (; tries < 70 && !(await cards.count()); tries++) {
+        const down = sp.getByRole('button', { name: '다시 하기', exact: true });
+        if (await down.count()) await down.click();
+        const to = await nearest();
+        if (to) await sp.mouse.click(box.x + box.width * to[0], box.y + box.height * to[1]);
+        await sp.waitForTimeout(950);
+      }
+      const shown = await cards.getByRole('button').count();
+      await shot(sp, 'slash-pick');
+      await sp.keyboard.press('Digit1');
+      await sp.waitForTimeout(400);
+      const closed = (await cards.count()) === 0;
+      await sp.getByRole('button', { name: '일시정지' }).click();
+      const took = await sp.getByRole('dialog', { name: '일시정지' }).locator('p.tip').count();
+      check(shown === 3 && closed && took === 1, `슬래시 서바이벌: 웨이브를 넘기면 강화 카드 ${shown}장 (돌진 ${tries}번), 숫자 키로 고르면 이어지고 일시정지 창에 고른 강화가 보임`);
+    }
+    await sc.close();
+  }
+
   // 9-2) 화면 파일을 못 받으면 (새 판본 배포로 옛 파일이 사라짐 등): 한 번 새로 고침, 그래도 안 되면 하얀 화면 대신 안내
   {
     const fc = await browser.newContext({ viewport: { width: 1000, height: 850 }, locale: 'ko-KR' });
