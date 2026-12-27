@@ -2,20 +2,28 @@
 import { describe, expect, it } from 'vitest';
 import {
   BOSS,
+  CAP,
+  CHAIN,
+  FRENZY,
   HP,
   KI,
   RUN_SPEED,
   SHOOTER,
   SLAM,
+  STAGE,
   THAW,
   UPGRADES,
+  ZEN,
   choose,
   dash,
+  guarding,
   move,
+  need,
   newSlash,
   step,
   type Foe,
   type Slash,
+  type Upgrade,
 } from '../src/games/slash/rules';
 
 const DT = 1 / 60;
@@ -44,7 +52,6 @@ function arena(foes: Foe[]) {
   g.hero.x = 100;
   g.hero.y = 100;
   g.foes = foes;
-  g.left = 1;
   g.spawnT = 1e9;
   return g;
 }
@@ -168,25 +175,49 @@ describe('슬래시 서바이벌', () => {
     expect([g.hero.st, g.going]).toEqual(['idle', null]);
   });
 
-  it('웨이브를 넘기면 강화 셋 가운데 하나를 고를 때까지 멈추고, 고르면 다음 웨이브', () => {
-    const g = arena([foe(1, 130, 100)]);
-    g.left = 0;
-    dash(g, 1, 0, 60);
+  it('경험치: 한꺼번에 많이 깰수록 더 차고, 가득 차면 강화 셋 가운데 하나를 고를 때까지 멈췄다가 레벨이 오름', () => {
+    const g = arena([foe(1, 130, 100), foe(2, 150, 100), foe(3, 170, 100)]);
+    for (const f of g.foes) [f.st, f.t] = ['rest', 99];
+    dash(g, 1, 0, 100);
     run(g, 1.2);
-    expect(g.foes.length).toBe(0);
+    // 셋을 한꺼번에: 3 + 3·2/4 = 4.5
+    expect([g.foes.length, g.xp, g.level, g.pick]).toEqual([0, 4.5, 1, null]);
+    g.xp = need(1) - 1;
+    g.foes.push(foe(4, 160, 100));
+    dash(g, -1, 0, 100);
+    run(g, 1.2);
     expect(g.pick?.length).toBe(3);
     expect(new Set(g.pick).size).toBe(3);
     // 체력이 가득이면 회복은 안 나옴
     expect(g.pick).not.toContain('heart');
     const { x } = g.hero;
+    const time = g.time;
     expect(dash(g, 1, 0, 60)).toBe(false);
     expect(move(g, 10, 100)).toBe(false);
     run(g, 1);
-    expect([g.hero.x, g.wave]).toEqual([x, 1]);
+    expect([g.hero.x, g.level, g.time]).toEqual([x, 1, time]);
     expect(choose(g, 5)).toBe(false);
     expect(choose(g, 0)).toBe(true);
-    expect([g.pick, g.wave]).toEqual([null, 2]);
+    expect([g.pick, g.level, g.xp]).toEqual([null, 2, 0]);
     expect(Object.values(g.ups).reduce((a, b) => a + b)).toBe(1);
+  });
+
+  it('쉴 틈 없이: 시간이 지나면 단계가 오르고, 적이 계속 나오며, 때가 되면 보스가 나옴 (졸개도 그대로)', () => {
+    const g = newSlash(320, 208, 3);
+    g.hero.inv = 1e9;
+    run(g, STAGE + 1);
+    expect(g.stage).toBe(2);
+    expect(g.foes.length).toBeGreaterThan(5);
+    // 판을 비우고 보스가 나올 때로: 보스가 나온 뒤에도 졸개는 계속 나옴
+    g.foes = [];
+    g.time = BOSS.every - 0.1;
+    g.spawnT = 0;
+    run(g, 0.5);
+    expect(g.foes.filter((f) => f.kind === 'boss').length).toBe(1);
+    const others = g.foes.length;
+    run(g, 6);
+    expect(g.foes.length).toBeGreaterThan(others);
+    expect(g.foes.filter((f) => f.kind === 'boss').length).toBe(1);
   });
 
   it('강화: 기력 칸·돌진 거리·칼 넓이·칼바람·얼음 파편이 규칙에 반영됨', () => {
@@ -196,8 +227,6 @@ describe('슬래시 서바이벌', () => {
     ) => {
       g.pick = [u];
       choose(g, 0);
-      // 다음 웨이브의 적은 나오지 않게
-      [g.left, g.spawnT] = [1, 1e9];
     };
     const g = arena([foe(1, 150, 118), foe(2, 215, 100), foe(3, 232, 104)]);
     for (const f of g.foes) [f.st, f.t] = ['rest', 99];
@@ -318,17 +347,15 @@ describe('슬래시 서바이벌', () => {
     expect(g.score).toBe(10 + BOSS.score);
   });
 
-  it('보스 웨이브: 다섯째 웨이브에 보스가 먼저 나오고, 기술을 차례로 씀 (둘레 내려찍기 → 사방 불덩이 → 잇달아 떨어뜨리기)', () => {
+  it('보스: 때가 되면 나와서 기술을 차례로 씀 (둘레 내려찍기 → 사방 불덩이 → 잇달아 떨어뜨리기)', () => {
     const g = newSlash(320, 208, 7);
-    g.wave = BOSS.every;
-    g.left = 3;
+    g.time = BOSS.every;
     g.spawnT = 0;
     g.hero.inv = 1e9;
     step(g, DT, false);
     expect(g.foes.map((f) => f.kind)).toEqual(['boss']);
     expect(g.ev.some((e) => e.t === 'boss')).toBe(true);
     // 졸개 없이 보스만 두고, 기술을 시작할 때마다 무엇이 생기는지 봄
-    g.left = 0;
     g.spawnT = 1e9;
     const boss = g.foes[0];
     const seen: string[] = [];
@@ -346,8 +373,195 @@ describe('슬래시 서바이벌', () => {
     expect(seen).toEqual(['slam', 'ring', 'drop']);
   });
 
+  /** 강화를 하나 얻음 (레벨도 오름) */
+  const take = (g: Slash, u: Upgrade) => {
+    g.pick = [u];
+    choose(g, 0);
+    return g;
+  };
+  const evs = (g: Slash, t: string) => g.ev.filter((e) => e.t === t);
+
+  it('가속: 쉬지 않고 이어서 돌진할수록 멀리 나가고, 쉬거나 칼을 넣으면 처음부터', () => {
+    const g = take(charged(arena([]), 4), 'chain');
+    g.hero.x = 40;
+    const go = (dx: number) => {
+      const x = g.hero.x;
+      dash(g, dx, 0, 999);
+      run(g, 0.3, true);
+      return Math.abs(g.hero.x - x);
+    };
+    const [a, b, c] = [go(1), go(1), go(-1)];
+    expect(a).toBeCloseTo(100, 0);
+    expect(b).toBeCloseTo(100 * (1 + CHAIN.more), 0);
+    expect(c).toBeCloseTo(100 * (1 + CHAIN.more * 2), 0);
+    expect(evs(g, 'dash').map((e) => 'n' in e && e.n)).toEqual([1, 2, 3]);
+    // 한참 쉬었다가 하면 다시 첫 단계
+    run(g, 1, true);
+    g.hero.ki = 1;
+    expect(go(1)).toBeCloseTo(100, 0);
+    // 가속이 없으면 늘 첫 단계
+    const plain = charged(arena([]));
+    dash(plain, 1, 0, 999);
+    run(plain, 0.3, true);
+    dash(plain, 1, 0, 999);
+    expect(evs(plain, 'dash').map((e) => 'n' in e && e.n)).toEqual([1, 1]);
+  });
+
+  it('무쌍: 한꺼번에 많이 깨면 잠깐 돌진에 기력이 안 듦', () => {
+    const line = Array.from({ length: FRENZY.n }, (_, k) =>
+      foe(k + 1, 120 + k * 12, 100)
+    );
+    const g = take(arena(line), 'frenzy');
+    g.stat.dash = 120;
+    dash(g, 1, 0, 120);
+    run(g, 1);
+    expect(g.foes).toHaveLength(0);
+    expect(evs(g, 'frenzy')).toHaveLength(1);
+    expect(g.hero.free).toBeGreaterThan(0);
+    g.hero.ki = 0;
+    expect(dash(g, -1, 0, 60)).toBe(true);
+    expect(g.hero.ki).toBe(0);
+    // 시간이 지나면 다시 기력이 듦
+    run(g, FRENZY.time + 0.5, true);
+    g.hero.ki = 0;
+    expect(dash(g, 1, 0, 60)).toBe(false);
+  });
+
+  it('얼음 검: 가까운 적에게 날아가 금을 내고 (깨는 것은 납도), 먼 적은 그대로', () => {
+    const g = take(arena([foe(1, 150, 100), foe(2, 290, 100)]), 'sword');
+    expect(g.swords).toHaveLength(0);
+    run(g, 1.2, true);
+    expect(g.swords).toHaveLength(1);
+    expect(g.foes.map((f) => f.st)).toEqual(['cracked', 'walk']);
+    // 돌진이 아니어서 벤 방향이 함께 옴
+    expect(evs(g, 'cut').some((e) => 'dx' in e && e.dx! > 0.9)).toBe(true);
+    expect(g.score).toBe(0);
+    // 가만히 서 있으면 칼을 넣어 깨짐
+    run(g, 0.8);
+    expect(g.foes.map((f) => f.id)).toEqual([2]);
+    expect(g.score).toBe(10);
+  });
+
+  it('검우: 칼을 넣는 순간, 쉬고 있던 검이 모두 날아감', () => {
+    const g = arena([foe(1, 130, 100), foe(2, 100, 150), foe(3, 60, 100)]);
+    for (const u of ['sword', 'sword', 'rain'] as const) take(g, u);
+    run(g, 0.01, true);
+    // 검은 한참 뒤에나 날아갈 차례
+    for (const w of g.swords) w.t = 99;
+    dash(g, 1, 0, 60);
+    run(g, 1);
+    // 첫째 적이 깨지는 순간 두 검이 나머지 둘에게 날아가 금을 냄
+    expect(g.foes.map((f) => f.id)).toEqual([2, 3]);
+    run(g, 0.3, true);
+    expect(g.foes.map((f) => f.st)).toEqual(['cracked', 'cracked']);
+  });
+
+  it('맞받아치기: 내려치기 직전의 적을 돌진으로 베면 기력을 돌려받음 (일찍 베면 그냥 벰)', () => {
+    const windup = (t: number, parry: boolean) => {
+      const g = arena([{ ...foe(1, 130, 100), st: 'wind', t }]);
+      if (parry) take(g, 'parry');
+      const ki = g.hero.ki;
+      dash(g, 1, 0, 60);
+      run(g, 0.05, true);
+      return { got: evs(g, 'parry').length, back: g.hero.ki === ki, g };
+    };
+    expect(windup(0.1, true)).toMatchObject({ got: 1, back: true });
+    expect(windup(0.4, true)).toMatchObject({ got: 0, back: false });
+    expect(windup(0.1, false)).toMatchObject({ got: 0, back: false });
+    // 코앞까지 온 불덩이도 패링
+    const g = take(arena([]), 'parry');
+    g.shots.push({ id: 9, x: 118, y: 100, vx: -SHOOTER.speed, vy: 0 });
+    dash(g, 1, 0, 60);
+    run(g, 0.05, true);
+    expect(evs(g, 'parry')).toHaveLength(1);
+    expect(g.shots).toHaveLength(0);
+  });
+
+  it('대기 자세: 가만히 서 있으면 다음 한 대를 막고 둘레를 벰, 막은 뒤에는 한동안 못 막음', () => {
+    const g = take(arena([]), 'stance');
+    expect(guarding(g)).toBe(false);
+    run(g, 1.1, true);
+    expect(guarding(g)).toBe(true);
+    g.foes.push({ ...foe(1, 112, 100), st: 'wind', t: 0.05 });
+    run(g, 0.1, true);
+    expect(g.hero.hp).toBe(HP);
+    expect(evs(g, 'guard')).toHaveLength(1);
+    expect(g.foes[0].st).toBe('cracked');
+    // 바로 또 맞으면 아픔
+    run(g, 0.7, true);
+    expect(guarding(g)).toBe(false);
+    g.foes.push({ ...foe(2, 112, 100), st: 'wind', t: 0.05 });
+    run(g, 0.1, true);
+    expect(g.hero.hp).toBe(HP - 1);
+    // 달리면 자세가 풀림
+    const h = take(arena([]), 'stance');
+    run(h, 1.1, true);
+    move(h, 160, 100);
+    run(h, 0.1);
+    expect(guarding(h)).toBe(false);
+  });
+
+  it('되돌리기: 벤 불덩이가 적에게 날아가 금을 냄 (주인공은 안 맞음)', () => {
+    const g = take(arena([foe(1, 240, 100)]), 'reflect');
+    g.shots.push({ id: 9, x: 130, y: 100, vx: -SHOOTER.speed, vy: 0 });
+    dash(g, 1, 0, 60);
+    run(g, 0.1, true);
+    expect(g.shots.map((b) => b.own)).toEqual([true]);
+    run(g, 1, true);
+    expect(g.shots).toHaveLength(0);
+    expect(g.foes[0].st).toBe('cracked');
+    expect(g.hero.hp).toBe(HP);
+  });
+
+  it('명경지수: 패링 뒤 다음 돌진은 기력이 안 들고 두 배 멀리 나감', () => {
+    const g = arena([{ ...foe(1, 60, 100), st: 'wind', t: 0.1 }]);
+    g.hero.x = 80;
+    for (const u of ['parry', 'mirror'] as const) take(g, u);
+    dash(g, -1, 0, 40);
+    run(g, 0.1, true);
+    expect(g.hero.zen).toBeGreaterThan(0);
+    g.hero.ki = 0;
+    const x = g.hero.x;
+    expect(dash(g, 1, 0, 999)).toBe(true);
+    run(g, 0.5, true);
+    expect(g.hero.x - x).toBeCloseTo(100 * ZEN.mult, 0);
+    expect(g.hero.ki).toBe(0);
+    // 한 번 쓰면 끝
+    expect(dash(g, -1, 0, 60)).toBe(false);
+  });
+
+  it('고르기: 완성기는 그 갈래를 세 번 고른 뒤에, 검을 다루는 강화는 검이 있어야 나옴', () => {
+    /** 적 하나를 깨서 레벨을 올렸을 때 나오는 강화 */
+    const offer = (seed: number, had: Partial<Record<Upgrade, number>>) => {
+      const g = newSlash(320, 208, seed);
+      g.spawnT = 1e9;
+      g.hero.x = g.hero.y = 100;
+      Object.assign(g.ups, had);
+      g.foes = [foe(1, 130, 100)];
+      g.xp = need(g.level);
+      dash(g, 1, 0, 60);
+      run(g, 1);
+      return g.pick ?? [];
+    };
+    const seeds = Array.from({ length: 60 }, (_, k) => k + 1);
+    const caps = Object.values(CAP);
+    const fresh = seeds.flatMap((k) => offer(k, {}));
+    expect(fresh.length).toBe(seeds.length * 3);
+    expect(fresh.some((u) => caps.includes(u))).toBe(false);
+    expect(fresh.some((u) => u === 'volley' || u === 'range')).toBe(false);
+    // 연속 돌진을 세 번 고르면 그 완성기만 나오기 시작
+    const rush = seeds.flatMap((k) => offer(k, { ki: 2, flow: 1 }));
+    expect(rush).toContain(CAP.rush);
+    expect(rush).not.toContain(CAP.blade);
+    expect(rush).not.toContain(CAP.guard);
+    // 검이 있으면 검 강화가 나옴
+    const blade = seeds.flatMap((k) => offer(k, { sword: 1 }));
+    expect(blade).toContain('volley');
+    expect(blade).toContain('range');
+  });
+
   it('어림 조작: 가까운 적으로 돌진하다 칼을 넣으면 가만히 있을 때보다 훨씬 오래 버팀', () => {
-    const waves: number[] = [];
+    const levels: number[] = [];
     let finite = true;
     for (let seed = 1; seed <= 12; seed++) {
       const g = newSlash(320, 208, seed);
@@ -366,18 +580,18 @@ describe('슬래시 서바이벌', () => {
           if (dash(g, near.x - h.x, near.y - h.y, dist(near) + 30))
             next = t + 0.25;
         }
-        // 웨이브를 넘기면 첫 강화를 고름
+        // 레벨이 오르면 첫 강화를 고름
         if (g.pick) choose(g, 0);
         step(g, DT, false);
         // expect를 매 순간 부르면 느려서 모아 두었다 한 번에
         finite &&= Number.isFinite(h.x + h.y);
         g.ev.length = 0;
       }
-      waves.push(g.wave);
+      levels.push(g.level);
     }
     expect(finite).toBe(true);
-    // 절반 넘는 판에서 첫 웨이브를 넘김 (가만히 있으면 첫 웨이브에서 끝남)
-    waves.sort((a, b) => a - b);
-    expect(waves[Math.floor(waves.length / 2)]).toBeGreaterThanOrEqual(2);
+    // 절반 넘는 판에서 레벨이 여러 번 오름 (가만히 있으면 한 번도 못 올림)
+    levels.sort((a, b) => a - b);
+    expect(levels[Math.floor(levels.length / 2)]).toBeGreaterThanOrEqual(3);
   });
 });

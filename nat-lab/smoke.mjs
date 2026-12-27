@@ -1169,7 +1169,7 @@ try {
     await tc.close();
   }
 
-  // 9-1b) 슬래시 서바이벌 (숨은 게임, 혼자 하기) PC·휴대폰 세로·가로 (휴대폰은 판이 화면 모양에 맞춰 화면을 채움): 게임 목록에는 없고 제목을 잇달아 다섯 번 누르면 열림 → 시작 창 → 돌진 (키보드·손가락)하면 기록에 남고, 오른쪽 단추·톡 누르기로 달려가고, 일시정지·계속, 가만히 있으면 쓰러져 다시 하기, PC는 웨이브를 넘겨 강화 고르기까지
+  // 9-1b) 슬래시 서바이벌 (숨은 게임, 혼자 하기) PC·휴대폰 세로·가로 (휴대폰은 판이 화면 모양에 맞춰 화면을 채움): 게임 목록에는 없고 제목을 잇달아 다섯 번 누르면 열림 → 시작 창 → 돌진 (키보드·손가락)하면 기록에 남고, 오른쪽 단추·톡 누르기로 달려가고, 일시정지·계속, 가만히 있으면 쓰러져 다시 하기, PC는 레벨을 올려 강화 고르기까지
   for (const [vname, opts] of [
     ['', { viewport: { width: 1000, height: 900 }, locale: 'ko-KR' }],
     ['-phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ko-KR' }],
@@ -1246,7 +1246,7 @@ try {
     await sp.waitForTimeout(200);
     const again = await sp.getByRole('dialog').count();
     check(listed === 0 && x1 > x0 + 30 && ran && fits && held === 1 && again === 0, `슬래시 서바이벌${vname}: 목록에 없고 제목 다섯 번에 열림${vname ? ` (판 ${Math.round(box.width)}×${Math.round(box.height)})` : ''}, 돌진 (${Math.round(x0)} → ${Math.round(x1)})${vname ? ', 톡 눌러 이동' : ', 오른쪽 단추 이동'} (${Math.round(x2)}), 일시정지·계속, 쓰러짐·다시 하기`);
-    // PC: 가장 가까운 도깨비를 뚫고 멀리 돌진한 뒤 (무리 한가운데서 멈추지 않게) 잠깐 서서 칼을 넣기를 되풀이해 첫 웨이브를 넘기면 강화 창 (카드 셋), 숫자 키로 고르면 닫히고 이어짐
+    // PC: 가장 가까운 도깨비를 뚫고 멀리 돌진한 뒤 (무리 한가운데서 멈추지 않게) 잠깐 서서 칼을 넣기를 되풀이해 경험치를 채워 레벨이 오르면 강화 창 (카드 셋), 숫자 키로 고르면 닫히고 이어짐
     if (!vname) {
       /** 주인공 (기력 칸 색)에게서 가장 가까운 붉은 도깨비 (살갗 색)를 지나 500점 (가장 먼 돌진) 떨어진 자리: 캔버스 크기에 대한 비율 */
       const nearest = () => sp.evaluate(() => {
@@ -1281,7 +1281,7 @@ try {
       const closed = (await cards.count()) === 0;
       await sp.getByRole('button', { name: '일시정지' }).click();
       const took = await sp.getByRole('dialog', { name: '일시정지' }).locator('p.tip').count();
-      check(shown === 3 && closed && took === 1, `슬래시 서바이벌: 웨이브를 넘기면 강화 카드 ${shown}장 (돌진 ${tries}번), 숫자 키로 고르면 이어지고 일시정지 창에 고른 강화가 보임`);
+      check(shown === 3 && closed && took === 1, `슬래시 서바이벌: 레벨이 오르면 강화 카드 ${shown}장 (돌진 ${tries}번), 숫자 키로 고르면 이어지고 일시정지 창에 고른 강화가 보임`);
     }
     await sc.close();
   }

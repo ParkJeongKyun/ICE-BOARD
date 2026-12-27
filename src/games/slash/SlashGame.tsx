@@ -1,11 +1,11 @@
 /*
- * 슬래시 서바이벌 (발도술, 혼자 하기) 화면: 위 점수·웨이브·최다 콤보·최고 점수, 가운데 캔버스 하나 (틀은 테트리스 화면 것을 같이 씀)
+ * 슬래시 서바이벌 (발도술, 혼자 하기) 화면: 위 점수·레벨·최다 콤보·최고 점수, 가운데 캔버스 하나 (틀은 테트리스 화면 것을 같이 씀)
  * - 손가락: 아무 데나 끌었다 놓으면 그쪽으로 돌진 (끈 만큼 멀리), 끌다가 처음 자리로 돌아와 놓으면 취소
  *   끌지 않고 톡 누르면 그 자리로 달려감
  * - 마우스: 누르고 있으면 겨눔, 놓으면 그 자리로 돌진. 오른쪽 단추는 누른 자리로 달려감 (누른 채 끌면 따라감)
  * - 키보드: 방향키·WASD로 겨누고 Space로 돌진, P·Esc 일시정지
  * - 겨누는 동안은 잠깐 느려지고, 손을 떼고 가만히 있으면 칼을 넣음
- * - 웨이브를 넘기면 강화 셋 가운데 하나를 고르는 창 (숫자 키 1~3으로도), 고를 때까지 판이 멈춤
+ * - 경험치가 가득 차 레벨이 오르면 강화 셋 가운데 하나를 고르는 창 (숫자 키 1~3으로도), 고를 때까지 판이 멈춤
  * - 화면을 떠나면 (다른 앱) 저절로 일시정지, 최고 점수는 이 브라우저에 기억
  * - 휴대폰: 판 크기를 화면 모양에 맞춰 화면을 채움 (세로는 아래로 길게, 가로는 옆으로 넓게), 가로는 점수·단추가 판 양옆
  *   돌리면 배치는 바로, 판 모양은 다음 판부터 (시작 전이면 바로) 바뀜
@@ -19,6 +19,7 @@ import {
   boomSound,
   fireSound,
   hurtSound,
+  parrySound,
   popSound,
   sheatheSound,
   slashSound,
@@ -39,13 +40,14 @@ import {
   UP_MAX,
   choose,
   dash,
+  dashMax,
   dashTo,
   move,
   newSlash,
   step,
   type Slash,
 } from './rules';
-import { upgradeText } from './upgrades';
+import { lineText, upgradeText } from './upgrades';
 
 /** 판 크기 (넓은 화면): 휴대폰은 화면 모양에 맞춰 늘림 (아래 sizeOf) */
 const WIDE = { w: 320, h: 208 };
@@ -85,7 +87,7 @@ const TAP = 12;
 const TAP_MS = 300;
 /** 오른쪽 단추를 누른 채 끌 때 갈 자리를 다시 정하는 간격 (ms) */
 const STEER = 60;
-/** 웨이브를 넘긴 뒤 강화 창이 뜰 때까지 (ms): 마지막 적이 깨지는 모습을 보여 줌 */
+/** 레벨이 오른 뒤 강화 창이 뜰 때까지 (ms): 적이 깨지는 모습을 보여 줌 */
 const PICK_MS = 800;
 /** 쓰러진 뒤 결과 창이 뜰 때까지 (ms): 구르며 날아가 눕는 동안 */
 const FALL_MS = 900;
@@ -142,6 +144,13 @@ const Cards = styled.div`
     font-size: 0.7em;
     letter-spacing: 0.25em;
     opacity: 0.65;
+  }
+  /* 갈래 이름표 (연속 돌진·이기어검·반격): 공용 강화에는 없음 */
+  .line {
+    font-size: 0.68em;
+    padding: 0.05em 0.5em;
+    border: 1px solid currentColor;
+    opacity: 0.75;
   }
   ${PHONE} {
     flex-direction: column;
@@ -283,7 +292,7 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
       dx += KEYS[c][0];
       dy += KEYS[c][1];
     }
-    return dx || dy ? { dx, dy, len: game.current.stat.dash } : null;
+    return dx || dy ? { dx, dy, len: dashMax(game.current) } : null;
   }, [size]);
 
   const go = useCallback((d: { dx: number; dy: number; len: number }) => {
@@ -360,6 +369,18 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
           } else if (e.t === 'pop') {
             popSound();
             buzz(8);
+          } else if (e.t === 'parry') {
+            parrySound();
+            buzz(30);
+          } else if (e.t === 'guard') {
+            parrySound();
+            buzz(40);
+          } else if (e.t === 'cut' && e.dx !== undefined) {
+            // 얼음 검·되돌린 불덩이가 금을 냄
+            popSound();
+          } else if (e.t === 'frenzy') {
+            upSound();
+            say(upgradeText('frenzy').name);
           } else if (e.t === 'shoot') fireSound();
           else if (e.t === 'boom') {
             boomSound(e.r > 40);
@@ -386,7 +407,7 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
           } else if (e.t === 'pick') {
             letGo();
             setTimeout(() => game.current === s && setPicking(true), PICK_MS);
-          } else if (e.t === 'wave') say(L(`웨이브 ${e.n}`, `Wave ${e.n}`));
+          }
         }
         // 점수판이 바뀔 일만 다시 그림 (갈 자리를 정한 것은 캔버스만)
         if (list.some((e) => e.t !== 'move')) redraw((v) => v + 1);
@@ -468,7 +489,7 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
           aimed() ?? {
             dx: game.current.hero.face,
             dy: 0,
-            len: game.current.stat.dash,
+            len: dashMax(game.current),
           }
         );
       }
@@ -567,8 +588,8 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
         <b>{s.score.toLocaleString()}</b>
       </span>
       <span>
-        <small>{L('웨이브', 'Wave')}</small>
-        <b>{s.wave}</b>
+        <small>{L('레벨', 'Level')}</small>
+        <b>{s.level}</b>
       </span>
       <span>
         <small>{L('최다 콤보', 'Best combo')}</small>
@@ -697,7 +718,7 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
             data-pause
             aria-label={L('강화 고르기', 'Choose an upgrade')}
           >
-            <h2>{L(`웨이브 ${s.wave} 클리어`, `Wave ${s.wave} cleared`)}</h2>
+            <h2>{L(`레벨 ${s.level + 1}`, `Level ${s.level + 1}`)}</h2>
             <p>{L('강화를 하나 고르세요', 'Choose one upgrade')}</p>
             <Cards>
               {s.pick.map((u, k) => {
@@ -709,6 +730,7 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
                     onClick={() => pick(k)}
                     autoFocus={!k}
                   >
+                    {lineText(u) && <span className="line">{lineText(u)}</span>}
                     <b>{name}</b>
                     <small>{desc}</small>
                     {UP_MAX[u] < 9 && (
@@ -739,6 +761,14 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
                 {L('점수', 'Score')} <b>{s.score.toLocaleString()}</b>
                 {' · '}
                 {L('벤 적', 'Kills')} <b>{s.kills}</b>
+                {' · '}
+                {L('레벨', 'Level')} <b>{s.level}</b>
+                {' · '}
+                {L('버틴 시간', 'Time')}{' '}
+                <b>
+                  {Math.floor(s.time / 60)}:
+                  {String(Math.floor(s.time % 60)).padStart(2, '0')}
+                </b>
                 {' · '}
                 {L('최다 콤보', 'Best combo')} <b>{s.most}</b>
                 {s.score > bestAtStart.current && (
@@ -808,7 +838,7 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
           <Side>
             {leave}
             {stat(L('점수', 'Score'), s.score.toLocaleString())}
-            {stat(L('웨이브', 'Wave'), s.wave)}
+            {stat(L('레벨', 'Level'), s.level)}
           </Side>
           {board}
           <Side>

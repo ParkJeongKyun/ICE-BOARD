@@ -319,6 +319,14 @@ export function popSound() {
   if (s) ting(s.c, s.out, s.t, 1650, 0.09, 0.4);
 }
 
+/** 패링하는 소리: 높고 맑은 쇳소리 둘이 겹쳐 길게 울림 */
+export function parrySound() {
+  const s = ready(0.5);
+  if (!s) return;
+  ting(s.c, s.out, s.t, 2350, 0.5, 0.4);
+  ting(s.c, s.out, s.t + 0.02, 3130, 0.38, 0.25);
+}
+
 /** 강화를 고르는 소리: 맑은 음 둘이 올라감 */
 export function upSound() {
   const s = ready(0.4);

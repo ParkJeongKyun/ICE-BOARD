@@ -201,20 +201,24 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'A foe showing “!” is about to strike. Three hits end the game. Getting hit interrupts sheathing.'
           ),
           L(
-            '웨이브의 적을 다 깨면 강화 셋 가운데 하나를 골라요 (기력 칸, 돌진 거리, 칼바람 등). 고른 강화는 그 판이 끝날 때까지 이어져요.',
-            'Clear a wave and choose one of three upgrades (energy, dash length, gust and more). Upgrades last until the run ends.'
+            '적은 쉴 틈 없이 나오고 시간이 지날수록 거세져요. 적을 깨면 경험치가 차고 (한 번에 많이 깰수록 더 많이), 가득 차면 레벨이 올라 강화 셋 가운데 하나를 골라요. 고른 강화는 그 판이 끝날 때까지 이어져요.',
+            'Foes never stop coming, and grow fiercer over time. Shattering them fills your experience (more for bigger combos); when it is full you level up and choose one of three upgrades. Upgrades last until the run ends.'
           ),
           L(
-            '둘째 웨이브부터는 둘레를 내려찍는 초록 도깨비가 나와요. 바닥에 붉은 자리가 깔리면 곧 터지니 밖으로 피하거나, 그 도깨비를 베어서 멈춰요.',
-            'From wave 2, green ogres slam the ground around them. A red circle on the floor is about to burst: get out of it, or cut the ogre to stop it.'
+            '강화에는 세 갈래가 있어요. 연속 돌진은 쉬지 않고 이어서 돌진할수록 멀리 나가고, 이기어검은 떠 있는 얼음 검이 가까운 적에게 날아가 금을 내고, 반격은 내려치기 직전의 적을 돌진으로 베면 기력을 돌려받아요. 한 갈래를 세 번 고르면 그 갈래의 완성기가 나와요.',
+            'Upgrades come in three lines. Rush sends each dash farther when you chain them without a pause, Flying swords sends floating ice swords to crack nearby foes, and Counter gives your energy back when you dash through a foe just before it strikes. Choose a line three times and its finisher appears.'
           ),
           L(
-            '다섯 웨이브마다 보스가 나와요. 보스는 얼지 않고, 벨 때마다 칼금이 남아 칼을 넣으면 그만큼 체력이 깎여요 (한 돌진에 한 번만 베여요). 둘레 내려찍기, 사방으로 불덩이, 발밑에 잇달아 떨어뜨리기를 차례로 쓰고, 보스가 있는 동안은 졸개도 끊이지 않고 나와요.',
-            'A boss appears every 5 waves. It never freezes: each cut leaves a mark, and sheathing takes that much health (one cut per dash). It slams around itself, fires in all directions, then drops bursts at your feet, and minions keep coming while it lives.'
+            '조금 지나면 둘레를 내려찍는 초록 도깨비가 나와요. 바닥에 붉은 자리가 깔리면 곧 터지니 밖으로 피하거나, 그 도깨비를 베어서 멈춰요.',
+            'Before long, green ogres appear and slam the ground around them. A red circle on the floor is about to burst: get out of it, or cut the ogre to stop it.'
           ),
           L(
-            '둘째 웨이브부터는 멀리서 불덩이를 쏘는 보라 도깨비도 나와요. 겨눈 줄이 보이면 곧 쏘니, 달려서 피하거나 돌진으로 불덩이를 베어 없애요. 웨이브가 깊어지면 세 갈래로 쏴요.',
-            'From wave 2, purple imps also throw fireballs from afar. An aim line means a shot is coming: run aside, or dash through the fireball to cut it. Deeper waves fire three at once.'
+            '1분 30초마다 보스가 나와요. 보스는 얼지 않고, 벨 때마다 칼금이 남아 칼을 넣으면 그만큼 체력이 깎여요 (한 돌진에 한 번만 베여요). 둘레 내려찍기, 사방으로 불덩이, 발밑에 잇달아 떨어뜨리기를 차례로 쓰고, 보스가 있는 동안은 졸개도 끊이지 않고 나와요.',
+            'A boss appears every 90 seconds. It never freezes: each cut leaves a mark, and sheathing takes that much health (one cut per dash). It slams around itself, fires in all directions, then drops bursts at your feet, and minions keep coming while it lives.'
+          ),
+          L(
+            '멀리서 불덩이를 쏘는 보라 도깨비도 나와요. 겨눈 줄이 보이면 곧 쏘니, 달려서 피하거나 돌진으로 불덩이를 베어 없애요. 시간이 더 지나면 세 갈래로 쏴요.',
+            'Purple imps also throw fireballs from afar. An aim line means a shot is coming: run aside, or dash through the fireball to cut it. Later on they fire three at once.'
           ),
           L(
             'PC: 누른 자리로 돌진, 또는 방향키·WASD로 겨누고 Space. P·Esc 일시정지.',

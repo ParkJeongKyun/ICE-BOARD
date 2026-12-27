@@ -4,6 +4,7 @@
  * 주소에 ?shot 을 붙이면 다른 판: 불덩이를 쏘는 적 → 피하기 → 불덩이 베기 → 칼바람·얼음 파편
  * 주소에 ?boss 를 붙이면 또 다른 판: 내려찍는 적의 터질 자리 → 보스 (내려찍기·사방 불덩이·잇달아 떨어뜨리기, 베고 칼 넣기)
  * 주소에 ?fx 를 붙이면 연출 모음: 눈바람 → 여섯 콤보 (칼빛·느려짐) → 강화 고르기 → 내려찍기에 맞음 (불기둥·자국·불붙음·위기 표시) → 보스 등장 → 보스 깨짐
+ * 주소에 ?build=rush | blade | guard 를 붙이면 빌드 장면: 가속으로 세 번 이어 돌진 (일섬) · 얼음 검 셋이 날아가 금을 냄 · 내려치기 직전에 베어 패링
  * 주소에 ?hint 를 붙이면 베어 놓고 멈추지 않을 때: 발밑 진의 꽃잎이 회색이다가, 멈추면 시계 방향으로 하얗게 참
  * 주소에 ?clip=씨앗&part=0 (~4)을 붙이면 첫 화면 미리보기 (src/screens/preview/slash.webp)용 장면: 저절로 노는 판을 0.1초마다, 한 번에 16장씩 (찍는 법은 ART.md)
  */
@@ -19,6 +20,7 @@ import {
   step,
   type Foe,
   type Slash,
+  type Upgrade,
 } from '../../src/games/slash/rules';
 
 const W = 320;
@@ -126,7 +128,7 @@ function clip(seed: number, part: number) {
   for (let t = 0, shot = 0; shot < CLIP.n; t += DT) {
     const now = 1000 + t;
     const aim = auto(t);
-    // 웨이브를 넘기면 잠깐 뒤 첫 강화를 고름
+    // 레벨이 오르면 잠깐 뒤 첫 강화를 고름
     if (s.pick && (picked ||= t + 800) <= t) {
       choose(s, 0);
       picked = 0;
@@ -165,7 +167,6 @@ async function main() {
     return clip(Number(q.get('clip')), Number(q.get('part') ?? 0));
   const s = newSlash(W, H, 1);
   // 저절로 나오는 적 없이 정한 적만
-  s.left = 99;
   s.spawnT = 1e9;
   s.ev.length = 0;
   const lk = newLook(W, H);
@@ -202,7 +203,7 @@ async function main() {
         ),
     ],
     [1950, () => dash(s, 1, 0.03, 96)],
-    [3000, () => react(lk, s, { t: 'wave', n: 2 }, now, String)],
+    [3000, () => react(lk, s, { t: 'stage', n: 2 }, now, String)],
     [4500, () => dash(s, -1, 0.2, 80)],
     [5600, () => move(s, s.hero.x + 60, s.hero.y - 16)],
     [6000, () => s.foes.push(foe(4, s.hero.x + 12, s.hero.y, 'wind'))],
@@ -225,7 +226,7 @@ async function main() {
         choose(s, 0);
         s.pick = ['shard'];
         choose(s, 0);
-        [s.left, s.spawnT] = [99, 1e9];
+        s.spawnT = 1e9;
         s.foes.push(
           { ...foe(1, 262, 96), kind: 'shot', cool: 0.3 },
           foe(2, 250, 112),
@@ -242,7 +243,7 @@ async function main() {
     [
       900,
       () => {
-        [s.left, s.spawnT] = [99, 1e9];
+        s.spawnT = 1e9;
         s.hero.inv = 1e9;
         s.foes.push(
           { ...foe(1, 186, 110), kind: 'slam' },
@@ -266,7 +267,7 @@ async function main() {
     [
       900,
       () => {
-        react(lk, s, { t: 'wave', n: 2 }, now, String);
+        react(lk, s, { t: 'stage', n: 2 }, now, String);
         for (let k = 0; k < 6; k++)
           s.foes.push(still(foe(k + 1, 188 + k * 14, 110 + (k % 2) * 6)));
       },
@@ -277,7 +278,7 @@ async function main() {
       () => {
         s.pick = ['surge'];
         choose(s, 0);
-        [s.left, s.spawnT] = [99, 1e9];
+        s.spawnT = 1e9;
       },
     ],
     [
@@ -305,15 +306,80 @@ async function main() {
     ],
     [8300, () => dash(s, 150 - s.hero.x, 96 - s.hero.y, 100)],
   ];
-  const plan = q.has('fx')
-    ? fifth
-    : q.has('hint')
-      ? fourth
-      : q.has('boss')
-        ? third
-        : q.has('shot')
-          ? second
-          : first;
+  /** 빌드 장면 */
+  const take = (...ups: Upgrade[]) => {
+    for (const u of ups) {
+      s.pick = [u];
+      choose(s, 0);
+    }
+    s.spawnT = 1e9;
+    s.ev.length = 0;
+  };
+  const builds: Record<string, [number, () => void][]> = {
+    rush: [
+      [
+        900,
+        () => {
+          take('chain', 'chain', 'ki');
+          s.hero.x = 60;
+          s.hero.y = 150;
+          for (const [k, x, y] of [
+            [1, 90, 146],
+            [2, 96, 118],
+            [3, 82, 104],
+            [4, 120, 96],
+            [5, 150, 100],
+            [6, 185, 104],
+            [7, 215, 108],
+          ])
+            s.foes.push(still(foe(k, x, y)));
+        },
+      ],
+      [1100, () => dash(s, 1, -0.1, 60)],
+      [1330, () => dash(s, -0.5, -0.9, 70)],
+      [1590, () => dash(s, 1, 0.12, 200)],
+    ],
+    blade: [
+      [
+        900,
+        () => {
+          take('sword', 'sword', 'sword');
+          s.foes.push(
+            still(foe(1, 225, 96)),
+            still(foe(2, 232, 122)),
+            still(foe(3, 205, 138))
+          );
+        },
+      ],
+    ],
+    guard: [
+      [
+        900,
+        () => {
+          take('parry');
+          s.hero.x = 110;
+          s.hero.y = 110;
+          s.foes.push(
+            { ...foe(1, 143, 110, 'wind'), t: 0.45, face: -1 },
+            still(foe(2, 200, 96)),
+            still(foe(3, 206, 124))
+          );
+        },
+      ],
+      [1245, () => dash(s, 1, 0, 70)],
+    ],
+  };
+  const plan = builds[q.get('build') ?? '']
+    ? builds[q.get('build')!]
+    : q.has('fx')
+      ? fifth
+      : q.has('hint')
+        ? fourth
+        : q.has('boss')
+          ? third
+          : q.has('shot')
+            ? second
+            : first;
   const aimingAt = (t: number) => plan === first && t >= 1500 && t < 1950;
   let now = 0;
   let shot = 0;

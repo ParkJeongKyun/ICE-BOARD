@@ -5,11 +5,15 @@
  * - 베인 적은 얼어붙어 금만 감 (cracked), THAW초 안에 납도하지 않으면 녹아서 다시 움직임
  * - 납도: 겨누지 않고 가만히 있으면 저절로 칼을 넣음 (맞거나 다시 돌진하면 취소), 다 넣는 순간 금 간 적이 모두 깨짐
  * - 점수는 한 번에 깬 수의 제곱 × 10 (기력은 시간이 지나야 참, 깰 때 되찾는 것은 강화로)
- * - 웨이브 (적을 다 깸)을 넘길 때마다 강화 셋 가운데 하나를 고름 (pick: 고를 때까지 시간이 멈춤), 고르면 다음 웨이브
- * - 둘째 웨이브부터는 둘레를 내려찍는 적 (kind: 'slam')과 멀리서 불덩이를 쏘는 적 (kind: 'shot')이 섞임
+ * - 적은 쉴 틈 없이 무리 지어 나오고, 시간이 지날수록 단계 (stage)가 올라 더 많이·빠르게·여러 종류가 나옴
+ * - 적을 깨면 경험치가 차고 (한 번에 많이 깰수록 더), 가득 차면 레벨이 올라 강화 셋 가운데 하나를 고름 (pick: 고를 때까지 시간이 멈춤)
+ * - 둘째 단계부터는 둘레를 내려찍는 적 (kind: 'slam')과 멀리서 불덩이를 쏘는 적 (kind: 'shot')이 섞임
  *   내려찍기는 바닥에 터질 자리 (zones)가 먼저 보이니 밖으로 피하고 (그 적을 베면 사라짐), 불덩이는 피하거나 돌진으로 베어 없앰
- * - 다섯 웨이브마다 보스: 얼지 않고, 벨 때마다 칼금이 남아 칼을 넣으면 그만큼 체력이 깎임 (한 돌진에 한 번만 베임)
- *   보스가 있는 동안은 졸개가 끊이지 않고 나옴
+ * - 강화는 세 갈래 (LINE: 연속 돌진·이기어검·반격)와 공용으로 나뉘고, 한 갈래를 세 번 고르면 그 갈래의 완성기가 나옴
+ *   연속 돌진: 쉬지 않고 이어서 돌진할수록 멀리 나감 (가속) → 완성기 무쌍 (한꺼번에 많이 깨면 잠깐 기력이 안 듦)
+ *   이기어검: 떠 있는 얼음 검이 가까운 적에게 날아가 금을 냄 (깨는 것은 납도) → 완성기 검우 (칼을 넣는 순간 모든 검이 날아감)
+ *   반격: 내려치기 직전의 적이나 코앞의 불덩이를 돌진으로 베면 패링 (기력을 돌려받음), 대기 자세·불덩이 되돌리기 → 완성기 명경지수 (패링 뒤 다음 돌진이 거저·두 배)
+ * - 일정 시간마다 보스: 얼지 않고, 벨 때마다 칼금이 남아 칼을 넣으면 그만큼 체력이 깎임 (한 돌진에 한 번만 베임), 그동안에도 졸개는 계속 나옴
  * 자리는 판 위의 점 (발 위치), 시간은 초
  */
 import { seeded } from '../../engine/pixel';
@@ -38,11 +42,11 @@ const EDGE = { x: 12, top: 40, bottom: 8 };
 export const WIND = 0.45;
 const STRIKE = 19;
 /**
- * 쏘는 적: 이 웨이브부터 나옴·겨누는 시간·쏘는 사이·다가오는 거리·물러나는 거리·불덩이 빠르기·맞는 거리
- * fan: 이 웨이브부터는 한 번에 세 갈래로 (spread: 갈래 사이 각도)
+ * 쏘는 적: 이 단계부터 나옴·겨누는 시간·쏘는 사이·다가오는 거리·물러나는 거리·불덩이 빠르기·맞는 거리
+ * fan: 이 단계부터는 한 번에 세 갈래로 (spread: 갈래 사이 각도)
  */
 export const SHOOTER = {
-  wave: 2,
+  stage: 2,
   aim: 0.6,
   every: 1.9,
   far: 95,
@@ -53,16 +57,15 @@ export const SHOOTER = {
   spread: 0.32,
 };
 
-/** 내려찍는 적: 이 웨이브부터 나옴·이만큼 다가오면 내려찍음·터지는 반지름·예고 시간·내려찍은 뒤 쉼 */
-export const SLAM = { wave: 2, near: 30, r: 34, cast: 0.85, rest: 0.8 };
+/** 내려찍는 적: 이 단계부터 나옴·이만큼 다가오면 내려찍음·터지는 반지름·예고 시간·내려찍은 뒤 쉼 */
+export const SLAM = { stage: 2, near: 30, r: 34, cast: 0.85, rest: 0.8 };
 /**
- * 보스: 이 웨이브마다 나옴·체력 (나올 때마다 +2)·몸집 (칼이 닿는 거리에 더함)·빠르기
+ * 보스: 이 시간 (초)마다 나옴·체력 (나올 때마다 +2)·몸집 (칼이 닿는 거리에 더함)·빠르기
  * 기술 셋을 차례로: 둘레 내려찍기 (r · cast) → 사방으로 불덩이 (ring개) → 주인공 자리에 잇달아 떨어뜨리기 (drops개, 반지름 drop · 예고 dropCast)
  * pause: 기술 사이 쉼 (나올 때마다 짧아짐) · score: 잡으면 더하는 점수
- * 보스가 있는 동안은 졸개가 끊이지 않음: 웨이브 몫이 다 나온 뒤에도 졸개가 guard마리 아래로 줄면 다시 나옴
  */
 export const BOSS = {
-  every: 5,
+  every: 90,
   hp: 4,
   body: 12,
   speed: 20,
@@ -74,8 +77,34 @@ export const BOSS = {
   dropCast: 0.8,
   pause: 1.2,
   score: 300,
-  guard: 4,
 };
+/** 단계가 하나 오르는 시간 (초): 오를수록 적이 많이·빠르게·여러 종류로 */
+export const STAGE = 25;
+/** 경험치: 다음 레벨까지 need(레벨)만큼, 한 번에 n마리를 깨면 n + n(n-1)/4, 보스는 boss만큼 더 */
+export const XP = { base: 8, step: 4, boss: 10 };
+export const need = (level: number) => XP.base + (level - 1) * XP.step;
+
+/** 가속: 앞 돌진이 끝나고 gap초 안에 다시 돌진하면 이은 것 · 가장 높은 단계 · 단계마다 늘어나는 거리 (강화 한 번에) */
+export const CHAIN = { gap: 0.6, max: 3, more: 0.14 };
+/** 무쌍: 한 번에 n마리 넘게 깨면 time초 동안 돌진에 기력이 안 듦 */
+export const FRENZY = { n: 5, time: 2 };
+/** 얼음 검: 날아가는 빠르기 · 돌아오는 시간 · 다시 날아갈 때까지 · 주인공에게서 닿는 거리 / 검우: 다시 쓸 때까지 · 닿는 거리 배수 */
+export const SWORD = {
+  speed: 420,
+  back: 0.3,
+  every: 3.2,
+  range: 75,
+  rain: 2.5,
+  far: 1.6,
+};
+/** 맞받아치기: 내려치기까지 window초 (강화마다 +more) 안 남은 적을 베면 · 불덩이는 돌진을 떠난 자리에서 shot 안의 것 · 뒤에 안 맞는 시간 */
+export const PARRY = { window: 0.2, more: 0.1, shot: 30, inv: 0.5 };
+/** 대기 자세: still초 가만히 서면 잡힘 · 막으면 둘레 r 안을 벰 · 다시 잡을 때까지 (강화마다 -less) */
+export const STANCE = { still: 1, r: 32, cool: 7, less: 2.5 };
+/** 명경지수: 패링 뒤 time초 안의 다음 돌진은 기력이 안 들고 mult배 멀리 */
+export const ZEN = { time: 0.8, mult: 2 };
+/** 되돌린 불덩이: 빠르기 · 적에 닿는 거리 */
+export const REFLECT = { speed: 170, hit: 9 };
 
 /** 강화: 기력 칸 · 기력 회복 · 깰 때 기력 되찾기 · 돌진 거리 · 칼 넓이 · 빠른 납도 · 늦게 녹음 · 달리기 · 칼바람 · 얼음 파편 · 체력 회복 */
 export const UPGRADES = [
@@ -90,6 +119,19 @@ export const UPGRADES = [
   'gust',
   'shard',
   'heart',
+  // 연속 돌진: 가속 · 무쌍 (완성기)
+  'chain',
+  'frenzy',
+  // 이기어검: 얼음 검 · 더 자주 · 더 멀리 · 검우 (완성기)
+  'sword',
+  'volley',
+  'range',
+  'rain',
+  // 반격: 맞받아치기 · 대기 자세 · 불덩이 되돌리기 · 명경지수 (완성기)
+  'parry',
+  'stance',
+  'reflect',
+  'mirror',
 ] as const;
 export type Upgrade = (typeof UPGRADES)[number];
 /** 강화마다 고를 수 있는 횟수 (체력 회복은 닳았을 때만 나옴) */
@@ -105,7 +147,41 @@ export const UP_MAX: Record<Upgrade, number> = {
   gust: 3,
   shard: 2,
   heart: 99,
+  chain: 2,
+  frenzy: 1,
+  sword: 3,
+  volley: 2,
+  range: 2,
+  rain: 1,
+  parry: 2,
+  stance: 2,
+  reflect: 1,
+  mirror: 1,
 };
+/** 강화의 갈래 (없으면 공용)와 갈래마다의 완성기: 그 갈래의 다른 강화를 CAP_AT번 고르면 나옴 */
+export const LINES = ['rush', 'blade', 'guard'] as const;
+export type Line = (typeof LINES)[number];
+export const LINE: Partial<Record<Upgrade, Line>> = {
+  ki: 'rush',
+  flow: 'rush',
+  surge: 'rush',
+  chain: 'rush',
+  frenzy: 'rush',
+  sword: 'blade',
+  volley: 'blade',
+  range: 'blade',
+  rain: 'blade',
+  parry: 'guard',
+  stance: 'guard',
+  reflect: 'guard',
+  mirror: 'guard',
+};
+export const CAP: Record<Line, Upgrade> = {
+  rush: 'frenzy',
+  blade: 'rain',
+  guard: 'mirror',
+};
+export const CAP_AT = 3;
 
 /** 강화로 달라지는 값 */
 export type Stat = {
@@ -125,6 +201,19 @@ export type Stat = {
   gust: number;
   /** 얼음 파편: 깨진 적 둘레의 적에 금이 감 (반지름, 0 = 없음) */
   shard: number;
+  /** 가속 (고른 횟수)·무쌍 */
+  chain: number;
+  frenzy: number;
+  /** 얼음 검: 자루 수·다시 날아갈 때까지·닿는 거리·검우 */
+  swords: number;
+  swordEvery: number;
+  swordRange: number;
+  rain: number;
+  /** 맞받아치기 (내려치기까지 남은 시간, 0 = 없음)·대기 자세 (다시 잡을 때까지, 0 = 없음)·불덩이 되돌리기·명경지수 */
+  parry: number;
+  stance: number;
+  reflect: number;
+  zen: number;
 };
 const baseStat = (): Stat => ({
   ki: KI,
@@ -138,6 +227,16 @@ const baseStat = (): Stat => ({
   run: RUN_SPEED,
   gust: 0,
   shard: 0,
+  chain: 0,
+  frenzy: 0,
+  swords: 0,
+  swordEvery: SWORD.every,
+  swordRange: SWORD.range,
+  rain: 0,
+  parry: 0,
+  stance: 0,
+  reflect: 0,
+  zen: 0,
 });
 
 export type Foe = {
@@ -175,22 +274,57 @@ export type Zone = {
 };
 
 /** 날아가는 불덩이 (자리는 그림자, 빠르기는 점/초) */
-export type Shot = { id: number; x: number; y: number; vx: number; vy: number };
+export type Shot = {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** 되돌린 불덩이: 주인공은 안 맞고 적에 닿으면 금이 감 */
+  own?: boolean;
+};
+
+/**
+ * 떠 있는 얼음 검: 곁에 떠 있음 (t: 다시 날아갈 때까지) · 적 (foe)에게 날아감 · 돌아옴 (t: 남은 시간)
+ * 자리는 날아가는 동안의 것 (곁에 떠 있는 자리는 그림이 정함)
+ */
+export type Sword = {
+  st: 'home' | 'out' | 'back';
+  t: number;
+  x: number;
+  y: number;
+  foe: number;
+};
 
 export type Ev =
-  | { t: 'dash'; x: number; y: number }
+  /** 돌진을 시작함 (n: 이어서 한 단계, 가속이 없으면 늘 1) */
+  | { t: 'dash'; x: number; y: number; n: number }
   /** 달려갈 자리를 정함 */
   | { t: 'move'; x: number; y: number }
   /** 돌진 끝: 지나간 길과 벤 수 */
-  | { t: 'slash'; x0: number; y0: number; x1: number; y1: number; n: number }
-  | { t: 'cut'; x: number; y: number }
+  | {
+      t: 'slash';
+      x0: number;
+      y0: number;
+      x1: number;
+      y1: number;
+      n: number;
+      /** 이어서 한 단계 */
+      st: number;
+    }
+  /** 적에 금이 감 (dx, dy: 돌진이 아닌 것에 베였으면 그 방향) */
+  | { t: 'cut'; x: number; y: number; dx?: number; dy?: number }
   | { t: 'break'; foes: Foe[]; score: number }
   | { t: 'strike'; x: number; y: number }
   /** 칼바람이 퍼짐 */
   | { t: 'gust'; x: number; y: number; r: number }
   /** 불덩이를 쏨 · 불덩이를 베어 없앰 */
   | { t: 'shoot'; x: number; y: number }
-  | { t: 'pop'; x: number; y: number }
+  | { t: 'pop'; x: number; y: number; back?: boolean }
+  /** 패링 (id: 내려치려던 적, 불덩이면 0) · 대기 자세로 막음 · 무쌍이 켜짐 */
+  | { t: 'parry'; x: number; y: number; id: number }
+  | { t: 'guard'; x: number; y: number; r: number }
+  | { t: 'frenzy' }
   /** 터질 자리가 터짐 */
   | { t: 'boom'; x: number; y: number; r: number }
   /** 보스가 나타남 · 칼을 넣어 보스 체력이 n만큼 깎임 (hp: 남은 체력) */
@@ -200,9 +334,10 @@ export type Ev =
   | { t: 'hurt'; fire: boolean }
   /** 강화를 고름 */
   | { t: 'up'; u: Upgrade }
-  /** 웨이브 n을 넘김: 강화를 고를 차례 */
+  /** 레벨 n이 됨: 강화를 고를 차례 */
   | { t: 'pick'; n: number }
-  | { t: 'wave'; n: number };
+  /** 단계가 n으로 오름 */
+  | { t: 'stage'; n: number };
 
 export type Slash = {
   w: number;
@@ -225,6 +360,16 @@ export type Slash = {
     hp: number;
     ki: number;
     kiT: number;
+    /** 이어서 돌진한 횟수·마지막 돌진이 끝난 뒤 흐른 시간 */
+    chain: number;
+    chainT: number;
+    /** 돌진에 기력이 안 드는 남은 시간 (무쌍)·다음 돌진이 거저인 남은 시간 (명경지수) */
+    free: number;
+    zen: number;
+    /** 가만히 선 시간·대기 자세를 다시 잡을 때까지·이번 돌진에 이미 패링함 */
+    stillT: number;
+    guardCool: number;
+    parried: boolean;
   };
   /** 돌진 중에 받은 다음 돌진 (끝나면 바로) */
   queued: { dx: number; dy: number; len: number } | null;
@@ -237,13 +382,19 @@ export type Slash = {
   foes: Foe[];
   shots: Shot[];
   zones: Zone[];
-  /** 돌진한 횟수 (보스가 한 돌진에 한 번만 베이게)·이번 웨이브에 보스가 나왔는지 */
+  /** 떠 있는 얼음 검·검우를 다시 쓸 때까지 */
+  swords: Sword[];
+  rainT: number;
+  /** 돌진한 횟수 (보스가 한 돌진에 한 번만 베이게)·지금까지 나온 보스 수 */
   dashes: number;
-  boss: boolean;
-  wave: number;
-  /** 이번 웨이브에 더 나올 수·다음 무리까지 */
-  left: number;
+  bosses: number;
+  /** 흐른 시간 (초)·단계 (시간에 따라 오름)·다음 무리까지 */
+  time: number;
+  stage: number;
   spawnT: number;
+  /** 레벨·이번 레벨에 모은 경험치 */
+  level: number;
+  xp: number;
   score: number;
   kills: number;
   /** 한 번에 가장 많이 깬 수 */
@@ -253,9 +404,6 @@ export type Slash = {
   over: boolean;
   ev: Ev[];
 };
-
-/** 웨이브마다 나오는 적의 수 (보스 웨이브도 그대로: 보스와 함께 싸움) */
-const waveSize = (n: number) => 6 + n * 5;
 
 export function newSlash(w: number, h: number, seed: number): Slash {
   return {
@@ -277,6 +425,13 @@ export function newSlash(w: number, h: number, seed: number): Slash {
       hp: HP,
       ki: KI,
       kiT: 0,
+      chain: 0,
+      chainT: 9,
+      free: 0,
+      zen: 0,
+      stillT: 0,
+      guardCool: 0,
+      parried: false,
     },
     queued: null,
     going: null,
@@ -289,18 +444,22 @@ export function newSlash(w: number, h: number, seed: number): Slash {
     foes: [],
     shots: [],
     zones: [],
+    swords: [],
+    rainT: 0,
     dashes: 0,
-    boss: false,
-    wave: 1,
-    left: waveSize(1),
+    bosses: 0,
+    time: 0,
+    stage: 1,
     spawnT: 0.6,
+    level: 1,
+    xp: 0,
     score: 0,
     kills: 0,
     most: 0,
     cuts: 0,
     ids: 0,
     over: false,
-    ev: [{ t: 'wave', n: 1 }],
+    ev: [{ t: 'stage', n: 1 }],
   };
 }
 
@@ -310,11 +469,32 @@ const inside = (g: Slash, x: number, y: number) => ({
   y: clamp(y, EDGE.top, g.h - EDGE.bottom),
 });
 
+/** 지금 돌진하면 몇 단계째인지: 가속이 있고, 앞 돌진에 바로 이으면 하나씩 오름 */
+const nextStage = (g: Slash) =>
+  g.stat.chain
+    ? Math.min(
+        CHAIN.max,
+        (g.hero.st === 'dash' || g.hero.chainT < CHAIN.gap ? g.hero.chain : 0) +
+          1
+      )
+    : 1;
+/** 지금 돌진하면 갈 수 있는 가장 먼 거리: 이을수록 (가속)·패링 직후 (명경지수) 길어짐 */
+export const dashMax = (g: Slash) =>
+  g.stat.dash *
+  (1 + (nextStage(g) - 1) * CHAIN.more * g.stat.chain) *
+  (g.hero.zen > 0 ? ZEN.mult : 1);
+/** 대기 자세가 잡혔는지: 다음 한 대를 막음 */
+export const guarding = (g: Slash) =>
+  g.stat.stance > 0 &&
+  g.hero.guardCool <= 0 &&
+  g.hero.stillT >= STANCE.still &&
+  g.hero.st !== 'dash';
+
 /** 그쪽으로 돌진하면 멈출 자리 (판 끝에 닿으면 끝을 따라 미끄러짐), 너무 가까우면 null */
 export function dashTo(g: Slash, dx: number, dy: number, len: number) {
   const d = Math.hypot(dx, dy);
   if (!d) return null;
-  const l = clamp(len, MIN_DASH, g.stat.dash);
+  const l = clamp(len, MIN_DASH, dashMax(g));
   const { x, y } = g.hero;
   const p = inside(g, x + (dx / d) * l, y + (dy / d) * l);
   return Math.hypot(p.x - x, p.y - y) < 6 ? null : p;
@@ -363,10 +543,16 @@ export function dash(g: Slash, dx: number, dy: number, len: number): boolean {
     return true;
   }
   const to = dashTo(g, dx, dy, len);
-  if (!to || h.ki < 1) return false;
+  // 무쌍·명경지수 중에는 기력이 안 듦
+  const free = h.free > 0 || h.zen > 0;
+  if (!to || (!free && h.ki < 1)) return false;
+  const stage = nextStage(g);
   g.going = null;
   g.dashes++;
-  h.ki--;
+  if (!free) h.ki--;
+  h.zen = 0;
+  h.chain = stage;
+  h.parried = false;
   h.st = 'dash';
   h.x0 = h.x;
   h.y0 = h.y;
@@ -375,7 +561,7 @@ export function dash(g: Slash, dx: number, dy: number, len: number): boolean {
   h.n = 0;
   h.t = 0;
   if (Math.abs(to.x - h.x) > 1) h.face = to.x > h.x ? 1 : -1;
-  g.ev.push({ t: 'dash', x: h.x, y: h.y });
+  g.ev.push({ t: 'dash', x: h.x, y: h.y, n: stage });
   return true;
 }
 
@@ -395,11 +581,14 @@ export function move(g: Slash, x: number, y: number): boolean {
   return true;
 }
 
-/** 적을 벰: 금이 가서 얼어붙고 내려찍으려던 자리도 사라짐, 보스는 칼금만 하나 남음 (같은 돌진에 이미 베였으면 false) */
-function crack(g: Slash, f: Foe) {
+/**
+ * 적을 벰: 금이 가서 얼어붙고 내려찍으려던 자리도 사라짐, 보스는 칼금만 하나 남음 (같은 돌진에 이미 베였으면 false)
+ * by: 돌진이 아닌 것 (얼음 검·되돌린 불덩이·대기 자세)에 베였으면 그 방향, 보스도 그때마다 칼금이 남음
+ */
+function crack(g: Slash, f: Foe, by?: { dx: number; dy: number }) {
   if (f.kind === 'boss') {
-    if (f.hit === g.dashes) return false;
-    f.hit = g.dashes;
+    if (!by && f.hit === g.dashes) return false;
+    if (!by) f.hit = g.dashes;
     f.marks++;
   } else {
     f.st = 'cracked';
@@ -407,21 +596,62 @@ function crack(g: Slash, f: Foe) {
     f.cut = ++g.cuts;
     g.zones = g.zones.filter((z) => z.by !== f.id);
   }
-  g.ev.push({ t: 'cut', x: f.x, y: f.y });
+  g.ev.push({ t: 'cut', x: f.x, y: f.y, ...by });
   return true;
+}
+
+/** 패링: 기력 한 칸을 돌려받고 잠깐 안 맞음 (한 돌진에 한 번), 명경지수가 있으면 다음 돌진이 거저 */
+function parry(g: Slash, x: number, y: number, id: number) {
+  const h = g.hero;
+  if (!g.stat.parry || h.parried) return;
+  h.parried = true;
+  h.ki = Math.min(g.stat.ki, h.ki + 1);
+  h.inv = Math.max(h.inv, PARRY.inv);
+  if (g.stat.zen) h.zen = ZEN.time;
+  g.ev.push({ t: 'parry', x, y, id });
+}
+
+/** (x, y)에서 가장 가까운 벨 수 있는 적 (far 안, skip에 든 것은 빼고) */
+function nearest(g: Slash, x: number, y: number, far: number, skip?: number[]) {
+  let best: Foe | null = null;
+  let at = far;
+  for (const f of g.foes) {
+    const d = Math.hypot(f.x - x, f.y - y);
+    if (d >= at || !canCut(f) || skip?.includes(f.id)) continue;
+    best = f;
+    at = d;
+  }
+  return best;
 }
 
 /** 지나간 길 (a → b)의 적을 베고, 불덩이는 없앰 */
 function cutPath(g: Slash, ax: number, ay: number, bx: number, by: number) {
+  const h = g.hero;
   for (const f of g.foes) {
     if (!canCut(f)) continue;
     if (toPath(f, ax, ay, bx, by) >= reachOf(g, f)) continue;
-    if (crack(g, f)) g.hero.n++;
+    // 내려치기 직전이었으면 패링
+    const late = f.st === 'wind' && f.t <= g.stat.parry;
+    if (!crack(g, f)) continue;
+    h.n++;
+    if (late) parry(g, f.x, f.y, f.id);
   }
   g.shots = g.shots.filter((b) => {
-    if (toPath(b, ax, ay, bx, by) >= g.stat.reach) return true;
-    g.ev.push({ t: 'pop', x: b.x, y: b.y });
-    return false;
+    if (b.own || toPath(b, ax, ay, bx, by) >= g.stat.reach) return true;
+    // 코앞까지 온 불덩이였으면 패링
+    if (Math.hypot(b.x - h.x0, b.y - h.y0) < PARRY.shot) parry(g, b.x, b.y, 0);
+    g.ev.push({ t: 'pop', x: b.x, y: b.y, back: !!g.stat.reflect });
+    if (!g.stat.reflect) return false;
+    // 되돌리기: 가장 가까운 적에게 (없으면 온 쪽으로) 날아감
+    const f = nearest(g, b.x, b.y, 1e9);
+    const d = Math.hypot(b.vx, b.vy) || 1;
+    const tx = f ? f.x - b.x : -b.vx / d;
+    const ty = f ? f.y - b.y : -b.vy / d;
+    const l = Math.hypot(tx, ty) || 1;
+    b.own = true;
+    b.vx = (tx / l) * REFLECT.speed;
+    b.vy = (ty / l) * REFLECT.speed;
+    return true;
   });
 }
 
@@ -444,13 +674,38 @@ function breakAll(g: Slash) {
   g.foes = g.foes.filter((f) => !foes.includes(f));
   g.hero.ki = Math.min(g.stat.ki, g.hero.ki + g.stat.regain);
   g.hero.inv = Math.max(g.hero.inv, 0.35);
+  // 칼을 넣으면 이어 온 돌진은 처음부터
+  g.hero.chain = 0;
   const n = foes.length;
+  // 검우: 칼을 넣는 순간 곁에 있던 검이 모두 날아감
+  if (g.stat.rain && g.rainT <= 0) {
+    const sent: number[] = [];
+    for (const w of g.swords) {
+      if (w.st !== 'home') continue;
+      const f = nearest(g, g.hero.x, g.hero.y, g.stat.swordRange * SWORD.far, [
+        ...sent,
+        ...g.swords.filter((q) => q.st === 'out').map((q) => q.foe),
+      ]);
+      if (!f) break;
+      sent.push(f.id);
+      launch(g, w, f);
+    }
+    if (sent.length) g.rainT = SWORD.rain;
+  }
   if (!n) return;
+  // 무쌍: 한꺼번에 많이 깨면 잠깐 돌진에 기력이 안 듦
+  if (g.stat.frenzy && n >= FRENZY.n) {
+    g.hero.free = FRENZY.time;
+    g.ev.push({ t: 'frenzy' });
+  }
   const score = n * n * 10 + bonus;
   g.score += score;
   g.kills += n;
   g.most = Math.max(g.most, n);
   g.ev.push({ t: 'break', foes, score });
+  // 경험치: 한꺼번에 많이 깰수록 더 많이, 가득 차면 강화를 고를 차례
+  g.xp += n + (n * (n - 1)) / 4 + (bonus ? XP.boss : 0);
+  levelUp(g);
   // 얼음 파편: 깨진 적 둘레의 적에 금이 감 (다시 칼을 넣으면 이어서 깨짐)
   if (g.stat.shard)
     for (const f of g.foes)
@@ -464,6 +719,10 @@ function breakAll(g: Slash) {
 function stepHero(g: Slash, dt: number, aiming: boolean) {
   const h = g.hero;
   h.inv = Math.max(0, h.inv - dt);
+  h.free = Math.max(0, h.free - dt);
+  h.guardCool = Math.max(0, h.guardCool - dt);
+  // 대기 자세: 돌진하거나 달리면 풀림
+  h.stillT = h.st === 'dash' || g.going ? 0 : h.stillT + dt;
   if (h.st === 'dash') {
     const d = Math.hypot(h.tx - h.x, h.ty - h.y);
     const go = Math.min(d, DASH_SPEED * dt);
@@ -475,6 +734,7 @@ function stepHero(g: Slash, dt: number, aiming: boolean) {
     if (d - go > 0.01) return;
     h.st = 'idle';
     h.t = 0;
+    h.chainT = 0;
     h.inv = Math.max(h.inv, 0.1);
     // 칼바람: 멈춘 자리 둘레도 벰
     if (g.stat.gust) {
@@ -488,13 +748,23 @@ function stepHero(g: Slash, dt: number, aiming: boolean) {
           h.n++;
       g.ev.push({ t: 'gust', x, y, r: g.stat.gust });
     }
-    g.ev.push({ t: 'slash', x0: h.x0, y0: h.y0, x1: x, y1: y, n: h.n });
+    g.ev.push({
+      t: 'slash',
+      x0: h.x0,
+      y0: h.y0,
+      x1: x,
+      y1: y,
+      n: h.n,
+      st: h.chain,
+    });
     const q = g.queued;
     g.queued = null;
     if (q) dash(g, q.dx, q.dy, q.len);
     else if (g.going) h.st = 'run';
     return;
   }
+  h.chainT += dt;
+  h.zen = Math.max(0, h.zen - dt);
   if (h.ki < g.stat.ki) {
     h.kiT += dt;
     if (h.kiT >= g.stat.kiTime) {
@@ -537,8 +807,22 @@ function stepHero(g: Slash, dt: number, aiming: boolean) {
 function hurt(g: Slash, by: { x: number; y: number }, fire = false) {
   const h = g.hero;
   if (h.st === 'dash' || h.inv > 0) return;
+  if (guarding(g)) {
+    // 대기 자세: 한 대를 막고 둘레의 적을 벰
+    h.guardCool = g.stat.stance;
+    h.stillT = 0;
+    h.inv = 0.6;
+    for (const f of g.foes) {
+      const d = Math.hypot(f.x - h.x, f.y - h.y) || 1;
+      if (canCut(f) && d < STANCE.r + (f.kind === 'boss' ? BOSS.body : 0))
+        crack(g, f, { dx: (f.x - h.x) / d, dy: (f.y - h.y) / d });
+    }
+    g.ev.push({ t: 'guard', x: h.x, y: h.y, r: STANCE.r });
+    return;
+  }
   h.hp--;
   h.inv = 1.1;
+  h.chain = 0;
   h.st = 'idle';
   h.t = 0;
   g.going = null;
@@ -587,7 +871,7 @@ function shoot(g: Slash, x: number, y: number, tx: number, ty: number) {
 }
 
 /** 보스가 몇 번째로 나온 것인지 (1부터): 나올 때마다 세짐 */
-const bossTier = (g: Slash) => Math.max(1, Math.floor(g.wave / BOSS.every));
+const bossTier = (g: Slash) => Math.max(1, g.bosses);
 
 /** 보스: 천천히 다가오다 때가 되면 기술을 차례로 씀 (기술은 시작할 때 자리를 잡고, 불덩이는 겨눈 뒤에 쏨) */
 function bossWalk(g: Slash, f: Foe, dt: number) {
@@ -667,9 +951,9 @@ function stepFoes(g: Slash, dt: number) {
     if (f.t > 0) continue;
     if (f.st !== 'wind') f.st = 'walk';
     else if (f.kind === 'shot') {
-      // 지금 주인공이 있는 자리로 곧게 날아감, 웨이브가 깊으면 양옆으로도 한 갈래씩
+      // 지금 주인공이 있는 자리로 곧게 날아감, 단계가 높으면 양옆으로도 한 갈래씩
       const a0 = Math.atan2(h.y - f.y, h.x - f.x);
-      for (const k of g.wave >= SHOOTER.fan ? [-1, 0, 1] : [0]) {
+      for (const k of g.stage >= SHOOTER.fan ? [-1, 0, 1] : [0]) {
         const a = a0 + k * SHOOTER.spread;
         shoot(g, f.x, f.y, f.x + Math.cos(a), f.y + Math.sin(a));
       }
@@ -748,6 +1032,20 @@ function stepShots(g: Slash, dt: number) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     if (b.x < -8 || b.x > g.w + 8 || b.y < -8 || b.y > g.h + 8) return false;
+    if (b.own) {
+      // 되돌린 불덩이: 닿은 적에 금이 감
+      const d = Math.hypot(b.vx, b.vy) || 1;
+      for (const f of g.foes)
+        if (
+          canCut(f) &&
+          Math.hypot(f.x - b.x, f.y - b.y) <
+            REFLECT.hit + (f.kind === 'boss' ? BOSS.body : 0)
+        ) {
+          crack(g, f, { dx: b.vx / d, dy: b.vy / d });
+          return false;
+        }
+      return true;
+    }
     if (g.over || h.st === 'dash' || h.inv > 0) return true;
     if (Math.hypot(b.x - h.x, b.y - h.y) >= SHOOTER.hit) return true;
     // 날아온 쪽의 반대로 밀려남
@@ -756,26 +1054,116 @@ function stepShots(g: Slash, dt: number) {
   });
 }
 
-/** 고를 수 있는 강화 셋 (다 고른 강화는 빠짐, 체력 회복은 닳았을 때만) */
-function roll(g: Slash) {
-  const pool = UPGRADES.filter(
-    (u) => g.ups[u] < UP_MAX[u] && (u !== 'heart' || g.hero.hp < HP)
+/** 얼음 검을 적에게 날림 (주인공 곁에서 떠남) */
+function launch(g: Slash, w: Sword, f: Foe) {
+  w.st = 'out';
+  w.foe = f.id;
+  w.x = g.hero.x - g.hero.face * 6;
+  w.y = g.hero.y;
+}
+
+/** 얼음 검: 때가 되면 가까운 적에게 날아가 금을 내고 돌아옴 (깨는 것은 납도), 날아가던 적이 사라지면 그냥 돌아옴 */
+function stepSwords(g: Slash, dt: number) {
+  g.rainT = Math.max(0, g.rainT - dt);
+  // 새로 얻은 검은 조금씩 어긋나게 날아가기 시작
+  while (g.swords.length < g.stat.swords)
+    g.swords.push({
+      st: 'home',
+      t: 0.6 + g.swords.length * 0.5,
+      x: 0,
+      y: 0,
+      foe: 0,
+    });
+  for (const w of g.swords) {
+    if (w.st === 'home') {
+      w.t -= dt;
+      if (w.t > 0) continue;
+      const f = nearest(
+        g,
+        g.hero.x,
+        g.hero.y,
+        g.stat.swordRange,
+        g.swords.filter((q) => q.st === 'out').map((q) => q.foe)
+      );
+      if (f) launch(g, w, f);
+    } else if (w.st === 'out') {
+      const f = g.foes.find((q) => q.id === w.foe);
+      const d = f ? Math.hypot(f.x - w.x, f.y - w.y) : 0;
+      if (!f || !canCut(f)) {
+        w.st = 'back';
+        w.t = SWORD.back;
+      } else if (d <= SWORD.speed * dt) {
+        const dir = { dx: (f.x - w.x) / (d || 1), dy: (f.y - w.y) / (d || 1) };
+        w.x = f.x;
+        w.y = f.y;
+        crack(g, f, dir);
+        w.st = 'back';
+        w.t = SWORD.back;
+      } else {
+        w.x += ((f.x - w.x) / d) * SWORD.speed * dt;
+        w.y += ((f.y - w.y) / d) * SWORD.speed * dt;
+      }
+    } else {
+      w.t -= dt;
+      if (w.t > 0) continue;
+      w.st = 'home';
+      w.t = g.stat.swordEvery;
+    }
+  }
+}
+
+/** 갈래에서 (완성기 말고) 고른 횟수 */
+export const lineCount = (g: Slash, line: Line) =>
+  UPGRADES.reduce(
+    (n, u) => n + (LINE[u] === line && CAP[line] !== u ? g.ups[u] : 0),
+    0
   );
+
+/**
+ * 고를 수 있는 강화 셋 (다 고른 강화는 빠짐, 체력 회복은 닳았을 때만)
+ * - 완성기는 그 갈래를 CAP_AT번 고른 뒤에, 검을 다루는 강화는 검이 있어야 나옴
+ * - 이미 고른 갈래의 강화와 완성기가 더 잘 나옴 (빌드를 이어 갈 수 있게)
+ */
+function roll(g: Slash) {
+  const pool = UPGRADES.filter((u) => {
+    if (g.ups[u] >= UP_MAX[u]) return false;
+    if (u === 'heart') return g.hero.hp < HP;
+    if (u === 'volley' || u === 'range') return g.ups.sword > 0;
+    const line = LINE[u];
+    return !line || CAP[line] !== u || lineCount(g, line) >= CAP_AT;
+  });
+  const weight = (u: Upgrade) => {
+    const line = LINE[u];
+    if (!line) return 1;
+    if (CAP[line] === u) return 5;
+    return lineCount(g, line) ? 3 : 1.4;
+  };
   const out: Upgrade[] = [];
-  while (out.length < 3 && pool.length)
-    out.push(...pool.splice(Math.floor(g.rand() * pool.length), 1));
+  while (out.length < 3 && pool.length) {
+    let at = g.rand() * pool.reduce((v, u) => v + weight(u), 0);
+    let k = 0;
+    while (k < pool.length - 1 && (at -= weight(pool[k])) >= 0) k++;
+    out.push(...pool.splice(k, 1));
+  }
   return out;
 }
 
-function nextWave(g: Slash) {
-  g.boss = false;
-  g.wave++;
-  g.left = waveSize(g.wave);
-  g.spawnT = 1;
-  g.ev.push({ t: 'wave', n: g.wave });
+/** 경험치가 가득 찼으면 강화를 고를 차례로 (고를 강화가 더 없으면 레벨만 오름) */
+function levelUp(g: Slash) {
+  while (!g.pick && !g.over && g.xp >= need(g.level)) {
+    const pick = roll(g);
+    if (pick.length) {
+      g.pick = pick;
+      g.going = null;
+      g.ev.push({ t: 'pick', n: g.level + 1 });
+    } else {
+      g.xp -= need(g.level);
+      g.level++;
+    }
+  }
 }
 
-/** 고를 차례에 k번째 강화를 고름: 값이 바뀌고 기력이 가득 찬 채 다음 웨이브 */
+/** 고를 차례에 k번째 강화를 고름: 값이 바뀌고 레벨이 오름, 기력이 가득 차고 잠깐은 맞지 않음 (창이 닫히자마자 맞지 않게) */
 export function choose(g: Slash, k: number): boolean {
   const u = g.pick?.[k];
   if (!u || g.over) return false;
@@ -816,35 +1204,62 @@ export function choose(g: Slash, k: number): boolean {
     case 'heart':
       g.hero.hp = Math.min(HP, g.hero.hp + 1);
       break;
+    case 'chain':
+      s.chain++;
+      break;
+    case 'frenzy':
+      s.frenzy = 1;
+      break;
+    case 'sword':
+      s.swords++;
+      break;
+    case 'volley':
+      s.swordEvery *= 0.72;
+      break;
+    case 'range':
+      s.swordRange += 30;
+      break;
+    case 'rain':
+      s.rain = 1;
+      break;
+    case 'parry':
+      s.parry = PARRY.window + PARRY.more * (g.ups.parry - 1);
+      break;
+    case 'stance':
+      s.stance = STANCE.cool - STANCE.less * (g.ups.stance - 1);
+      break;
+    case 'reflect':
+      s.reflect = 1;
+      break;
+    case 'mirror':
+      s.zen = 1;
+      break;
   }
   g.hero.ki = s.ki;
   g.hero.kiT = 0;
+  g.hero.inv = Math.max(g.hero.inv, 0.8);
   g.pick = null;
+  g.xp = Math.max(0, g.xp - need(g.level));
+  g.level++;
   g.ev.push({ t: 'up', u });
-  nextWave(g);
+  levelUp(g);
   return true;
 }
 
-/** 무리 지어 나타남: 주인공에게서 떨어진 자리에 몇 명씩 */
+/** 쉴 틈 없이 무리 지어 나타남: 주인공에게서 떨어진 자리에 몇 명씩, 시간이 지나면 단계가 올라 더 자주·여럿이 */
 function spawn(g: Slash, dt: number) {
-  const boss = g.foes.some((f) => f.kind === 'boss');
-  if (!g.left && !boss) {
-    if (g.foes.length) return;
-    // 웨이브를 넘김: 날아오던 불덩이·터질 자리는 사라지고, 강화를 고른 뒤 다음 웨이브
-    g.shots = [];
-    g.zones = [];
-    g.going = null;
-    const pick = roll(g);
-    if (!pick.length) return nextWave(g);
-    g.pick = pick;
-    g.ev.push({ t: 'pick', n: g.wave });
-    return;
+  g.time += dt;
+  const stage = 1 + Math.floor(g.time / STAGE);
+  if (stage > g.stage) {
+    g.stage = stage;
+    g.ev.push({ t: 'stage', n: stage });
   }
-  // 웨이브 몫이 다 나왔어도 보스가 있으면 졸개가 줄 때마다 다시 나옴
-  if (!g.left && g.foes.length > BOSS.guard) return;
+  // 보스는 때가 되면 바로 (앞선 보스가 아직 있으면 그 뒤로 미룸), 졸개 무리는 사이를 두고
+  const boss =
+    g.time >= BOSS.every * (g.bosses + 1) &&
+    !g.foes.some((f) => f.kind === 'boss');
   g.spawnT -= dt;
-  if (g.spawnT > 0 || g.foes.length >= 30) return;
-  g.spawnT = Math.max(0.7, 1.7 - g.wave * 0.12);
+  if (g.spawnT > 0 && !boss) return;
   const far = Math.min(80, Math.min(g.w, g.h) * 0.4);
   let c = { x: 0, y: 0 };
   for (let k = 0; k < 20; k++) {
@@ -870,23 +1285,24 @@ function spawn(g: Slash, dt: number) {
     act: 0,
     hit: 0,
   });
-  // 보스 웨이브: 보스가 먼저 솟아오름
-  if (g.wave % BOSS.every === 0 && !g.boss) {
-    g.boss = true;
-    g.spawnT = 2.5;
+  // 보스가 솟아오름: 졸개는 그대로 계속 나옴
+  if (boss) {
+    g.bosses++;
+    g.spawnT = Math.max(g.spawnT, 1.5);
     g.foes.push({
       ...born(c, 1.2, BOSS.speed),
       kind: 'boss',
       cool: 1.5,
       hp: BOSS.hp + (bossTier(g) - 1) * 2,
     });
-    g.ev.push({ t: 'boss', n: g.wave });
+    g.ev.push({ t: 'boss', n: g.bosses });
     return;
   }
-  const group = 3 + Math.floor(g.wave / 2);
-  const n = g.left ? Math.min(g.left, group) : 3;
-  g.left = Math.max(0, g.left - n);
-  // 쏘는 적·내려찍는 적은 둘째 웨이브부터 섞이고, 웨이브가 깊을수록 자주·한꺼번에 여럿
+  g.spawnT = Math.max(0.7, 1.7 - g.stage * 0.12);
+  // 졸개는 한꺼번에 서른까지만
+  if (g.foes.length >= 30) return;
+  const n = 3 + Math.floor(g.stage / 2);
+  // 쏘는 적·내려찍는 적은 둘째 단계부터 섞이고, 단계가 높을수록 자주·한꺼번에 여럿
   const count = (kind: Foe['kind']) =>
     g.foes.filter((q) => q.kind === kind).length;
   for (let k = 0; k < n; k++) {
@@ -898,19 +1314,19 @@ function spawn(g: Slash, dt: number) {
     const f = born(
       p,
       0.6 + g.rand() * 0.3,
-      Math.min(70, 34 + g.wave * 3) * (0.85 + g.rand() * 0.3)
+      Math.min(70, 34 + g.stage * 3) * (0.85 + g.rand() * 0.3)
     );
-    if (g.wave >= SLAM.wave) {
+    if (g.stage >= SLAM.stage) {
       const roll = g.rand();
-      const shot = Math.min(0.45, 0.3 + (g.wave - SHOOTER.wave) * 0.03);
-      const slam = Math.min(0.4, 0.28 + (g.wave - SLAM.wave) * 0.03);
-      if (roll < shot && count('shot') < 1 + Math.floor(g.wave / 2)) {
+      const shot = Math.min(0.45, 0.3 + (g.stage - SHOOTER.stage) * 0.03);
+      const slam = Math.min(0.4, 0.28 + (g.stage - SLAM.stage) * 0.03);
+      if (roll < shot && count('shot') < 1 + Math.floor(g.stage / 2)) {
         f.kind = 'shot';
         f.speed *= 0.8;
         f.cool = 0.6 + g.rand();
       } else if (
         roll > 1 - slam &&
-        count('slam') < 2 + Math.floor(g.wave / 2)
+        count('slam') < 2 + Math.floor(g.stage / 2)
       ) {
         f.kind = 'slam';
         f.speed *= 0.8;
@@ -924,6 +1340,7 @@ function spawn(g: Slash, dt: number) {
 export function step(g: Slash, dt: number, aiming: boolean) {
   if (g.over || g.pick || dt <= 0) return;
   stepHero(g, dt, aiming);
+  stepSwords(g, dt);
   stepFoes(g, dt);
   stepShots(g, dt);
   stepZones(g, dt);
