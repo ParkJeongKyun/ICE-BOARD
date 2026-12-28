@@ -7,12 +7,14 @@ import {
   FRENZY,
   HP,
   KI,
+  LATE,
   RUN_SPEED,
   SHOOTER,
   SLAM,
   STAGE,
   THAW,
   UPGRADES,
+  UP_MAX,
   ZEN,
   choose,
   dash,
@@ -442,7 +444,7 @@ describe('슬래시 서바이벌', () => {
     expect(g.score).toBe(10);
   });
 
-  it('검우: 칼을 넣는 순간, 쉬고 있던 검이 모두 날아감', () => {
+  it('검무: 칼을 넣는 순간, 쉬고 있던 검이 모두 날아감', () => {
     const g = arena([foe(1, 130, 100), foe(2, 100, 150), foe(3, 60, 100)]);
     for (const u of ['sword', 'sword', 'rain'] as const) take(g, u);
     run(g, 0.01, true);
@@ -456,7 +458,7 @@ describe('슬래시 서바이벌', () => {
     expect(g.foes.map((f) => f.st)).toEqual(['cracked', 'cracked']);
   });
 
-  it('맞받아치기: 내려치기 직전의 적을 돌진으로 베면 기력을 돌려받음 (일찍 베면 그냥 벰)', () => {
+  it('패링: 내려치기 직전의 적을 돌진으로 베면 기력을 돌려받음 (일찍 베면 그냥 벰)', () => {
     const windup = (t: number, parry: boolean) => {
       const g = arena([{ ...foe(1, 130, 100), st: 'wind', t }]);
       if (parry) take(g, 'parry');
@@ -477,7 +479,7 @@ describe('슬래시 서바이벌', () => {
     expect(g.shots).toHaveLength(0);
   });
 
-  it('대기 자세: 가만히 서 있으면 다음 한 대를 막고 둘레를 벰, 막은 뒤에는 한동안 못 막음', () => {
+  it('방어 자세: 가만히 서 있으면 다음 한 대를 막고 둘레를 벰, 막은 뒤에는 한동안 못 막음', () => {
     const g = take(arena([]), 'stance');
     expect(guarding(g)).toBe(false);
     run(g, 1.1, true);
@@ -501,7 +503,7 @@ describe('슬래시 서바이벌', () => {
     expect(guarding(h)).toBe(false);
   });
 
-  it('되돌리기: 벤 불덩이가 적에게 날아가 금을 냄 (주인공은 안 맞음)', () => {
+  it('탄 반사: 벤 불덩이가 적에게 날아가 금을 냄 (주인공은 안 맞음)', () => {
     const g = take(arena([foe(1, 240, 100)]), 'reflect');
     g.shots.push({ id: 9, x: 130, y: 100, vx: -SHOOTER.speed, vy: 0 });
     dash(g, 1, 0, 60);
@@ -513,7 +515,7 @@ describe('슬래시 서바이벌', () => {
     expect(g.hero.hp).toBe(HP);
   });
 
-  it('명경지수: 패링 뒤 다음 돌진은 기력이 안 들고 두 배 멀리 나감', () => {
+  it('역습: 패링 뒤 다음 돌진은 기력이 안 들고 두 배 멀리 나감', () => {
     const g = arena([{ ...foe(1, 60, 100), st: 'wind', t: 0.1 }]);
     g.hero.x = 80;
     for (const u of ['parry', 'mirror'] as const) take(g, u);
@@ -530,7 +532,7 @@ describe('슬래시 서바이벌', () => {
     expect(dash(g, -1, 0, 60)).toBe(false);
   });
 
-  it('고르기: 완성기는 그 갈래를 세 번 고른 뒤에, 검을 다루는 강화는 검이 있어야 나옴', () => {
+  it('고르기: 궁극기는 그 갈래를 세 번 고른 뒤에, 검을 다루는 강화는 검이 있어야 나옴', () => {
     /** 적 하나를 깨서 레벨을 올렸을 때 나오는 강화 */
     const offer = (seed: number, had: Partial<Record<Upgrade, number>>) => {
       const g = newSlash(320, 208, seed);
@@ -549,7 +551,7 @@ describe('슬래시 서바이벌', () => {
     expect(fresh.length).toBe(seeds.length * 3);
     expect(fresh.some((u) => caps.includes(u))).toBe(false);
     expect(fresh.some((u) => u === 'volley' || u === 'range')).toBe(false);
-    // 연속 돌진을 세 번 고르면 그 완성기만 나오기 시작
+    // 연속 돌진을 세 번 고르면 그 궁극기만 나오기 시작
     const rush = seeds.flatMap((k) => offer(k, { ki: 2, flow: 1 }));
     expect(rush).toContain(CAP.rush);
     expect(rush).not.toContain(CAP.blade);
@@ -558,6 +560,67 @@ describe('슬래시 서바이벌', () => {
     const blade = seeds.flatMap((k) => offer(k, { sword: 1 }));
     expect(blade).toContain('volley');
     expect(blade).toContain('range');
+  });
+
+  it('뒤쪽 단계: 시간이 갈수록 졸개가 더 많이·빨리 나오고, 레벨은 갈수록 더디게 오름', () => {
+    /** 그 단계에서 한참 두었을 때 한꺼번에 있는 졸개 수와 가장 빠른 졸개 */
+    const crowd = (stage: number) => {
+      const g = newSlash(320, 208, 3);
+      g.hero.inv = 1e9;
+      g.time = (stage - 1) * STAGE;
+      g.bosses = 99;
+      let most = 0;
+      let fast = 0;
+      for (let t = 0; t < 20; t += DT) {
+        step(g, DT, true);
+        most = Math.max(most, g.foes.length);
+        fast = Math.max(fast, ...g.foes.map((f) => f.speed));
+      }
+      return { most, fast };
+    };
+    const [mid, far] = [crowd(LATE.from), crowd(LATE.from + 14)];
+    expect(mid.most).toBeLessThan(40);
+    expect(far.most).toBeGreaterThan(mid.most + 20);
+    expect(far.fast).toBeGreaterThan(mid.fast + 10);
+    // 처음 몇 레벨은 그대로, 뒤로 갈수록 가파름
+    expect([1, 2, 3].map(need)).toEqual([8, 12, 16]);
+    expect(need(30) - need(29)).toBeGreaterThan((need(5) - need(4)) * 5);
+  });
+
+  it('무쌍은 켜진 뒤 한동안 다시 안 켜지고, 칼을 빨리 넣게 되면 넣은 직후 안 맞는 시간도 짧아짐', () => {
+    const row = (g: Slash) => {
+      g.foes = Array.from({ length: FRENZY.n }, (_, k) =>
+        foe(50 + k, g.hero.x + 20 + k * 12, g.hero.y)
+      );
+      dash(g, 1, 0, 120);
+      run(g, 1);
+    };
+    const g = take(arena([]), 'frenzy');
+    g.hero.x = 60;
+    g.stat.dash = 120;
+    row(g);
+    g.hero.x = 60;
+    g.hero.ki = 1;
+    row(g);
+    expect(evs(g, 'frenzy')).toHaveLength(1);
+    // 칼을 넣은 순간 남은 무적 시간
+    const after = (quick: boolean) => {
+      const h = arena([foe(1, 130, 100)]);
+      if (quick) for (let k = 0; k < UP_MAX.draw; k++) take(h, 'draw');
+      // 강화를 고른 직후의 무적은 빼고 봄
+      h.hero.inv = 0;
+      dash(h, 1, 0, 60);
+      while (h.foes.length) step(h, DT, false);
+      return h.hero.inv;
+    };
+    expect(after(true)).toBeLessThan(after(false) * 0.6);
+  });
+
+  it('얼음 검은 다섯 자루까지', () => {
+    const g = arena([]);
+    for (let k = 0; k < UP_MAX.sword; k++) take(g, 'sword');
+    run(g, 0.1, true);
+    expect(g.swords).toHaveLength(5);
   });
 
   it('어림 조작: 가까운 적으로 돌진하다 칼을 넣으면 가만히 있을 때보다 훨씬 오래 버팀', () => {

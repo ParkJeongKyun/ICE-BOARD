@@ -376,7 +376,7 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
             parrySound();
             buzz(40);
           } else if (e.t === 'cut' && e.dx !== undefined) {
-            // 얼음 검·되돌린 불덩이가 금을 냄
+            // 얼음 검·반사한 불덩이가 금을 냄
             popSound();
           } else if (e.t === 'frenzy') {
             upSound();

@@ -205,15 +205,15 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Foes never stop coming, and grow fiercer over time. Shattering them fills your experience (more for bigger combos); when it is full you level up and choose one of three upgrades. Upgrades last until the run ends.'
           ),
           L(
-            '강화에는 세 갈래가 있어요. 연속 돌진은 쉬지 않고 이어서 돌진할수록 멀리 나가고, 이기어검은 떠 있는 얼음 검이 가까운 적에게 날아가 금을 내고, 반격은 내려치기 직전의 적을 돌진으로 베면 기력을 돌려받아요. 한 갈래를 세 번 고르면 그 갈래의 완성기가 나와요.',
-            'Upgrades come in three lines. Rush sends each dash farther when you chain them without a pause, Flying swords sends floating ice swords to crack nearby foes, and Counter gives your energy back when you dash through a foe just before it strikes. Choose a line three times and its finisher appears.'
+            '강화에는 세 계열이 있어요. 연속 돌진은 쉬지 않고 이어서 돌진할수록 멀리 나가고, 이기어검은 떠 있는 얼음 검이 가까운 적에게 날아가 금을 내고, 반격은 적이 공격하기 직전에 돌진으로 베면 (패링) 기력을 돌려받아요. 한 계열을 세 번 고르면 그 계열의 궁극기가 나와요.',
+            'Upgrades come in three lines. Rush sends each dash farther when you chain them without a pause, Flying swords sends floating ice swords to crack nearby foes, and Counter gives your energy back when you dash through a foe just before it strikes (a parry). Choose a line three times and its ultimate appears.'
           ),
           L(
-            '조금 지나면 둘레를 내려찍는 초록 도깨비가 나와요. 바닥에 붉은 자리가 깔리면 곧 터지니 밖으로 피하거나, 그 도깨비를 베어서 멈춰요.',
+            '조금 지나면 주변을 내려찍는 초록 도깨비가 나와요. 바닥에 붉은 자리가 깔리면 곧 터지니 밖으로 피하거나, 그 도깨비를 베어서 멈춰요.',
             'Before long, green ogres appear and slam the ground around them. A red circle on the floor is about to burst: get out of it, or cut the ogre to stop it.'
           ),
           L(
-            '1분 30초마다 보스가 나와요. 보스는 얼지 않고, 벨 때마다 칼금이 남아 칼을 넣으면 그만큼 체력이 깎여요 (한 돌진에 한 번만 베여요). 둘레 내려찍기, 사방으로 불덩이, 발밑에 잇달아 떨어뜨리기를 차례로 쓰고, 보스가 있는 동안은 졸개도 끊이지 않고 나와요.',
+            '1분 30초마다 보스가 나와요. 보스는 얼지 않고, 벨 때마다 칼금이 남아 칼을 넣으면 그만큼 체력이 깎여요 (한 돌진에 한 번만 베여요). 주변 내려찍기, 사방으로 불덩이, 발밑에 잇달아 떨어뜨리기를 차례로 쓰고, 보스가 있는 동안은 졸개도 끊이지 않고 나와요.',
             'A boss appears every 90 seconds. It never freezes: each cut leaves a mark, and sheathing takes that much health (one cut per dash). It slams around itself, fires in all directions, then drops bursts at your feet, and minions keep coming while it lives.'
           ),
           L(

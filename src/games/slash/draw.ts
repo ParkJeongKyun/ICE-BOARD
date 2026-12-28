@@ -14,7 +14,10 @@ import {
   HP,
   SHOOTER,
   SLAM,
+  CHAIN,
+  FRENZY,
   SWORD,
+  ZEN,
   WIND,
   guarding,
   need,
@@ -396,8 +399,8 @@ type Trail = {
   y1: number;
   t0: number;
   w: number;
-  /** 일섬 (가속을 고른 뒤): 이어서 한 단계, 없으면 굵은 초승달 칼빛 */
-  thin?: number;
+  /** 이어서 돌진한 단계 (가속이 없으면 늘 1): 높을수록 길게 뻗음 */
+  thin: number;
 };
 /** 날리는 점 (얼음 가루·불똥): 처음 자리·빠르기 (점/초)·아래로 당기는 힘 */
 type Bit = {
@@ -516,6 +519,8 @@ export type Look = {
     ux: number;
     uy: number;
   };
+  /** 검무가 터진 때 (버프 표시가 잠깐 뜸) */
+  rainAt: number;
   /** 마지막으로 그린 주인공 (장·자리·보는 쪽): 패링 순간의 그림자에 씀 */
   pose: { n: number; x: number; y: number; f: 1 | -1 } | null;
 };
@@ -563,6 +568,7 @@ export const newLook = (w: number, h: number): Look => ({
     matchMedia('(prefers-reduced-motion: reduce)').matches,
   dim: { t0: -1e9, k: 0 },
   swords: [],
+  rainAt: -1e9,
   impact: { t0: -1e9, x: 0, y: 0, id: 0, ux: 1, uy: 0 },
   pose: null,
 });
@@ -624,8 +630,8 @@ export function react(
       look.entered = true;
       break;
     case 'slash': {
-      // 가속을 골랐으면 굵은 칼빛 대신 일섬 (이을수록 길게, 둘째 단계부터는 판이 잠깐 어두워짐)
-      const thin = s.stat.chain ? e.st : 0;
+      // 칼줄: 가속으로 이어서 돌진하면 길게 뻗고, 둘째 단계부터는 판이 잠깐 어두워짐
+      const thin = e.st;
       look.trails.push({ ...e, t0: now, w: s.stat.reach / 14, thin });
       if (thin > 1)
         look.dim = {
@@ -667,7 +673,7 @@ export function react(
     case 'cut': {
       look.fx.push(ring(now, e.x, e.y - 6, 9, 0.8));
       // 지나간 쪽에서 비스듬히 그어진 칼금
-      // (얼음 검·되돌린 불덩이·대기 자세에 베였으면 그 방향)
+      // (얼음 검·반사한 불덩이·방어 자세에 베였으면 그 방향)
       const dir = e.dx === undefined ? look.dir : { x: e.dx, y: e.dy ?? 0 };
       const a =
         Math.atan2(dir.y, dir.x) +
@@ -846,7 +852,7 @@ export function react(
       look.fx.push(ring(now, e.x, e.y, 8, 0.5));
       break;
     case 'parry': {
-      // 패링: 그림자만 남는 한순간 (놀이도 멈춤) → 실선, 그 뒤 잠깐 느리게 (명경지수면 더 길게)
+      // 패링: 그림자만 남는 한순간 (놀이도 멈춤) → 실선, 그 뒤 잠깐 느리게 (역습이 있으면 더 길게)
       look.impact = {
         t0: now,
         x: e.x - look.dir.x * 6,
@@ -880,7 +886,7 @@ export function react(
       break;
     }
     case 'guard':
-      // 대기 자세로 막음: 서리 고리가 퍼지고 판이 번쩍
+      // 방어 자세로 막음: 서리 고리가 퍼지고 판이 번쩍
       look.fx.push(ring(now, e.x, e.y - 6, e.r, 0.5));
       look.flash = { t0: now, red: false };
       look.shake = { t0: now, k: 3 };
@@ -892,6 +898,9 @@ export function react(
       break;
     case 'frenzy':
       look.upAt = now;
+      break;
+    case 'rain':
+      look.rainAt = now;
       break;
     case 'gust':
       // 칼바람: 멈춘 자리에서 서리 고리와 얼음 가루가 퍼짐
@@ -1040,45 +1049,12 @@ export function react(
   }
 }
 
-const TRAIL_MS = 320;
+/** 큰 콤보에 화면을 가로지르는 칼빛의 색 (바깥부터)과 굵기 */
 const TRAIL_INK = [
   ['#3a86c8', 1],
   ['#8fd4ff', 0.68],
   ['#ffffff', 0.36],
 ] as const;
-/** 칼자국: 가운데가 굵고 양 끝이 뾰족한 초승달 빛 (세 겹), 꼬리부터 사라지고 가는 흰 줄이 조금 더 남음 */
-function drawTrail(g: CanvasRenderingContext2D, t: Trail, now: number) {
-  if (t.thin) return drawThin(g, t, now);
-  const k = (now - t.t0) / TRAIL_MS;
-  const len = Math.hypot(t.x1 - t.x0, t.y1 - t.y0) || 1;
-  const n = Math.ceil(len) + 16;
-  const ux = (t.x1 - t.x0) / len;
-  const uy = (t.y1 - t.y0) / len;
-  // 휘는 쪽: 화면 위쪽
-  const up = ux > 0 || (ux === 0 && uy > 0) ? 1 : -1;
-  const nx = uy * up;
-  const ny = -ux * up;
-  for (const [color, part] of TRAIL_INK)
-    for (let j = Math.floor(n * k * 0.8); j <= n; j++) {
-      const arc = Math.sin((Math.PI * j) / n);
-      const s = Math.round(arc * 9 * t.w * (1 - k) * part);
-      if (s < 1) continue;
-      px(
-        g,
-        t.x0 + ux * (j - 8) + nx * arc * 4 - s / 2,
-        t.y0 - 8 + uy * (j - 8) + ny * arc * 4 - s / 2,
-        color,
-        s,
-        s
-      );
-    }
-  if (k < 0.75) {
-    g.globalAlpha = 1 - k / 0.75;
-    dots(g, t.x0, t.y0 - 8, t.x1, t.y1 - 8, '#ffffff');
-    g.globalAlpha = 1;
-  }
-}
-
 /** 주인공 그림과 같은 굵기의 점 하나 */
 const fine = (g: CanvasRenderingContext2D, x: number, y: number) =>
   g.fillRect(
@@ -1180,20 +1156,24 @@ function hair(
   g.globalAlpha = 1;
 }
 
-/** 일섬 (가속을 고른 뒤의 칼줄): 밝게 뻗은 시간·사라질 때까지·단계마다 양 끝으로 더 뻗는 길이 (셋째 단계는 판 끝까지) */
-const THIN = { ms: 330, bright: 70, far: [8, 46, 480] };
-/** 일섬: 실선 하나가 곧게 뻗었다가, 두 줄로 벌어지며 양 끝부터 가운데로 닫힘 */
-function drawThin(g: CanvasRenderingContext2D, t: Trail, now: number) {
+/**
+ * 칼줄 (일섬): 밝게 뻗은 시간·사라질 때까지·양 끝으로 더 뻗는 길이
+ * 가속을 골라 이어서 돌진하면 단계마다 더 길게 뻗음 (셋째 단계는 판 끝까지)
+ */
+const THIN = { ms: 330, bright: 70, far: [14, 46, 480] };
+/** 칼줄: 실선 하나가 곧게 뻗었다가, 두 줄로 벌어지며 양 끝부터 가운데로 닫힘 (테의 굵기는 칼이 닿는 폭만큼) */
+function drawTrail(g: CanvasRenderingContext2D, t: Trail, now: number) {
   const len = Math.hypot(t.x1 - t.x0, t.y1 - t.y0) || 1;
   const ux = (t.x1 - t.x0) / len;
   const uy = (t.y1 - t.y0) / len;
-  const ext = THIN.far[Math.min(3, t.thin ?? 1) - 1];
+  const ext = THIN.far[Math.min(3, Math.max(1, t.thin)) - 1];
   const x0 = t.x0 - ux * ext;
   const y0 = t.y0 - 8 - uy * ext;
   const x1 = t.x1 + ux * ext;
   const y1 = t.y1 - 8 + uy * ext;
   const age = now - t.t0;
-  if (age < THIN.bright) return hair(g, x0, y0, x1, y1, 0.9, 1);
+  if (age < THIN.bright)
+    return hair(g, x0, y0, x1, y1, 0.9 * Math.min(1.7, t.w), 1);
   const k = (age - THIN.bright) / (THIN.ms - THIN.bright);
   if (k >= 1) return;
   const gap = 0.5 + k * 1.1;
@@ -1278,7 +1258,9 @@ function drawSwords(
   const h = s.hero;
   const hx = look.pose?.x ?? h.x;
   s.swords.forEach((w, i) => {
-    const ang = h.face > 0 ? Math.PI + 0.18 + i * 0.5 : -0.18 - i * 0.5;
+    // 검이 많아도 등 뒤에서 머리 위까지만 펼침
+    const gap = Math.min(0.5, 1.5 / Math.max(1, s.swords.length - 1));
+    const ang = h.face > 0 ? Math.PI + 0.18 + i * gap : -0.18 - i * gap;
     const home = {
       x: hx - h.face * 5 + Math.cos(ang) * 6,
       y: h.y - 15 + Math.sin(ang) * 6 + Math.sin(now / 260 + i * 1.3),
@@ -1785,7 +1767,7 @@ function drawShot(g: CanvasRenderingContext2D, b: Shot, now: number) {
   shadowAt(g, x, y, 3, 1.5, 0.5);
   const d = Math.hypot(b.vx, b.vy) || 1;
   if (b.own) {
-    // 되돌린 불덩이: 얼음 조각이 되어 흰 꼬리를 끎
+    // 반사한 불덩이: 얼음 조각이 되어 흰 꼬리를 끎
     const [ux, uy] = [b.vx / d, b.vy / d];
     g.globalAlpha = 0.7;
     thread(g, x - ux * 12, y - 8 - uy * 12, x, y - 8, '#8fd4ff', HERO_DOT * 2);
@@ -2062,7 +2044,7 @@ function drawHero(
             : 0
     );
   }
-  // 대기 자세가 잡혔거나 (다음 한 대를 막음) 명경지수 중 (다음 돌진이 거저): 진 바깥에 흰 고리가 숨 쉬듯
+  // 방어 자세가 잡혔거나 (다음 한 대를 막음) 역습 중 (다음 돌진이 거저): 진 바깥에 흰 고리가 숨 쉬듯
   if (!s.over && (guarding(s) || h.zen > 0)) {
     const r = SIGIL.r + 4 + Math.sin(now / 200);
     g.fillStyle = '#ffffff';
@@ -2302,15 +2284,13 @@ export function draw(
         );
 
   if (look.entered && !s.over) drawSwords(g, s, look, now);
-  // 일섬: 칼줄 아래로 판이 잠깐 어두워짐
+  // 이어서 돌진한 칼줄 아래로 판이 잠깐 어두워짐
   const dm = (now - look.dim.t0) / 170;
   if (dm >= 0 && dm < 1) {
     g.fillStyle = `rgba(3, 8, 22, ${look.dim.k * (1 - dm)})`;
     g.fillRect(-8, -8, s.w + 16, s.h + 16);
   }
-  look.trails = look.trails.filter(
-    (t) => now - t.t0 < (t.thin ? THIN.ms : TRAIL_MS)
-  );
+  look.trails = look.trails.filter((t) => now - t.t0 < THIN.ms);
   look.trails.forEach((t) => drawTrail(g, t, now));
   look.marks = look.marks.filter((m) => now - m.t0 < MARK_MS);
   look.marks.forEach((m) => drawMark(g, m, now));
@@ -2412,4 +2392,104 @@ export function draw(
       })
     )
   );
+  drawBuffs(g, s, look, now);
+}
+
+/** 버프 그림 (7×7): 가속 · 무쌍 · 검무 · 역습 · 방어 자세 */
+const BUFF = {
+  chain: [
+    '#..#...',
+    '.#..#..',
+    '..#..#.',
+    '...#..#',
+    '..#..#.',
+    '.#..#..',
+    '#..#...',
+  ],
+  frenzy: [
+    '...#...',
+    '.#.#.#.',
+    '..###..',
+    '#######',
+    '..###..',
+    '.#.#.#.',
+    '...#...',
+  ],
+  rain: [
+    '...#...',
+    '...#...',
+    '...#...',
+    '...#...',
+    '.#####.',
+    '...#...',
+    '...#...',
+  ],
+  zen: [
+    '#.....#',
+    '.#...#.',
+    '..#.#..',
+    '...#...',
+    '..#.#..',
+    '.#...#.',
+    '#.....#',
+  ],
+  guard: [
+    '#######',
+    '#.....#',
+    '#.....#',
+    '#.....#',
+    '.#...#.',
+    '..#.#..',
+    '...#...',
+  ],
+};
+/** 검무 표시가 떠 있는 시간 */
+const RAIN_MS = 700;
+/**
+ * 켜져 있는 버프 (체력 아래 한 줄): 그림 칸과, 그 아래 남은 시간 막대
+ * 가속 (이어서 돌진할 수 있는 틈, 오른쪽 위 점은 지금 단계) · 무쌍 · 검무 (터진 순간 잠깐) · 역습 · 방어 자세 (잡혀 있는 동안, 막대 없음)
+ */
+function drawBuffs(
+  g: CanvasRenderingContext2D,
+  s: Slash,
+  look: Look,
+  now: number
+) {
+  const h = s.hero;
+  if (s.over) return;
+  const on: { pic: string[]; k: number | null; pips?: number }[] = [];
+  if (s.stat.chain && h.chain && (h.st === 'dash' || h.chainT < CHAIN.gap))
+    on.push({
+      pic: BUFF.chain,
+      k: h.st === 'dash' ? 1 : 1 - h.chainT / CHAIN.gap,
+      pips: h.chain,
+    });
+  if (h.free > 0) on.push({ pic: BUFF.frenzy, k: h.free / FRENZY.time });
+  if (now - look.rainAt < RAIN_MS)
+    on.push({ pic: BUFF.rain, k: 1 - (now - look.rainAt) / RAIN_MS });
+  if (h.zen > 0) on.push({ pic: BUFF.zen, k: h.zen / ZEN.time });
+  if (guarding(s)) on.push({ pic: BUFF.guard, k: null });
+  on.forEach((b, i) => {
+    const x = 8 + i * 14;
+    const y = 23;
+    px(g, x, y, '#0a1428', 11, 11);
+    px(g, x + 1, y + 1, '#1d4f86', 9, 9);
+    b.pic.forEach((row, dy) =>
+      [...row].forEach((dot, dx) => {
+        if (dot === '#') px(g, x + 2 + dx, y + 2 + dy, '#ffffff');
+      })
+    );
+    for (let p = 0; p < (b.pips ?? 0); p++)
+      px(g, x + 12, y + 8 - p * 3, '#ffe27a', 1, 2);
+    if (b.k === null) return;
+    px(g, x, y + 12, '#0a1428', 11, 2);
+    px(
+      g,
+      x,
+      y + 12,
+      '#ffe27a',
+      Math.round(11 * Math.max(0, Math.min(1, b.k))),
+      2
+    );
+  });
 }

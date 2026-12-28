@@ -6,13 +6,14 @@
  * - 납도: 겨누지 않고 가만히 있으면 저절로 칼을 넣음 (맞거나 다시 돌진하면 취소), 다 넣는 순간 금 간 적이 모두 깨짐
  * - 점수는 한 번에 깬 수의 제곱 × 10 (기력은 시간이 지나야 참, 깰 때 되찾는 것은 강화로)
  * - 적은 쉴 틈 없이 무리 지어 나오고, 시간이 지날수록 단계 (stage)가 올라 더 많이·빠르게·여러 종류가 나옴
+ *   뒤쪽 단계 (LATE)로 가면 한꺼번에 있는 수·빠르기·불덩이가 끝없이 거세져, 강화를 다 골라도 언젠가는 밀림
  * - 적을 깨면 경험치가 차고 (한 번에 많이 깰수록 더), 가득 차면 레벨이 올라 강화 셋 가운데 하나를 고름 (pick: 고를 때까지 시간이 멈춤)
  * - 둘째 단계부터는 둘레를 내려찍는 적 (kind: 'slam')과 멀리서 불덩이를 쏘는 적 (kind: 'shot')이 섞임
  *   내려찍기는 바닥에 터질 자리 (zones)가 먼저 보이니 밖으로 피하고 (그 적을 베면 사라짐), 불덩이는 피하거나 돌진으로 베어 없앰
- * - 강화는 세 갈래 (LINE: 연속 돌진·이기어검·반격)와 공용으로 나뉘고, 한 갈래를 세 번 고르면 그 갈래의 완성기가 나옴
- *   연속 돌진: 쉬지 않고 이어서 돌진할수록 멀리 나감 (가속) → 완성기 무쌍 (한꺼번에 많이 깨면 잠깐 기력이 안 듦)
- *   이기어검: 떠 있는 얼음 검이 가까운 적에게 날아가 금을 냄 (깨는 것은 납도) → 완성기 검우 (칼을 넣는 순간 모든 검이 날아감)
- *   반격: 내려치기 직전의 적이나 코앞의 불덩이를 돌진으로 베면 패링 (기력을 돌려받음), 대기 자세·불덩이 되돌리기 → 완성기 명경지수 (패링 뒤 다음 돌진이 거저·두 배)
+ * - 강화는 세 갈래 (LINE: 연속 돌진·이기어검·반격)와 공용으로 나뉘고, 한 갈래를 세 번 고르면 그 갈래의 궁극기가 나옴
+ *   연속 돌진: 쉬지 않고 이어서 돌진할수록 멀리 나감 (가속) → 궁극기 무쌍 (한꺼번에 많이 깨면 잠깐 기력이 안 듦)
+ *   이기어검: 떠 있는 얼음 검이 가까운 적에게 날아가 금을 냄 (깨는 것은 납도) → 궁극기 검무 (칼을 넣는 순간 모든 검이 날아감)
+ *   반격: 내려치기 직전의 적이나 코앞의 불덩이를 돌진으로 베면 패링 (기력을 돌려받음), 방어 자세·탄 반사 → 궁극기 역습 (패링 뒤 다음 돌진이 거저·두 배)
  * - 일정 시간마다 보스: 얼지 않고, 벨 때마다 칼금이 남아 칼을 넣으면 그만큼 체력이 깎임 (한 돌진에 한 번만 베임), 그동안에도 졸개는 계속 나옴
  * 자리는 판 위의 점 (발 위치), 시간은 초
  */
@@ -26,6 +27,8 @@ export const KI = 2;
 export const HP = 3;
 /** 금 간 적이 녹기까지 */
 export const THAW = 5;
+/** 칼을 다 넣은 직후 안 맞는 시간 (칼을 빨리 넣게 되면 그만큼 짧아짐: 쉴 새 없이 넣어도 틈은 남게) */
+const BREAK_INV = 0.35;
 /** 칼을 넣는 데 걸리는 시간 */
 export const SHEATHE = 0.4;
 /** 멈춘 뒤 칼을 넣기 시작할 때까지 */
@@ -81,14 +84,34 @@ export const BOSS = {
 /** 단계가 하나 오르는 시간 (초): 오를수록 적이 많이·빠르게·여러 종류로 */
 export const STAGE = 25;
 /** 경험치: 다음 레벨까지 need(레벨)만큼, 한 번에 n마리를 깨면 n + n(n-1)/4, 보스는 boss만큼 더 */
-export const XP = { base: 8, step: 4, boss: 10 };
-export const need = (level: number) => XP.base + (level - 1) * XP.step;
+export const XP = { base: 8, step: 4, steep: 8, more: 0.8, boss: 10 };
+/** 레벨이 오를수록 더 많이 필요, steep 레벨을 넘으면 더 가파르게 (강화를 다 고르는 데 한참 걸리게) */
+export const need = (level: number) =>
+  XP.base +
+  (level - 1) * XP.step +
+  Math.floor(Math.max(0, level - XP.steep) ** 2 * XP.more);
+/**
+ * 뒤쪽 단계 (from 단계를 넘어서부터, 넘은 만큼 = late): 끝없이 거세짐
+ * 한꺼번에 있는 졸개 수 (+cap씩, capMax까지) · 무리 사이 (-every씩, everyMin까지) · 빠르기 (fast 단계부터 +speed씩, speedMax까지) · 불덩이 빠르기 (+shot씩, shotMax까지)
+ */
+export const LATE = {
+  from: 8,
+  cap: 3,
+  capMax: 80,
+  every: 0.02,
+  everyMin: 0.35,
+  fast: 12,
+  speed: 1.5,
+  speedMax: 105,
+  shot: 2,
+  shotMax: 130,
+};
 
 /** 가속: 앞 돌진이 끝나고 gap초 안에 다시 돌진하면 이은 것 · 가장 높은 단계 · 단계마다 늘어나는 거리 (강화 한 번에) */
 export const CHAIN = { gap: 0.6, max: 3, more: 0.14 };
-/** 무쌍: 한 번에 n마리 넘게 깨면 time초 동안 돌진에 기력이 안 듦 */
-export const FRENZY = { n: 5, time: 2 };
-/** 얼음 검: 날아가는 빠르기 · 돌아오는 시간 · 다시 날아갈 때까지 · 주인공에게서 닿는 거리 / 검우: 다시 쓸 때까지 · 닿는 거리 배수 */
+/** 무쌍: 한 번에 n마리 넘게 깨면 time초 동안 돌진에 기력이 안 듦 (켜진 뒤 cool초가 지나야 다시 켜짐) */
+export const FRENZY = { n: 5, time: 2, cool: 8 };
+/** 얼음 검: 날아가는 빠르기 · 돌아오는 시간 · 다시 날아갈 때까지 · 주인공에게서 닿는 거리 / 검무: 다시 쓸 때까지 · 닿는 거리 배수 */
 export const SWORD = {
   speed: 420,
   back: 0.3,
@@ -97,13 +120,13 @@ export const SWORD = {
   rain: 2.5,
   far: 1.6,
 };
-/** 맞받아치기: 내려치기까지 window초 (강화마다 +more) 안 남은 적을 베면 · 불덩이는 돌진을 떠난 자리에서 shot 안의 것 · 뒤에 안 맞는 시간 */
+/** 패링: 내려치기까지 window초 (강화마다 +more) 안 남은 적을 베면 · 불덩이는 돌진을 떠난 자리에서 shot 안의 것 · 뒤에 안 맞는 시간 */
 export const PARRY = { window: 0.2, more: 0.1, shot: 30, inv: 0.5 };
-/** 대기 자세: still초 가만히 서면 잡힘 · 막으면 둘레 r 안을 벰 · 다시 잡을 때까지 (강화마다 -less) */
+/** 방어 자세: still초 가만히 서면 잡힘 · 막으면 둘레 r 안을 벰 · 다시 잡을 때까지 (강화마다 -less) */
 export const STANCE = { still: 1, r: 32, cool: 7, less: 2.5 };
-/** 명경지수: 패링 뒤 time초 안의 다음 돌진은 기력이 안 들고 mult배 멀리 */
+/** 역습: 패링 뒤 time초 안의 다음 돌진은 기력이 안 들고 mult배 멀리 */
 export const ZEN = { time: 0.8, mult: 2 };
-/** 되돌린 불덩이: 빠르기 · 적에 닿는 거리 */
+/** 반사한 불덩이: 빠르기 · 적에 닿는 거리 */
 export const REFLECT = { speed: 170, hit: 9 };
 
 /** 강화: 기력 칸 · 기력 회복 · 깰 때 기력 되찾기 · 돌진 거리 · 칼 넓이 · 빠른 납도 · 늦게 녹음 · 달리기 · 칼바람 · 얼음 파편 · 체력 회복 */
@@ -119,15 +142,15 @@ export const UPGRADES = [
   'gust',
   'shard',
   'heart',
-  // 연속 돌진: 가속 · 무쌍 (완성기)
+  // 연속 돌진: 가속 · 무쌍 (궁극기)
   'chain',
   'frenzy',
-  // 이기어검: 얼음 검 · 더 자주 · 더 멀리 · 검우 (완성기)
+  // 이기어검: 얼음 검 · 더 자주 · 더 멀리 · 검무 (궁극기)
   'sword',
   'volley',
   'range',
   'rain',
-  // 반격: 맞받아치기 · 대기 자세 · 불덩이 되돌리기 · 명경지수 (완성기)
+  // 반격: 패링 · 방어 자세 · 탄 반사 · 역습 (궁극기)
   'parry',
   'stance',
   'reflect',
@@ -149,7 +172,7 @@ export const UP_MAX: Record<Upgrade, number> = {
   heart: 99,
   chain: 2,
   frenzy: 1,
-  sword: 3,
+  sword: 5,
   volley: 2,
   range: 2,
   rain: 1,
@@ -158,7 +181,7 @@ export const UP_MAX: Record<Upgrade, number> = {
   reflect: 1,
   mirror: 1,
 };
-/** 강화의 갈래 (없으면 공용)와 갈래마다의 완성기: 그 갈래의 다른 강화를 CAP_AT번 고르면 나옴 */
+/** 강화의 갈래 (없으면 공용)와 갈래마다의 궁극기: 그 갈래의 다른 강화를 CAP_AT번 고르면 나옴 */
 export const LINES = ['rush', 'blade', 'guard'] as const;
 export type Line = (typeof LINES)[number];
 export const LINE: Partial<Record<Upgrade, Line>> = {
@@ -204,12 +227,12 @@ export type Stat = {
   /** 가속 (고른 횟수)·무쌍 */
   chain: number;
   frenzy: number;
-  /** 얼음 검: 자루 수·다시 날아갈 때까지·닿는 거리·검우 */
+  /** 얼음 검: 자루 수·다시 날아갈 때까지·닿는 거리·검무 */
   swords: number;
   swordEvery: number;
   swordRange: number;
   rain: number;
-  /** 맞받아치기 (내려치기까지 남은 시간, 0 = 없음)·대기 자세 (다시 잡을 때까지, 0 = 없음)·불덩이 되돌리기·명경지수 */
+  /** 패링 (내려치기까지 남은 시간, 0 = 없음)·방어 자세 (다시 잡을 때까지, 0 = 없음)·탄 반사·역습 */
   parry: number;
   stance: number;
   reflect: number;
@@ -280,7 +303,7 @@ export type Shot = {
   y: number;
   vx: number;
   vy: number;
-  /** 되돌린 불덩이: 주인공은 안 맞고 적에 닿으면 금이 감 */
+  /** 반사한 불덩이: 주인공은 안 맞고 적에 닿으면 금이 감 */
   own?: boolean;
 };
 
@@ -321,10 +344,12 @@ export type Ev =
   /** 불덩이를 쏨 · 불덩이를 베어 없앰 */
   | { t: 'shoot'; x: number; y: number }
   | { t: 'pop'; x: number; y: number; back?: boolean }
-  /** 패링 (id: 내려치려던 적, 불덩이면 0) · 대기 자세로 막음 · 무쌍이 켜짐 */
+  /** 패링 (id: 내려치려던 적, 불덩이면 0) · 방어 자세로 막음 · 무쌍이 켜짐 */
   | { t: 'parry'; x: number; y: number; id: number }
   | { t: 'guard'; x: number; y: number; r: number }
   | { t: 'frenzy' }
+  /** 검무: 칼을 넣는 순간 검 n자루가 한꺼번에 날아감 */
+  | { t: 'rain'; n: number }
   /** 터질 자리가 터짐 */
   | { t: 'boom'; x: number; y: number; r: number }
   /** 보스가 나타남 · 칼을 넣어 보스 체력이 n만큼 깎임 (hp: 남은 체력) */
@@ -363,10 +388,11 @@ export type Slash = {
     /** 이어서 돌진한 횟수·마지막 돌진이 끝난 뒤 흐른 시간 */
     chain: number;
     chainT: number;
-    /** 돌진에 기력이 안 드는 남은 시간 (무쌍)·다음 돌진이 거저인 남은 시간 (명경지수) */
+    /** 돌진에 기력이 안 드는 남은 시간 (무쌍)·다음 돌진이 거저인 남은 시간 (역습) */
     free: number;
+    freeCool: number;
     zen: number;
-    /** 가만히 선 시간·대기 자세를 다시 잡을 때까지·이번 돌진에 이미 패링함 */
+    /** 가만히 선 시간·방어 자세를 다시 잡을 때까지·이번 돌진에 이미 패링함 */
     stillT: number;
     guardCool: number;
     parried: boolean;
@@ -382,7 +408,7 @@ export type Slash = {
   foes: Foe[];
   shots: Shot[];
   zones: Zone[];
-  /** 떠 있는 얼음 검·검우를 다시 쓸 때까지 */
+  /** 떠 있는 얼음 검·검무를 다시 쓸 때까지 */
   swords: Sword[];
   rainT: number;
   /** 돌진한 횟수 (보스가 한 돌진에 한 번만 베이게)·지금까지 나온 보스 수 */
@@ -428,6 +454,7 @@ export function newSlash(w: number, h: number, seed: number): Slash {
       chain: 0,
       chainT: 9,
       free: 0,
+      freeCool: 0,
       zen: 0,
       stillT: 0,
       guardCool: 0,
@@ -478,12 +505,12 @@ const nextStage = (g: Slash) =>
           1
       )
     : 1;
-/** 지금 돌진하면 갈 수 있는 가장 먼 거리: 이을수록 (가속)·패링 직후 (명경지수) 길어짐 */
+/** 지금 돌진하면 갈 수 있는 가장 먼 거리: 이을수록 (가속)·패링 직후 (역습) 길어짐 */
 export const dashMax = (g: Slash) =>
   g.stat.dash *
   (1 + (nextStage(g) - 1) * CHAIN.more * g.stat.chain) *
   (g.hero.zen > 0 ? ZEN.mult : 1);
-/** 대기 자세가 잡혔는지: 다음 한 대를 막음 */
+/** 방어 자세가 잡혔는지: 다음 한 대를 막음 */
 export const guarding = (g: Slash) =>
   g.stat.stance > 0 &&
   g.hero.guardCool <= 0 &&
@@ -543,7 +570,7 @@ export function dash(g: Slash, dx: number, dy: number, len: number): boolean {
     return true;
   }
   const to = dashTo(g, dx, dy, len);
-  // 무쌍·명경지수 중에는 기력이 안 듦
+  // 무쌍·역습 중에는 기력이 안 듦
   const free = h.free > 0 || h.zen > 0;
   if (!to || (!free && h.ki < 1)) return false;
   const stage = nextStage(g);
@@ -583,7 +610,7 @@ export function move(g: Slash, x: number, y: number): boolean {
 
 /**
  * 적을 벰: 금이 가서 얼어붙고 내려찍으려던 자리도 사라짐, 보스는 칼금만 하나 남음 (같은 돌진에 이미 베였으면 false)
- * by: 돌진이 아닌 것 (얼음 검·되돌린 불덩이·대기 자세)에 베였으면 그 방향, 보스도 그때마다 칼금이 남음
+ * by: 돌진이 아닌 것 (얼음 검·반사한 불덩이·방어 자세)에 베였으면 그 방향, 보스도 그때마다 칼금이 남음
  */
 function crack(g: Slash, f: Foe, by?: { dx: number; dy: number }) {
   if (f.kind === 'boss') {
@@ -600,7 +627,7 @@ function crack(g: Slash, f: Foe, by?: { dx: number; dy: number }) {
   return true;
 }
 
-/** 패링: 기력 한 칸을 돌려받고 잠깐 안 맞음 (한 돌진에 한 번), 명경지수가 있으면 다음 돌진이 거저 */
+/** 패링: 기력 한 칸을 돌려받고 잠깐 안 맞음 (한 돌진에 한 번), 역습이 있으면 다음 돌진이 거저 */
 function parry(g: Slash, x: number, y: number, id: number) {
   const h = g.hero;
   if (!g.stat.parry || h.parried) return;
@@ -642,7 +669,7 @@ function cutPath(g: Slash, ax: number, ay: number, bx: number, by: number) {
     if (Math.hypot(b.x - h.x0, b.y - h.y0) < PARRY.shot) parry(g, b.x, b.y, 0);
     g.ev.push({ t: 'pop', x: b.x, y: b.y, back: !!g.stat.reflect });
     if (!g.stat.reflect) return false;
-    // 되돌리기: 가장 가까운 적에게 (없으면 온 쪽으로) 날아감
+    // 탄 반사: 가장 가까운 적에게 (없으면 온 쪽으로) 날아감
     const f = nearest(g, b.x, b.y, 1e9);
     const d = Math.hypot(b.vx, b.vy) || 1;
     const tx = f ? f.x - b.x : -b.vx / d;
@@ -673,11 +700,11 @@ function breakAll(g: Slash) {
   }
   g.foes = g.foes.filter((f) => !foes.includes(f));
   g.hero.ki = Math.min(g.stat.ki, g.hero.ki + g.stat.regain);
-  g.hero.inv = Math.max(g.hero.inv, 0.35);
+  g.hero.inv = Math.max(g.hero.inv, (BREAK_INV * g.stat.sheathe) / SHEATHE);
   // 칼을 넣으면 이어 온 돌진은 처음부터
   g.hero.chain = 0;
   const n = foes.length;
-  // 검우: 칼을 넣는 순간 곁에 있던 검이 모두 날아감
+  // 검무: 칼을 넣는 순간 곁에 있던 검이 모두 날아감
   if (g.stat.rain && g.rainT <= 0) {
     const sent: number[] = [];
     for (const w of g.swords) {
@@ -690,12 +717,16 @@ function breakAll(g: Slash) {
       sent.push(f.id);
       launch(g, w, f);
     }
-    if (sent.length) g.rainT = SWORD.rain;
+    if (sent.length) {
+      g.rainT = SWORD.rain;
+      g.ev.push({ t: 'rain', n: sent.length });
+    }
   }
   if (!n) return;
   // 무쌍: 한꺼번에 많이 깨면 잠깐 돌진에 기력이 안 듦
-  if (g.stat.frenzy && n >= FRENZY.n) {
+  if (g.stat.frenzy && n >= FRENZY.n && g.hero.freeCool <= 0) {
     g.hero.free = FRENZY.time;
+    g.hero.freeCool = FRENZY.cool;
     g.ev.push({ t: 'frenzy' });
   }
   const score = n * n * 10 + bonus;
@@ -720,8 +751,9 @@ function stepHero(g: Slash, dt: number, aiming: boolean) {
   const h = g.hero;
   h.inv = Math.max(0, h.inv - dt);
   h.free = Math.max(0, h.free - dt);
+  h.freeCool = Math.max(0, h.freeCool - dt);
   h.guardCool = Math.max(0, h.guardCool - dt);
-  // 대기 자세: 돌진하거나 달리면 풀림
+  // 방어 자세: 돌진하거나 달리면 풀림
   h.stillT = h.st === 'dash' || g.going ? 0 : h.stillT + dt;
   if (h.st === 'dash') {
     const d = Math.hypot(h.tx - h.x, h.ty - h.y);
@@ -808,7 +840,7 @@ function hurt(g: Slash, by: { x: number; y: number }, fire = false) {
   const h = g.hero;
   if (h.st === 'dash' || h.inv > 0) return;
   if (guarding(g)) {
-    // 대기 자세: 한 대를 막고 둘레의 적을 벰
+    // 방어 자세: 한 대를 막고 둘레의 적을 벰
     h.guardCool = g.stat.stance;
     h.stillT = 0;
     h.inv = 0.6;
@@ -858,6 +890,11 @@ function zone(g: Slash, x: number, y: number, r: number, t: number, by = 0) {
   g.zones.push({ id: ++g.ids, x, y, r, t, of: t, by });
 }
 
+/** 뒤쪽 단계에서 넘은 만큼 */
+const late = (g: Slash) => Math.max(0, g.stage - LATE.from);
+const shotSpeed = (g: Slash) =>
+  Math.min(LATE.shotMax, SHOOTER.speed + late(g) * LATE.shot);
+
 /** (x, y)에서 (tx, ty)쪽으로 불덩이 */
 function shoot(g: Slash, x: number, y: number, tx: number, ty: number) {
   const d = Math.hypot(tx - x, ty - y) || 1;
@@ -865,8 +902,8 @@ function shoot(g: Slash, x: number, y: number, tx: number, ty: number) {
     id: ++g.ids,
     x,
     y,
-    vx: ((tx - x) / d) * SHOOTER.speed,
-    vy: ((ty - y) / d) * SHOOTER.speed,
+    vx: ((tx - x) / d) * shotSpeed(g),
+    vy: ((ty - y) / d) * shotSpeed(g),
   });
 }
 
@@ -1033,7 +1070,7 @@ function stepShots(g: Slash, dt: number) {
     b.y += b.vy * dt;
     if (b.x < -8 || b.x > g.w + 8 || b.y < -8 || b.y > g.h + 8) return false;
     if (b.own) {
-      // 되돌린 불덩이: 닿은 적에 금이 감
+      // 반사한 불덩이: 닿은 적에 금이 감
       const d = Math.hypot(b.vx, b.vy) || 1;
       for (const f of g.foes)
         if (
@@ -1112,7 +1149,7 @@ function stepSwords(g: Slash, dt: number) {
   }
 }
 
-/** 갈래에서 (완성기 말고) 고른 횟수 */
+/** 갈래에서 (궁극기 말고) 고른 횟수 */
 export const lineCount = (g: Slash, line: Line) =>
   UPGRADES.reduce(
     (n, u) => n + (LINE[u] === line && CAP[line] !== u ? g.ups[u] : 0),
@@ -1121,8 +1158,8 @@ export const lineCount = (g: Slash, line: Line) =>
 
 /**
  * 고를 수 있는 강화 셋 (다 고른 강화는 빠짐, 체력 회복은 닳았을 때만)
- * - 완성기는 그 갈래를 CAP_AT번 고른 뒤에, 검을 다루는 강화는 검이 있어야 나옴
- * - 이미 고른 갈래의 강화와 완성기가 더 잘 나옴 (빌드를 이어 갈 수 있게)
+ * - 궁극기는 그 갈래를 CAP_AT번 고른 뒤에, 검을 다루는 강화는 검이 있어야 나옴
+ * - 이미 고른 갈래의 강화와 궁극기가 더 잘 나옴 (빌드를 이어 갈 수 있게)
  */
 function roll(g: Slash) {
   const pool = UPGRADES.filter((u) => {
@@ -1298,9 +1335,12 @@ function spawn(g: Slash, dt: number) {
     g.ev.push({ t: 'boss', n: g.bosses });
     return;
   }
-  g.spawnT = Math.max(0.7, 1.7 - g.stage * 0.12);
-  // 졸개는 한꺼번에 서른까지만
-  if (g.foes.length >= 30) return;
+  g.spawnT = Math.max(
+    LATE.everyMin,
+    Math.max(0.7, 1.7 - g.stage * 0.12) - late(g) * LATE.every
+  );
+  // 졸개는 한꺼번에 서른까지만 (뒤쪽 단계로 갈수록 더)
+  if (g.foes.length >= Math.min(LATE.capMax, 30 + late(g) * LATE.cap)) return;
   const n = 3 + Math.floor(g.stage / 2);
   // 쏘는 적·내려찍는 적은 둘째 단계부터 섞이고, 단계가 높을수록 자주·한꺼번에 여럿
   const count = (kind: Foe['kind']) =>
@@ -1314,7 +1354,12 @@ function spawn(g: Slash, dt: number) {
     const f = born(
       p,
       0.6 + g.rand() * 0.3,
-      Math.min(70, 34 + g.stage * 3) * (0.85 + g.rand() * 0.3)
+      Math.min(
+        LATE.speedMax,
+        Math.min(70, 34 + g.stage * 3) +
+          Math.max(0, g.stage - LATE.fast) * LATE.speed
+      ) *
+        (0.85 + g.rand() * 0.3)
     );
     if (g.stage >= SLAM.stage) {
       const roll = g.rand();

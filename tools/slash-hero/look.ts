@@ -4,7 +4,7 @@
  * 주소에 ?shot 을 붙이면 다른 판: 불덩이를 쏘는 적 → 피하기 → 불덩이 베기 → 칼바람·얼음 파편
  * 주소에 ?boss 를 붙이면 또 다른 판: 내려찍는 적의 터질 자리 → 보스 (내려찍기·사방 불덩이·잇달아 떨어뜨리기, 베고 칼 넣기)
  * 주소에 ?fx 를 붙이면 연출 모음: 눈바람 → 여섯 콤보 (칼빛·느려짐) → 강화 고르기 → 내려찍기에 맞음 (불기둥·자국·불붙음·위기 표시) → 보스 등장 → 보스 깨짐
- * 주소에 ?build=rush | blade | guard 를 붙이면 빌드 장면: 가속으로 세 번 이어 돌진 (일섬) · 얼음 검 셋이 날아가 금을 냄 · 내려치기 직전에 베어 패링
+ * 주소에 ?build=rush | blade | guard 를 붙이면 빌드 장면 (rush에 &plain 을 더하면 가속 없이): 가속으로 세 번 이어 돌진 (일섬) · 얼음 검 다섯이 날아가 금을 냄 · 내려치기 직전에 베어 패링
  * 주소에 ?hint 를 붙이면 베어 놓고 멈추지 않을 때: 발밑 진의 꽃잎이 회색이다가, 멈추면 시계 방향으로 하얗게 참
  * 주소에 ?clip=씨앗&part=0 (~4)을 붙이면 첫 화면 미리보기 (src/screens/preview/slash.webp)용 장면: 저절로 노는 판을 0.1초마다, 한 번에 16장씩 (찍는 법은 ART.md)
  */
@@ -28,9 +28,15 @@ const H = 208;
 const q = new URLSearchParams(location.search);
 /** 한 칸에 담는 넓이 (게임 점)·그리는 배율: 주인공 둘레만 크게, 주소에 ?full 을 붙이면 판 전체를 절반 크기로 */
 const FULL = q.has('full');
-const VIEW = FULL ? { w: W, h: H } : { w: 124, h: 78 };
-const SCALE = FULL ? 0.5 : 1;
-const COLS = FULL ? 2 : 3;
+/** 주소에 ?cam=x,y,w,h 를 붙이면 주인공을 따라가지 않고 그 자리만 (scale: 배율, cols: 한 줄 칸 수, shots: 찍을 때들) */
+const CAM = q.get('cam')?.split(',').map(Number) ?? null;
+const VIEW = CAM
+  ? { w: CAM[2], h: CAM[3] }
+  : FULL
+    ? { w: W, h: H }
+    : { w: 124, h: 78 };
+const SCALE = Number(q.get('scale')) || (FULL ? 0.5 : 1);
+const COLS = Number(q.get('cols')) || (FULL ? 2 : 3);
 const FROM = Number(q.get('from') ?? 0);
 const TO = Number(q.get('to') ?? 12000);
 const STEP = Number(q.get('step') ?? 0);
@@ -165,6 +171,12 @@ async function main() {
   await new Promise((r) => setTimeout(r, 50));
   if (q.has('clip'))
     return clip(Number(q.get('clip')), Number(q.get('part') ?? 0));
+  // 주소에 ?floor 를 붙이면 바닥 그림만 (판 크기 그대로, 한 점 = 한 픽셀)
+  if (q.has('floor')) {
+    document.body.style.margin = '0';
+    document.body.replaceChildren(newLook(W, H).floor);
+    return;
+  }
   const s = newSlash(W, H, 1);
   // 저절로 나오는 적 없이 정한 적만
   s.spawnT = 1e9;
@@ -176,19 +188,21 @@ async function main() {
   const g = cv.getContext('2d')!;
   g.imageSmoothingEnabled = false;
 
-  const shots = STEP
-    ? Array.from(
-        { length: Math.ceil((TO - FROM) / STEP) },
-        (_, k) => FROM + k * STEP
-      )
-    : SHOTS.filter((t) => t >= FROM && t <= TO);
+  const shots = q.get('shots')
+    ? q.get('shots')!.split(',').map(Number)
+    : STEP
+      ? Array.from(
+          { length: Math.ceil((TO - FROM) / STEP) },
+          (_, k) => FROM + k * STEP
+        )
+      : SHOTS.filter((t) => t >= FROM && t <= TO);
   const out = document.getElementById('out') as HTMLCanvasElement;
   const tw = VIEW.w * ZOOM * SCALE;
   const th = VIEW.h * ZOOM * SCALE;
   out.width = COLS * tw;
   out.height = Math.ceil(shots.length / COLS) * th;
   const o = out.getContext('2d')!;
-  o.imageSmoothingEnabled = FULL;
+  o.imageSmoothingEnabled = SCALE !== 1;
 
   /** 때마다 할 일 */
   const first: [number, () => void][] = [
@@ -320,7 +334,9 @@ async function main() {
       [
         900,
         () => {
-          take('chain', 'chain', 'ki');
+          // ?plain 을 붙이면 가속 없이 (기본 칼빛과 견줄 때)
+          if (q.has('plain')) take('ki', 'ki');
+          else take('chain', 'chain', 'ki');
           s.hero.x = 60;
           s.hero.y = 150;
           for (const [k, x, y] of [
@@ -337,13 +353,54 @@ async function main() {
       ],
       [1100, () => dash(s, 1, -0.1, 60)],
       [1330, () => dash(s, -0.5, -0.9, 70)],
-      [1590, () => dash(s, 1, 0.12, 200)],
+      [1590, () => dash(s, 1, 0.12, Number(q.get('len')) || 200)],
+    ],
+    buffs: [
+      [
+        900,
+        () => {
+          take(
+            'chain',
+            'frenzy',
+            'stance',
+            'sword',
+            'sword',
+            'rain',
+            'parry',
+            'mirror'
+          );
+          s.hero.x = 70;
+          s.hero.y = 70;
+          s.hero.inv = 1e9;
+          for (let k = 0; k < 6; k++)
+            s.foes.push(still(foe(k + 1, 100 + k * 12, 70 + (k % 2) * 5)));
+        },
+      ],
+      [1100, () => dash(s, 1, 0, 100)],
+    ],
+    counter: [
+      [
+        900,
+        () => {
+          take('parry', 'mirror', 'reflect', 'sword', 'sword', 'rain');
+          s.hero.x = 80;
+          s.hero.y = 80;
+          for (const w of s.swords) w.t = 99;
+          s.foes.push(
+            { ...foe(1, 112, 80, 'wind'), t: 0.45, face: -1 },
+            still(foe(2, 150, 60)),
+            still(foe(3, 160, 100))
+          );
+          s.shots.push({ id: 99, x: 125, y: 84, vx: -40, vy: 0 });
+        },
+      ],
+      [1245, () => dash(s, 1, 0.05, 60)],
     ],
     blade: [
       [
         900,
         () => {
-          take('sword', 'sword', 'sword');
+          take('sword', 'sword', 'sword', 'sword', 'sword');
           s.foes.push(
             still(foe(1, 225, 96)),
             still(foe(2, 232, 122)),
@@ -401,8 +458,10 @@ async function main() {
     while (shot < shots.length && t >= shots[shot]) {
       const x = (shot % COLS) * tw;
       const y = Math.floor(shot / COLS) * th;
-      const sx = Math.max(0, Math.min(W - VIEW.w, s.hero.x - VIEW.w / 2));
-      const sy = Math.max(0, Math.min(H - VIEW.h, s.hero.y - VIEW.h + 22));
+      const sx =
+        CAM?.[0] ?? Math.max(0, Math.min(W - VIEW.w, s.hero.x - VIEW.w / 2));
+      const sy =
+        CAM?.[1] ?? Math.max(0, Math.min(H - VIEW.h, s.hero.y - VIEW.h + 22));
       o.drawImage(
         cv,
         Math.round(sx) * ZOOM,
