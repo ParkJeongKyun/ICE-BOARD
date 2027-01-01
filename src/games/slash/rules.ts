@@ -11,7 +11,7 @@
  * - 둘째 단계부터는 둘레를 내려찍는 적 (kind: 'slam')과 멀리서 불덩이를 쏘는 적 (kind: 'shot')이 섞임
  *   내려찍기는 바닥에 터질 자리 (zones)가 먼저 보이니 밖으로 피하고 (그 적을 베면 사라짐), 불덩이는 피하거나 돌진으로 베어 없앰
  * - 강화는 세 갈래 (LINE: 연속 돌진·이기어검·반격)와 공용으로 나뉘고, 한 갈래를 세 번 고르면 그 갈래의 궁극기가 나옴
- *   연속 돌진: 쉬지 않고 이어서 돌진할수록 멀리 나감 (가속) → 궁극기 무쌍 (한꺼번에 많이 깨면 잠깐 기력이 안 듦)
+ *   연속 돌진: 쉬지 않고 이어서 돌진할수록 멀리 나감 (가속), 금 간 적을 한 번 더 베면 바로 깨짐 (쇄빙) → 궁극기 무쌍 (한꺼번에 많이 깨면 잠깐 기력이 안 듦)
  *   이기어검: 떠 있는 얼음 검이 가까운 적에게 날아가 금을 냄 (깨는 것은 납도) → 궁극기 검무 (칼을 넣는 순간 모든 검이 날아감)
  *   반격: 내려치기 직전의 적이나 코앞의 불덩이를 돌진으로 베면 패링 (기력을 돌려받음), 방어 자세·탄 반사 → 궁극기 역습 (패링 뒤 다음 돌진이 거저·두 배)
  * - 일정 시간마다 보스: 얼지 않고, 벨 때마다 칼금이 남아 칼을 넣으면 그만큼 체력이 깎임 (한 돌진에 한 번만 베임), 그동안에도 졸개는 계속 나옴
@@ -68,7 +68,7 @@ export const SLAM = { stage: 2, near: 30, r: 34, cast: 0.85, rest: 0.8 };
  * pause: 기술 사이 쉼 (나올 때마다 짧아짐) · score: 잡으면 더하는 점수
  */
 export const BOSS = {
-  every: 90,
+  every: 60,
   hp: 4,
   body: 12,
   speed: 20,
@@ -84,20 +84,18 @@ export const BOSS = {
 /** 단계가 하나 오르는 시간 (초): 오를수록 적이 많이·빠르게·여러 종류로 */
 export const STAGE = 25;
 /** 경험치: 다음 레벨까지 need(레벨)만큼, 한 번에 n마리를 깨면 n + n(n-1)/4, 보스는 boss만큼 더 */
-export const XP = { base: 8, step: 4, steep: 8, more: 0.8, boss: 10 };
-/** 레벨이 오를수록 더 많이 필요, steep 레벨을 넘으면 더 가파르게 (강화를 다 고르는 데 한참 걸리게) */
+export const XP = { base: 10, step: 8, more: 2, boss: 10 };
+/** 레벨이 높을수록 훨씬 더 많이 필요 (레벨의 제곱만큼 늘어남: 강화를 다 고르는 데 한참 걸리게) */
 export const need = (level: number) =>
-  XP.base +
-  (level - 1) * XP.step +
-  Math.floor(Math.max(0, level - XP.steep) ** 2 * XP.more);
+  XP.base + (level - 1) * XP.step + Math.floor((level - 1) ** 2 * XP.more);
+/** 졸개: 한 무리의 수 (단계마다 +more)·한꺼번에 있는 수 (단계마다 +cap씩, capMax까지) */
+export const CROWD = { group: 3, more: 0.7, base: 26, cap: 4, capMax: 90 };
 /**
  * 뒤쪽 단계 (from 단계를 넘어서부터, 넘은 만큼 = late): 끝없이 거세짐
- * 한꺼번에 있는 졸개 수 (+cap씩, capMax까지) · 무리 사이 (-every씩, everyMin까지) · 빠르기 (fast 단계부터 +speed씩, speedMax까지) · 불덩이 빠르기 (+shot씩, shotMax까지)
+ * 무리 사이 (-every씩, everyMin까지) · 빠르기 (fast 단계부터 +speed씩, speedMax까지) · 불덩이 빠르기 (+shot씩, shotMax까지)
  */
 export const LATE = {
   from: 8,
-  cap: 3,
-  capMax: 80,
   every: 0.02,
   everyMin: 0.35,
   fast: 12,
@@ -142,8 +140,9 @@ export const UPGRADES = [
   'gust',
   'shard',
   'heart',
-  // 연속 돌진: 가속 · 무쌍 (궁극기)
+  // 연속 돌진: 가속 · 쇄빙 · 무쌍 (궁극기)
   'chain',
+  'smash',
   'frenzy',
   // 이기어검: 얼음 검 · 더 자주 · 더 멀리 · 검무 (궁극기)
   'sword',
@@ -171,6 +170,7 @@ export const UP_MAX: Record<Upgrade, number> = {
   shard: 2,
   heart: 99,
   chain: 2,
+  smash: 1,
   frenzy: 1,
   sword: 5,
   volley: 2,
@@ -189,6 +189,7 @@ export const LINE: Partial<Record<Upgrade, Line>> = {
   flow: 'rush',
   surge: 'rush',
   chain: 'rush',
+  smash: 'rush',
   frenzy: 'rush',
   sword: 'blade',
   volley: 'blade',
@@ -224,8 +225,9 @@ export type Stat = {
   gust: number;
   /** 얼음 파편: 깨진 적 둘레의 적에 금이 감 (반지름, 0 = 없음) */
   shard: number;
-  /** 가속 (고른 횟수)·무쌍 */
+  /** 가속 (고른 횟수)·쇄빙 (금 간 적을 돌진으로 한 번 더 베면 바로 깨짐)·무쌍 */
   chain: number;
+  smash: number;
   frenzy: number;
   /** 얼음 검: 자루 수·다시 날아갈 때까지·닿는 거리·검무 */
   swords: number;
@@ -251,6 +253,7 @@ const baseStat = (): Stat => ({
   gust: 0,
   shard: 0,
   chain: 0,
+  smash: 0,
   frenzy: 0,
   swords: 0,
   swordEvery: SWORD.every,
@@ -278,11 +281,13 @@ export type Foe = {
   kind: 'club' | 'shot' | 'slam' | 'boss';
   /** 쏘는 적·보스: 다음에 쏠 (기술을 쓸) 때까지 */
   cool: number;
-  /** 보스: 남은 체력 · 칼을 넣으면 깎일 칼금 수 · 다음에 쓸 기술 차례 · 마지막으로 베인 돌진 (한 돌진에 한 번만 베임) */
+  /** 보스: 남은 체력 · 칼을 넣으면 깎일 칼금 수 · 다음에 쓸 기술 차례 / 마지막으로 베인 돌진 (보스는 한 돌진에 한 번만 베이고, 졸개는 금 간 그 돌진에는 쇄빙으로 깨지지 않음) */
   hp: number;
   marks: number;
   act: number;
   hit: number;
+  /** 쇄빙: 금 간 채로 한 번 더 베여, 이번 돌진이 끝나면 깨짐 */
+  due?: boolean;
 };
 
 /** 곧 터질 자리 (광역기): 가운데·반지름·남은 시간·처음 시간·만든 적 (그 적이 베이면 사라짐, 보스 것은 0) */
@@ -337,7 +342,8 @@ export type Ev =
     }
   /** 적에 금이 감 (dx, dy: 돌진이 아닌 것에 베였으면 그 방향) */
   | { t: 'cut'; x: number; y: number; dx?: number; dy?: number }
-  | { t: 'break'; foes: Foe[]; score: number }
+  /** 적이 깨짐 (dash: 칼을 넣어서가 아니라 쇄빙으로, 돌진이 끝나며) */
+  | { t: 'break'; foes: Foe[]; score: number; dash?: boolean }
   | { t: 'strike'; x: number; y: number }
   /** 칼바람이 퍼짐 */
   | { t: 'gust'; x: number; y: number; r: number }
@@ -551,10 +557,18 @@ const canCut = (f: Foe) =>
 const reachOf = (g: Slash, f: Foe) =>
   g.stat.reach + (f.kind === 'boss' ? BOSS.body : 0);
 
-/** 지금 자리에서 (x, y)로 돌진하면 새로 베일 적 (겨눌 때 표시) */
+/** 쇄빙으로 깰 수 있는 적: 앞선 돌진 (이나 얼음 검 따위)에 이미 금이 간 졸개 */
+const canSmash = (g: Slash, f: Foe) =>
+  g.stat.smash > 0 &&
+  f.st === 'cracked' &&
+  !f.due &&
+  f.hit !== g.dashes + (g.hero.st === 'dash' ? 0 : 1);
+/** 지금 자리에서 (x, y)로 돌진하면 새로 베일 (쇄빙이면 깨질) 적 (겨눌 때 표시) */
 export const onPath = (g: Slash, x: number, y: number) =>
   g.foes.filter(
-    (f) => canCut(f) && toPath(f, g.hero.x, g.hero.y, x, y) < reachOf(g, f)
+    (f) =>
+      (canCut(f) || canSmash(g, f)) &&
+      toPath(f, g.hero.x, g.hero.y, x, y) < reachOf(g, f)
   );
 /** 칼을 넣으면 깨질 것이 있는지 (금 간 적, 칼금이 남은 보스) */
 export const pending = (g: Slash) =>
@@ -618,6 +632,7 @@ function crack(g: Slash, f: Foe, by?: { dx: number; dy: number }) {
     if (!by) f.hit = g.dashes;
     f.marks++;
   } else {
+    if (!by) f.hit = g.dashes;
     f.st = 'cracked';
     f.t = g.stat.thaw;
     f.cut = ++g.cuts;
@@ -655,8 +670,15 @@ function nearest(g: Slash, x: number, y: number, far: number, skip?: number[]) {
 function cutPath(g: Slash, ax: number, ay: number, bx: number, by: number) {
   const h = g.hero;
   for (const f of g.foes) {
-    if (!canCut(f)) continue;
     if (toPath(f, ax, ay, bx, by) >= reachOf(g, f)) continue;
+    // 쇄빙: 이미 금 간 적은 이번 돌진이 끝날 때 깨짐
+    if (canSmash(g, f)) {
+      f.due = true;
+      h.n++;
+      g.ev.push({ t: 'cut', x: f.x, y: f.y });
+      continue;
+    }
+    if (!canCut(f)) continue;
     // 내려치기 직전이었으면 패링
     const late = f.st === 'wind' && f.t <= g.stat.parry;
     if (!crack(g, f)) continue;
@@ -729,11 +751,17 @@ function breakAll(g: Slash) {
     g.hero.freeCool = FRENZY.cool;
     g.ev.push({ t: 'frenzy' });
   }
+  shatter(g, foes, bonus);
+}
+
+/** 적들이 깨짐 (이미 판에서 뺀 것들): 점수·경험치, 얼음 파편 (dash: 쇄빙으로 깨짐) */
+function shatter(g: Slash, foes: Foe[], bonus: number, dash = false) {
+  const n = foes.length;
   const score = n * n * 10 + bonus;
   g.score += score;
   g.kills += n;
   g.most = Math.max(g.most, n);
-  g.ev.push({ t: 'break', foes, score });
+  g.ev.push({ t: 'break', foes, score, ...(dash && { dash }) });
   // 경험치: 한꺼번에 많이 깰수록 더 많이, 가득 차면 강화를 고를 차례
   g.xp += n + (n * (n - 1)) / 4 + (bonus ? XP.boss : 0);
   levelUp(g);
@@ -789,6 +817,12 @@ function stepHero(g: Slash, dt: number, aiming: boolean) {
       n: h.n,
       st: h.chain,
     });
+    // 쇄빙: 금 간 채로 다시 베인 적이 깨짐 (칼을 넣은 게 아니어서 기력·무쌍·검무와는 무관)
+    const due = g.foes.filter((f) => f.due).sort((p, q) => p.cut - q.cut);
+    if (due.length) {
+      g.foes = g.foes.filter((f) => !f.due);
+      shatter(g, due, 0, true);
+    }
     const q = g.queued;
     g.queued = null;
     if (q) dash(g, q.dx, q.dy, q.len);
@@ -1244,6 +1278,9 @@ export function choose(g: Slash, k: number): boolean {
     case 'chain':
       s.chain++;
       break;
+    case 'smash':
+      s.smash = 1;
+      break;
     case 'frenzy':
       s.frenzy = 1;
       break;
@@ -1339,9 +1376,10 @@ function spawn(g: Slash, dt: number) {
     LATE.everyMin,
     Math.max(0.7, 1.7 - g.stage * 0.12) - late(g) * LATE.every
   );
-  // 졸개는 한꺼번에 서른까지만 (뒤쪽 단계로 갈수록 더)
-  if (g.foes.length >= Math.min(LATE.capMax, 30 + late(g) * LATE.cap)) return;
-  const n = 3 + Math.floor(g.stage / 2);
+  // 한꺼번에 있는 졸개 수에는 끝이 있음 (단계가 오를수록 늘어남)
+  if (g.foes.length >= Math.min(CROWD.capMax, CROWD.base + g.stage * CROWD.cap))
+    return;
+  const n = CROWD.group + Math.floor(g.stage * CROWD.more);
   // 쏘는 적·내려찍는 적은 둘째 단계부터 섞이고, 단계가 높을수록 자주·한꺼번에 여럿
   const count = (kind: Foe['kind']) =>
     g.foes.filter((q) => q.kind === kind).length;

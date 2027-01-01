@@ -14,6 +14,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { L } from '../../app/i18n';
 import { loadSlashBest, saveSlashBest } from '../../app/store';
+import { preloadSlashArt } from './worldArt';
+import { SkillIcon } from './SkillIcon';
+import { skillAccent } from './skillIcons';
 import {
   bossSound,
   boomSound,
@@ -136,6 +139,13 @@ const Cards = styled.div`
     line-height: 1.35;
     white-space: normal;
   }
+  .skill-icon {
+    display: block;
+    flex: none;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 0.15em;
+  }
   small {
     font-size: 0.78em;
     opacity: 0.8;
@@ -147,16 +157,33 @@ const Cards = styled.div`
   }
   /* 갈래 이름표 (연속 돌진·이기어검·반격): 공용 강화에는 없음 */
   .line {
+    align-self: center;
     font-size: 0.68em;
     padding: 0.05em 0.5em;
     border: 1px solid currentColor;
-    opacity: 0.75;
+    opacity: 0.9;
   }
   ${PHONE} {
     flex-direction: column;
     button {
-      width: 15em;
-      padding: 0.6em 0.5em;
+      position: relative;
+      width: min(20em, 82vw);
+      min-height: 5.4em;
+      padding: 0.6em 0.7em 0.6em 4.3em;
+      text-align: left;
+      align-items: stretch;
+      .line {
+        align-self: flex-start;
+      }
+      .skill-icon {
+        position: absolute;
+        left: 0.65em;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 48px;
+        height: 48px;
+        margin: 0;
+      }
     }
   }
 `;
@@ -233,11 +260,31 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
   const [dialog, ask] = useConfirm();
   /** 처음엔 조작법 창을 띄우고 멈춰 있음 */
   const [intro, setIntro] = useState(true);
+  const [artState, setArtState] = useState<'loading' | 'ready' | 'error'>(
+    'loading'
+  );
+  const [artAttempt, setArtAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setArtState('loading');
+    preloadSlashArt().then(
+      () => {
+        if (active) setArtState('ready');
+      },
+      () => {
+        if (active) setArtState('error');
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [artAttempt]);
   const [paused, setPaused] = useState(false);
   /** 강화를 고르는 창이 떠 있음 */
   const [picking, setPicking] = useState(false);
   const pausedRef = useRef(false);
-  pausedRef.current = paused || intro || rules || settings || picking;
+  pausedRef.current =
+    paused || intro || rules || settings || picking || artState !== 'ready';
   const introRef = useRef(true);
   introRef.current = intro;
   /** 쓰러지는 모습을 보여 준 뒤에 결과 창을 띄움 */
@@ -361,7 +408,7 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
           else if (e.t === 'slash' && e.n) buzz(12);
           else if (e.t === 'break') {
             const n = e.foes.length;
-            sheatheSound(n, Math.min(BREAK_GAP, 520 / n) / 1000);
+            sheatheSound(n, Math.min(BREAK_GAP, 520 / n) / 1000, !e.dash);
             buzz(Math.min(60, 20 + n * 5));
           } else if (e.t === 'hurt') {
             hurtSound();
@@ -702,13 +749,23 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
             </p>
             <Button
               $tone="ice"
+              disabled={artState === 'loading'}
               onClick={() => {
+                if (artState === 'error') {
+                  setArtAttempt((v) => v + 1);
+                  return;
+                }
+                if (artState !== 'ready') return;
                 track('game_start', { game: 'slash', play: 'solo' });
                 setIntro(false);
               }}
               autoFocus
             >
-              {L('시작', 'Start')}
+              {artState === 'loading'
+                ? L('불러오는 중', 'Loading')
+                : artState === 'error'
+                  ? L('다시 시도', 'Retry')
+                  : L('시작', 'Start')}
             </Button>
           </Over>
         )}
@@ -730,7 +787,12 @@ export default function SlashGame({ onExit }: { onExit: () => void }) {
                     onClick={() => pick(k)}
                     autoFocus={!k}
                   >
-                    {lineText(u) && <span className="line">{lineText(u)}</span>}
+                    <SkillIcon id={u} />
+                    {lineText(u) && (
+                      <span className="line" style={{ color: skillAccent(u) }}>
+                        {lineText(u)}
+                      </span>
+                    )}
                     <b>{name}</b>
                     <small>{desc}</small>
                     {UP_MAX[u] < 9 && (

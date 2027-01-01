@@ -1187,7 +1187,7 @@ try {
     await shot(sp, `slash${vname}-intro`);
     await sp.getByRole('button', { name: '시작', exact: true }).click();
     await sp.waitForTimeout(300);
-    /** 발밑 기력 칸 색 (draw.ts의 KI_INK · KI_OFF: 찬 칸·빈 칸)으로 찾은 주인공 자리 (캔버스 점) */
+    /** 발밑 기력 칸 색 (frostHud.ts의 DASH_READY_CORE · DASH_EMPTY_CORE: 찬 칸·빈 칸)으로 찾은 주인공 자리 (캔버스 점) */
     const hero = () => sp.evaluate(() => {
       const cv = document.querySelector('canvas[role=img]');
       const d = cv.getContext('2d').getImageData(0, 24, cv.width, cv.height - 24).data;
@@ -1246,9 +1246,9 @@ try {
     await sp.waitForTimeout(200);
     const again = await sp.getByRole('dialog').count();
     check(listed === 0 && x1 > x0 + 30 && ran && fits && held === 1 && again === 0, `슬래시 서바이벌${vname}: 목록에 없고 제목 다섯 번에 열림${vname ? ` (판 ${Math.round(box.width)}×${Math.round(box.height)})` : ''}, 돌진 (${Math.round(x0)} → ${Math.round(x1)})${vname ? ', 톡 눌러 이동' : ', 오른쪽 단추 이동'} (${Math.round(x2)}), 일시정지·계속, 쓰러짐·다시 하기`);
-    // PC: 가장 가까운 도깨비를 뚫고 멀리 돌진한 뒤 (무리 한가운데서 멈추지 않게) 잠깐 서서 칼을 넣기를 되풀이해 경험치를 채워 레벨이 오르면 강화 창 (카드 셋), 숫자 키로 고르면 닫히고 이어짐
+    // PC: 가장 가까운 적을 뚫고 멀리 돌진한 뒤 (무리 한가운데서 멈추지 않게) 잠깐 서서 칼을 넣기를 되풀이해 경험치를 채워 레벨이 오르면 강화 창 (카드 셋), 숫자 키로 고르면 닫히고 이어짐
     if (!vname) {
-      /** 주인공 (기력 칸 색)에게서 가장 가까운 붉은 도깨비 (살갗 색)를 지나 500점 (가장 먼 돌진) 떨어진 자리: 캔버스 크기에 대한 비율 */
+      /** 주인공 (기력 칸 색)에게서 가장 가까운 적 (네 종류에 다 있고 배경·주인공에는 없는 상아색: tools/slash-motion/bake.py PALETTE의 #ece0ca)을 지나 500점 (가장 먼 돌진) 떨어진 자리: 캔버스 크기에 대한 비율 */
       const nearest = () => sp.evaluate(() => {
         const cv = document.querySelector('canvas[role=img]');
         const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
@@ -1256,7 +1256,7 @@ try {
         for (let i = 0; i < d.length; i += 4) {
           const [x, y] = [(i / 4) % cv.width, Math.floor(i / 4 / cv.width)];
           if ((d[i] === 0x8f && d[i + 1] === 0xe1 && d[i + 2] === 0xff) || (d[i] === 0x31 && d[i + 1] === 0x51 && d[i + 2] === 0x7a)) [hero[0], hero[1], hero[2]] = [hero[0] + x, hero[1] + y, hero[2] + 1];
-          else if (d[i] === 0xe0 && d[i + 1] === 0x39 && d[i + 2] === 0x4a && y > 120) foes.push([x, y]);
+          else if (d[i] === 0xec && d[i + 1] === 0xe0 && d[i + 2] === 0xca && y > 120) foes.push([x, y]);
         }
         if (!hero[2] || !foes.length) return null;
         const [hx, hy] = [hero[0] / hero[2], hero[1] / hero[2]];

@@ -193,18 +193,20 @@ export function slashSound() {
   src.start(s.t);
 }
 
-/** 납도 '착' 다음 얼음 깨지는 소리 (n: 깬 수, 하나씩 이어서 음이 올라감) */
-export function sheatheSound(n: number, gap: number) {
+/** 납도 '착' 다음 얼음 깨지는 소리 (n: 깬 수, 하나씩 이어서 음이 올라감, click: '착' 소리도 낼지) */
+export function sheatheSound(n: number, gap: number, click = true) {
   const s = ready(0.5);
   if (!s) return;
-  const src = s.c.createBufferSource();
-  src.buffer = s.noise;
-  const high = s.c.createBiquadFilter();
-  high.type = 'highpass';
-  high.frequency.value = 2500;
-  src.connect(high).connect(s.out);
-  src.start(s.t);
-  ting(s.c, s.out, s.t, 2350, 0.35, 0.35);
+  if (click) {
+    const src = s.c.createBufferSource();
+    src.buffer = s.noise;
+    const high = s.c.createBiquadFilter();
+    high.type = 'highpass';
+    high.frequency.value = 2500;
+    src.connect(high).connect(s.out);
+    src.start(s.t);
+    ting(s.c, s.out, s.t, 2350, 0.35, 0.35);
+  }
   for (let k = 0; k < Math.min(n, 14); k++) {
     const at = s.t + 0.1 + k * gap;
     const crack = s.c.createBufferSource();

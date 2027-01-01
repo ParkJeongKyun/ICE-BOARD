@@ -22,6 +22,22 @@ __pycache__
 tools/slash-hero/frames
 tools/slash-hero/src
 
+# 그림 만들기 기록과 옛 판 (저장소에는 올리지 않음): 지금 쓰지 않는 옛 동작 시트·원화와 그 칸 정보,
+# 생성 기록 (내 컴퓨터 경로가 적혀 있음), 옛/새 비교 화면과 검증 결과물, 큰 그림 원본 (source: bake.py가 읽음),
+# 원본 좌표를 뽑던 옛 도구 (bake.py가 대신함)
+src/games/slash/art/motion-v2
+src/games/slash/art/originalFrames.ts
+src/games/slash/art/world/enemies-original.png
+src/games/slash/art/**/*.md
+src/games/slash/art/**/PROMPTS.json
+src/games/slash/art/**/SOURCE.json
+tools/slash-motion/review
+tools/slash-motion/source
+tools/slash-motion/inspect-atlas.mjs
+tools/slash-motion/index.html
+tools/slash-motion/main.ts
+tools/slash-motion/verify.mjs
+
 # 편집기·OS
 .DS_Store
 .vscode

@@ -4,6 +4,7 @@ import {
   BOSS,
   CAP,
   CHAIN,
+  CROWD,
   FRENZY,
   HP,
   KI,
@@ -409,6 +410,36 @@ describe('슬래시 서바이벌', () => {
     expect(evs(plain, 'dash').map((e) => 'n' in e && e.n)).toEqual([1, 1]);
   });
 
+  it('쇄빙: 금 간 적을 돌진으로 한 번 더 베면 칼을 넣지 않아도 깨짐 (같은 돌진에 금 간 적은 그대로)', () => {
+    const g = take(
+      charged(arena([foe(1, 130, 100), foe(2, 150, 100)])),
+      'smash'
+    );
+    g.stat.regain = 1;
+    dash(g, 1, 0, 80);
+    run(g, 0.2, true);
+    // 처음 베면 금만 감
+    expect(g.foes.map((f) => f.st)).toEqual(['cracked', 'cracked']);
+    expect(g.score).toBe(0);
+    // 되돌아오며 한 번 더 베면 돌진이 끝날 때 한꺼번에 깨짐 (점수는 칼을 넣었을 때와 같이)
+    const ki = g.hero.ki;
+    dash(g, -1, 0, 80);
+    run(g, 0.2, true);
+    expect(g.foes).toHaveLength(0);
+    expect(g.score).toBe(40);
+    expect(g.most).toBe(2);
+    expect(evs(g, 'break').map((e) => 'dash' in e && e.dash)).toEqual([true]);
+    // 칼을 넣은 게 아니어서 기력은 돌진에 쓴 만큼만 줄어듦
+    expect(g.hero.ki).toBe(ki - 1);
+    // 얼음 검이 낸 금도 다음 돌진에 깨지고, 쇄빙이 없으면 그대로 금만 간 채
+    const plain = charged(arena([foe(1, 130, 100)]));
+    dash(plain, 1, 0, 80);
+    run(plain, 0.2, true);
+    dash(plain, -1, 0, 80);
+    run(plain, 0.2, true);
+    expect(plain.foes.map((f) => f.st)).toEqual(['cracked']);
+  });
+
   it('무쌍: 한꺼번에 많이 깨면 잠깐 돌진에 기력이 안 듦', () => {
     const line = Array.from({ length: FRENZY.n }, (_, k) =>
       foe(k + 1, 120 + k * 12, 100)
@@ -578,13 +609,18 @@ describe('슬래시 서바이벌', () => {
       }
       return { most, fast };
     };
-    const [mid, far] = [crowd(LATE.from), crowd(LATE.from + 14)];
-    expect(mid.most).toBeLessThan(40);
+    const [early, mid, far] = [
+      crowd(2),
+      crowd(LATE.from),
+      crowd(LATE.from + 14),
+    ];
+    expect(early.most).toBeLessThanOrEqual(CROWD.base + 2 * CROWD.cap + 8);
+    expect(mid.most).toBeGreaterThan(early.most + 10);
     expect(far.most).toBeGreaterThan(mid.most + 20);
     expect(far.fast).toBeGreaterThan(mid.fast + 10);
-    // 처음 몇 레벨은 그대로, 뒤로 갈수록 가파름
-    expect([1, 2, 3].map(need)).toEqual([8, 12, 16]);
-    expect(need(30) - need(29)).toBeGreaterThan((need(5) - need(4)) * 5);
+    // 레벨이 높을수록 다음 레벨까지가 훨씬 멂
+    expect([1, 2, 3].map(need)).toEqual([10, 20, 34]);
+    expect(need(30) - need(29)).toBeGreaterThan((need(5) - need(4)) * 4);
   });
 
   it('무쌍은 켜진 뒤 한동안 다시 안 켜지고, 칼을 빨리 넣게 되면 넣은 직후 안 맞는 시간도 짧아짐', () => {

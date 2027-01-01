@@ -17,8 +17,8 @@ export const upgradeText = (u: Upgrade): { name: string; desc: string } =>
     surge: {
       name: L('기력 흡수', 'Energy drain'),
       desc: L(
-        '적을 깨면 기력이 한 칸 차요',
-        'Shattering foes restores one energy'
+        '칼을 넣어 적을 깨면 기력이 한 칸 차요',
+        'Sheathing to shatter foes restores one energy'
       ),
     },
     stride: {
@@ -67,6 +67,13 @@ export const upgradeText = (u: Upgrade): { name: string; desc: string } =>
       desc: L(
         '쉬지 않고 이어서 돌진할수록 더 멀리 나가요',
         'Each dash chained without a pause goes farther'
+      ),
+    },
+    smash: {
+      name: L('쇄빙', 'Icebreaker'),
+      desc: L(
+        '금 간 적을 돌진으로 한 번 더 베면 바로 깨져요',
+        'Dash through a cracked foe again to shatter it at once'
       ),
     },
     frenzy: {

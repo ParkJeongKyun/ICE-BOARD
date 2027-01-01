@@ -4,11 +4,12 @@
  * 주소에 ?shot 을 붙이면 다른 판: 불덩이를 쏘는 적 → 피하기 → 불덩이 베기 → 칼바람·얼음 파편
  * 주소에 ?boss 를 붙이면 또 다른 판: 내려찍는 적의 터질 자리 → 보스 (내려찍기·사방 불덩이·잇달아 떨어뜨리기, 베고 칼 넣기)
  * 주소에 ?fx 를 붙이면 연출 모음: 눈바람 → 여섯 콤보 (칼빛·느려짐) → 강화 고르기 → 내려찍기에 맞음 (불기둥·자국·불붙음·위기 표시) → 보스 등장 → 보스 깨짐
- * 주소에 ?build=rush | blade | guard 를 붙이면 빌드 장면 (rush에 &plain 을 더하면 가속 없이): 가속으로 세 번 이어 돌진 (일섬) · 얼음 검 다섯이 날아가 금을 냄 · 내려치기 직전에 베어 패링
+ * 주소에 ?build=rush | blade | guard | smash | buffs | counter 를 붙이면 빌드 장면 (rush에 &plain 을 더하면 가속 없이): 가속으로 세 번 이어 돌진 (일섬) · 얼음 검 다섯이 날아가 금을 냄 · 내려치기 직전에 베어 패링
  * 주소에 ?hint 를 붙이면 베어 놓고 멈추지 않을 때: 발밑 진의 꽃잎이 회색이다가, 멈추면 시계 방향으로 하얗게 참
  * 주소에 ?clip=씨앗&part=0 (~4)을 붙이면 첫 화면 미리보기 (src/screens/preview/slash.webp)용 장면: 저절로 노는 판을 0.1초마다, 한 번에 16장씩 (찍는 법은 ART.md)
  */
 import heroSheet from '../../src/games/slash/art/hero-sheet.png';
+import { preloadSlashArt } from '../../src/games/slash/worldArt';
 import { ZOOM, draw, newLook, react } from '../../src/games/slash/draw';
 import {
   choose,
@@ -166,7 +167,10 @@ function clip(seed: number, part: number) {
 }
 
 async function main() {
-  await Object.assign(new Image(), { src: heroSheet }).decode();
+  await Promise.all([
+    Object.assign(new Image(), { src: heroSheet }).decode(),
+    preloadSlashArt(),
+  ]);
   await document.fonts.load('22px Galmuri11');
   await new Promise((r) => setTimeout(r, 50));
   if (q.has('clip'))
@@ -395,6 +399,20 @@ async function main() {
         },
       ],
       [1245, () => dash(s, 1, 0.05, 60)],
+    ],
+    smash: [
+      [
+        900,
+        () => {
+          take('smash', 'ki');
+          s.hero.x = 60;
+          s.hero.y = 80;
+          for (let k = 0; k < 4; k++)
+            s.foes.push(still(foe(k + 1, 95 + k * 14, 80 + (k % 2) * 5)));
+        },
+      ],
+      [1100, () => dash(s, 1, 0, 100)],
+      [1500, () => dash(s, -1, 0, 100)],
     ],
     blade: [
       [

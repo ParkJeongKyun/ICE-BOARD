@@ -193,8 +193,12 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Cracked foes thaw after 5 seconds and move again. The bar at their feet shows the time left.'
           ),
           L(
-            '돌진은 발밑의 기력 한 칸을 써요. 처음엔 두 칸이고, 시간이 지나면 한 칸씩 차요.',
-            'Each dash uses one energy cell (under your feet). You start with two, and they refill one at a time.'
+            '돌진은 기력 한 칸을 써요. 처음엔 두 칸이고, 시간이 지나면 한 칸씩 차요. 캐릭터 아래의 작은 얼음 결정은 남은 횟수이고, 빈 결정이 밝아지면 다음 칸이 차고 있는 거예요.',
+            'Each dash uses one energy cell. You start with two, and they refill one at a time. The upper left shows your charges and the next refill; the ring at your feet shows your energy too.'
+          ),
+          L(
+            '캐릭터 아래의 겹서리꽃은 납도 상태예요. 꽃잎이 차례로 밝아지면 칼을 넣고 있는 중이고, 멈춤 표식은 이동·겨누기로 중단된 상태예요. 아래 숫자는 납도할 대상 수예요.',
+            'The small scabbard below your character shows sheathing: brass dots mean preparing, a teal bar means sheathing, and a pause mark means movement or aiming has interrupted it. The number counts your sheathing targets.'
           ),
           L(
             '느낌표가 뜬 적은 곧 내려쳐요. 세 번 맞으면 끝나요. 칼을 넣다가 맞으면 다시 넣어야 해요.',
@@ -213,8 +217,8 @@ const text = (kind: PickId): { title: string; items: Item[] } => {
             'Before long, green ogres appear and slam the ground around them. A red circle on the floor is about to burst: get out of it, or cut the ogre to stop it.'
           ),
           L(
-            '1분 30초마다 보스가 나와요. 보스는 얼지 않고, 벨 때마다 칼금이 남아 칼을 넣으면 그만큼 체력이 깎여요 (한 돌진에 한 번만 베여요). 주변 내려찍기, 사방으로 불덩이, 발밑에 잇달아 떨어뜨리기를 차례로 쓰고, 보스가 있는 동안은 졸개도 끊이지 않고 나와요.',
-            'A boss appears every 90 seconds. It never freezes: each cut leaves a mark, and sheathing takes that much health (one cut per dash). It slams around itself, fires in all directions, then drops bursts at your feet, and minions keep coming while it lives.'
+            '1분마다 보스가 나와요. 보스는 얼지 않고, 벨 때마다 칼금이 남아 칼을 넣으면 그만큼 체력이 깎여요 (한 돌진에 한 번만 베여요). 주변 내려찍기, 사방으로 불덩이, 발밑에 잇달아 떨어뜨리기를 차례로 쓰고, 보스가 있는 동안은 졸개도 끊이지 않고 나와요.',
+            'A boss appears every 60 seconds. It never freezes: each cut leaves a mark, and sheathing takes that much health (one cut per dash). It slams around itself, fires in all directions, then drops bursts at your feet, and minions keep coming while it lives.'
           ),
           L(
             '멀리서 불덩이를 쏘는 보라 도깨비도 나와요. 겨눈 줄이 보이면 곧 쏘니, 달려서 피하거나 돌진으로 불덩이를 베어 없애요. 시간이 더 지나면 세 갈래로 쏴요.',
